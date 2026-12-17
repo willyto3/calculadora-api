@@ -1,0 +1,20 @@
+[package]
+name = "calculadora-api"
+description = "Calculadora de gravedad API (Dioxus): web y Android"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+
+[dependencies]
+api_core = { path = "../crates/api_core" }
+dioxus = { version = "0.7", features = [] }
+
+[dev-dependencies]
+dioxus-ssr = "0.7"
+
+[features]
+default = ["web"]
+web = ["dioxus/web"]
+mobile = ["dioxus/mobile"]
+desktop = ["dioxus/desktop"]

@@ -1,0 +1,254 @@
+//! Operaciones de alto nivel que usa la interfaz:
+//!
+//! 1. [`observed_to_base`]: de una lectura observada (hidrómetro u otra fuente) a la
+//!    gravedad API a 60 °F, la densidad relativa 60/60 °F y la densidad a 15 °C y 20 °C.
+//! 2. [`volume_correction`]: con la densidad a 60 °F, el VCF (CTL, CPL, CTPL) para pasar
+//!    un volumen medido a t y P a la base (60 °F, 15 °C o 20 °C).
+
+use crate::d1298::{self, Base, ReadingUnit};
+use crate::mpms11_1::{self, Group, OutOfRange, PressureUnit, Result, Subgroup};
+
+/// Unidad de temperatura de una entrada.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TempUnit {
+    F,
+    C,
+}
+
+impl TempUnit {
+    pub fn to_f(self, t: f64) -> f64 {
+        match self {
+            TempUnit::F => t,
+            TempUnit::C => mpms11_1::c_to_f(t),
+        }
+    }
+
+    pub fn to_c(self, t: f64) -> f64 {
+        match self {
+            TempUnit::F => mpms11_1::f_to_c(t),
+            TempUnit::C => t,
+        }
+    }
+}
+
+/// Qué se leyó y a qué temperatura de referencia está la escala.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadingKind {
+    /// Gravedad API observada (escala a 60 °F).
+    Api,
+    /// Densidad relativa 60/60 °F observada.
+    RelativeDensity,
+    /// Densidad observada en kg/m³, escala de referencia 15 °C.
+    Density15,
+    /// Densidad observada en kg/m³, escala de referencia 20 °C.
+    Density20,
+}
+
+impl ReadingKind {
+    pub const ALL: [ReadingKind; 4] = [
+        ReadingKind::Api,
+        ReadingKind::RelativeDensity,
+        ReadingKind::Density15,
+        ReadingKind::Density20,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            ReadingKind::Api => "Gravedad API (°API)",
+            ReadingKind::RelativeDensity => "Densidad relativa 60/60 °F",
+            ReadingKind::Density15 => "Densidad, kg/m³ (referencia 15 °C)",
+            ReadingKind::Density20 => "Densidad, kg/m³ (referencia 20 °C)",
+        }
+    }
+
+    fn unit_and_base(self) -> (ReadingUnit, Base) {
+        match self {
+            ReadingKind::Api => (ReadingUnit::Api, Base::F60),
+            ReadingKind::RelativeDensity => (ReadingUnit::RelativeDensity, Base::F60),
+            ReadingKind::Density15 => (ReadingUnit::KgM3, Base::C15),
+            ReadingKind::Density20 => (ReadingUnit::KgM3, Base::C20),
+        }
+    }
+}
+
+/// Entrada de la conversión de lectura observada a condiciones base.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ObservedInput {
+    pub kind: ReadingKind,
+    pub value: f64,
+    pub t: f64,
+    pub t_unit: TempUnit,
+    pub group: Group,
+    /// Corrección de menisco, en la unidad de la lectura (D1298 §9.7, Tabla 1).
+    pub meniscus: f64,
+    /// Corrección del certificado del hidrómetro, en la unidad de la lectura.
+    pub cert_correction: f64,
+    /// `true` si la lectura es de hidrómetro de vidrio: aplica el HYC de D1298 §10.
+    /// `false` para una densidad observada de otra fuente (sin HYC, solo MPMS 11.1).
+    pub glass_hydrometer: bool,
+}
+
+/// Resultado a condiciones base. Valores sin redondear: redondear solo al mostrar.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BaseDensities {
+    /// Pasos de D1298 §10 (solo con hidrómetro de vidrio).
+    pub d1298: Option<d1298::Steps>,
+    /// Densidad a 60 °F, kg/m³.
+    pub rho60: f64,
+    /// Densidad relativa 60/60 °F.
+    pub dr60: f64,
+    /// Gravedad API.
+    pub api60: f64,
+    /// Densidad a 15 °C, kg/m³.
+    pub rho15: f64,
+    /// Densidad a 20 °C, kg/m³.
+    pub rho20: f64,
+    /// VCF de la condición observada a la base de la escala (5 decimales).
+    pub vcf_observed_rounded: f64,
+    pub base: Base,
+    pub subgroup: Subgroup,
+    pub converged: bool,
+}
+
+/// Lectura observada → condiciones base (D1298 §10 + MPMS 11.1 §11.1.6.2 / §11.1.7.2).
+pub fn observed_to_base(input: &ObservedInput) -> Result<BaseDensities> {
+    if !input.value.is_finite() || !input.t.is_finite() {
+        return Err(OutOfRange("falta un valor numérico".into()));
+    }
+    let (unit, base) = input.kind.unit_and_base();
+    // La temperatura va en °F para base 60 °F y en °C para bases métricas (D1298 §10).
+    let t = match base {
+        Base::F60 => input.t_unit.to_f(input.t),
+        Base::C15 | Base::C20 => input.t_unit.to_c(input.t),
+    };
+    let (steps, rho60, vcf, subgroup, converged) = if input.glass_hydrometer {
+        let s = d1298::calculate(&d1298::Input {
+            reading: input.value,
+            unit,
+            t,
+            base,
+            meniscus: input.meniscus,
+            cert_correction: input.cert_correction,
+            group: input.group,
+        })?;
+        let (r, v, sg, c) = (s.rho60, s.vcf_rounded, s.subgroup, s.converged);
+        (Some(s), r, v, sg, c)
+    } else {
+        let lect = input.value + input.meniscus + input.cert_correction;
+        let rho_obs = match unit {
+            ReadingUnit::Api => d1298::api_to_kgm3(lect),
+            ReadingUnit::RelativeDensity => d1298::dr_to_kgm3(lect),
+            ReadingUnit::KgM3 => lect,
+        };
+        match base.celsius() {
+            None => {
+                let r = mpms11_1::type2(rho_obs, t, 0.0, input.group, None)?;
+                (
+                    None,
+                    r.rho60,
+                    r.factors.ctpl_rounded,
+                    r.factors.subgroup,
+                    r.converged,
+                )
+            }
+            Some(bc) => {
+                let r =
+                    mpms11_1::type2m(rho_obs, t, bc, 0.0, PressureUnit::Kpa, input.group, None)?;
+                (None, r.rho60, r.ctpl_rounded, r.subgroup, r.converged)
+            }
+        }
+    };
+    // ρ15 = ρ60·CTL(59 °F) y ρ20 = ρ60·CTL(68 °F) (§11.1.3.6).
+    let rho15 = rho60 * mpms11_1::type1(rho60, 59.0, 0.0, input.group, None)?.ctl;
+    let rho20 = rho60 * mpms11_1::type1(rho60, 68.0, 0.0, input.group, None)?.ctl;
+    Ok(BaseDensities {
+        d1298: steps,
+        rho60,
+        dr60: mpms11_1::kgm3_to_dr(rho60),
+        api60: mpms11_1::kgm3_to_api(rho60),
+        rho15,
+        rho20,
+        vcf_observed_rounded: vcf,
+        base,
+        subgroup,
+        converged,
+    })
+}
+
+/// Entrada del VCF a condiciones de tanque o línea.
+#[derive(Debug, Clone, PartialEq)]
+pub struct VcfInput {
+    /// Densidad a 60 °F, kg/m³.
+    pub rho60: f64,
+    pub group: Group,
+    /// Temperatura del líquido.
+    pub t: f64,
+    pub t_unit: TempUnit,
+    /// Presión manométrica.
+    pub p: f64,
+    pub p_unit: PressureUnit,
+    /// Base a la que se lleva el volumen.
+    pub base: Base,
+}
+
+/// VCF de t y P a la base.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Vcf {
+    pub ctl: f64,
+    pub cpl: f64,
+    pub ctpl: f64,
+    /// CTPL redondeado a 5 decimales (§11.1.5.4), el valor que se reporta.
+    pub ctpl_rounded: f64,
+    /// Fp en 10⁻⁵/psi.
+    pub fp_psi: f64,
+    pub subgroup: Subgroup,
+}
+
+/// VCF con MPMS 11.1-2004: Tipo 1 (§11.1.6.1) para 60 °F; para 15/20 °C, el CTL a la base
+/// métrica es CTL(t)/CTL(base) como en el Tipo 1M (§11.1.7.1), partiendo de ρ60 ya conocida.
+pub fn volume_correction(input: &VcfInput) -> Result<Vcf> {
+    if !input.t.is_finite() || !input.p.is_finite() || !input.rho60.is_finite() {
+        return Err(OutOfRange("falta un valor numérico".into()));
+    }
+    let t_f = input.t_unit.to_f(input.t);
+    let p_psig = input.p_unit.to_psig(input.p.max(0.0));
+    mpms11_1::check_t_p(t_f, p_psig)?;
+    let alt = mpms11_1::type1(input.rho60, t_f, p_psig, input.group, None)?;
+    let ctl = match input.base.celsius() {
+        None => alt.ctl,
+        Some(bc) => {
+            alt.ctl
+                / mpms11_1::type1(input.rho60, mpms11_1::c_to_f(bc), 0.0, input.group, None)?.ctl
+        }
+    };
+    let ctpl = ctl * alt.cpl;
+    Ok(Vcf {
+        ctl,
+        cpl: alt.cpl,
+        ctpl,
+        ctpl_rounded: mpms11_1::round_increment(ctpl, 1e-5),
+        fp_psi: alt.fp_psi,
+        subgroup: alt.subgroup,
+    })
+}
+
+/// Redondeo de reporte: 0.1 °API, 0.0001 DR, 0.1 kg/m³ (D1298 §11, MPMS 11.1 §11.1.5.4).
+pub mod report {
+    use crate::mpms11_1::round_increment;
+
+    pub fn api(x: f64) -> f64 {
+        round_increment(x, 0.1)
+    }
+
+    pub fn dr(x: f64) -> f64 {
+        round_increment(x, 0.0001)
+    }
+
+    pub fn kgm3(x: f64) -> f64 {
+        round_increment(x, 0.1)
+    }
+
+    pub fn factor(x: f64) -> f64 {
+        round_increment(x, 0.00001)
+    }
+}

@@ -1,0 +1,241 @@
+//! Lógica del formulario, sin Dioxus: convierte los textos de los campos en entradas del
+//! núcleo y los resultados en textos listos para mostrar. Así se prueba sin navegador.
+
+use api_core::calculator::{
+    self, BaseDensities, ObservedInput, ReadingKind, TempUnit, Vcf, VcfInput, report,
+};
+use api_core::d1298::Base;
+use api_core::{Group, PressureUnit};
+
+/// Lee un número escrito por el usuario. Acepta coma o punto decimal ("33,2" o "33.2").
+pub fn parse_num(s: &str) -> Option<f64> {
+    let t = s.trim().replace(',', ".");
+    if t.is_empty() {
+        return None;
+    }
+    t.parse::<f64>().ok().filter(|x| x.is_finite())
+}
+
+/// Lee un campo opcional: vacío cuenta como 0.
+fn parse_opt(s: &str) -> Result<f64, String> {
+    if s.trim().is_empty() {
+        Ok(0.0)
+    } else {
+        parse_num(s).ok_or_else(|| format!("«{s}» no es un número"))
+    }
+}
+
+pub fn kind_from_key(k: &str) -> ReadingKind {
+    match k {
+        "dr" => ReadingKind::RelativeDensity,
+        "d15" => ReadingKind::Density15,
+        "d20" => ReadingKind::Density20,
+        _ => ReadingKind::Api,
+    }
+}
+
+pub fn kind_key(k: ReadingKind) -> &'static str {
+    match k {
+        ReadingKind::Api => "api",
+        ReadingKind::RelativeDensity => "dr",
+        ReadingKind::Density15 => "d15",
+        ReadingKind::Density20 => "d20",
+    }
+}
+
+pub fn group_from_key(k: &str) -> Group {
+    match k {
+        "producto" => Group::Product,
+        "lubricante" => Group::Lubricant,
+        _ => Group::Crude,
+    }
+}
+
+pub fn group_key(g: Group) -> &'static str {
+    match g {
+        Group::Crude => "crudo",
+        Group::Product => "producto",
+        Group::Lubricant => "lubricante",
+    }
+}
+
+pub fn temp_unit_from_key(k: &str) -> TempUnit {
+    if k == "C" { TempUnit::C } else { TempUnit::F }
+}
+
+pub fn pressure_unit_from_key(k: &str) -> PressureUnit {
+    match k {
+        "psig" => PressureUnit::Psig,
+        "bar" => PressureUnit::Bar,
+        _ => PressureUnit::Kpa,
+    }
+}
+
+pub fn base_from_key(k: &str) -> Base {
+    match k {
+        "60F" => Base::F60,
+        "20C" => Base::C20,
+        _ => Base::C15,
+    }
+}
+
+/// Textos de los campos de la sección "Lectura observada".
+#[derive(Debug, Clone, PartialEq)]
+pub struct ObservedForm {
+    pub kind: String,
+    pub value: String,
+    pub t: String,
+    pub t_unit: String,
+    pub group: String,
+    pub meniscus: String,
+    pub cert: String,
+    pub glass: bool,
+}
+
+impl Default for ObservedForm {
+    /// Valores del ejemplo 1 de ASTM D1298-24 §10.4 (33.2 °API a 77 °F).
+    fn default() -> Self {
+        Self {
+            kind: "api".into(),
+            value: "33.2".into(),
+            t: "77".into(),
+            t_unit: "F".into(),
+            group: "crudo".into(),
+            meniscus: String::new(),
+            cert: String::new(),
+            glass: true,
+        }
+    }
+}
+
+impl ObservedForm {
+    pub fn compute(&self) -> Result<BaseDensities, String> {
+        let value = parse_num(&self.value).ok_or("Escribe la lectura observada.")?;
+        let t = parse_num(&self.t).ok_or("Escribe la temperatura observada.")?;
+        let input = ObservedInput {
+            kind: kind_from_key(&self.kind),
+            value,
+            t,
+            t_unit: temp_unit_from_key(&self.t_unit),
+            group: group_from_key(&self.group),
+            meniscus: parse_opt(&self.meniscus)?,
+            cert_correction: parse_opt(&self.cert)?,
+            glass_hydrometer: self.glass,
+        };
+        calculator::observed_to_base(&input).map_err(|e| e.to_string())
+    }
+}
+
+/// Textos de los campos de la sección "Corrección de volumen".
+#[derive(Debug, Clone, PartialEq)]
+pub struct VcfForm {
+    pub t: String,
+    pub t_unit: String,
+    pub p: String,
+    pub p_unit: String,
+    pub base: String,
+}
+
+impl Default for VcfForm {
+    fn default() -> Self {
+        Self {
+            t: "30".into(),
+            t_unit: "C".into(),
+            p: "0".into(),
+            p_unit: "kpa".into(),
+            base: "15C".into(),
+        }
+    }
+}
+
+impl VcfForm {
+    pub fn compute(&self, rho60: f64, group: Group) -> Result<Vcf, String> {
+        let t = parse_num(&self.t).ok_or("Escribe la temperatura del líquido.")?;
+        let input = VcfInput {
+            rho60,
+            group,
+            t,
+            t_unit: temp_unit_from_key(&self.t_unit),
+            p: parse_opt(&self.p)?,
+            p_unit: pressure_unit_from_key(&self.p_unit),
+            base: base_from_key(&self.base),
+        };
+        calculator::volume_correction(&input).map_err(|e| e.to_string())
+    }
+}
+
+/// Formatos de reporte (redondeo mitad al par, ver `api_core::calculator::report`).
+pub fn fmt_api(x: f64) -> String {
+    format!("{:.1}", report::api(x))
+}
+
+pub fn fmt_dr(x: f64) -> String {
+    format!("{:.4}", report::dr(x))
+}
+
+pub fn fmt_kgm3(x: f64) -> String {
+    format!("{:.1}", report::kgm3(x))
+}
+
+pub fn fmt_factor(x: f64) -> String {
+    format!("{:.5}", report::factor(x))
+}
+
+/// Intermedios sin redondear (para la vista de pasos).
+pub fn fmt_raw(x: f64) -> String {
+    format!("{x:.9}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_comma_and_dot() {
+        assert_eq!(parse_num("33,2"), Some(33.2));
+        assert_eq!(parse_num(" 33.2 "), Some(33.2));
+        assert_eq!(parse_num(""), None);
+        assert_eq!(parse_num("abc"), None);
+    }
+
+    #[test]
+    fn default_form_reproduces_d1298_example_1() {
+        let r = ObservedForm::default().compute().unwrap();
+        assert_eq!(fmt_api(r.api60), "32.0");
+        assert_eq!(fmt_dr(r.dr60), "0.8657");
+    }
+
+    #[test]
+    fn d1298_example_2_from_form() {
+        let f = ObservedForm {
+            kind: "d15".into(),
+            value: "858,29".into(),
+            t: "25".into(),
+            t_unit: "C".into(),
+            ..ObservedForm::default()
+        };
+        let r = f.compute().unwrap();
+        assert_eq!(fmt_kgm3(r.rho15), "865.2");
+    }
+
+    #[test]
+    fn errors_are_spanish_messages() {
+        let f = ObservedForm {
+            value: String::new(),
+            ..ObservedForm::default()
+        };
+        assert_eq!(f.compute().unwrap_err(), "Escribe la lectura observada.");
+        let f = ObservedForm {
+            t: "400".into(),
+            ..ObservedForm::default()
+        };
+        assert!(f.compute().unwrap_err().contains("Fuera de rango"));
+    }
+
+    #[test]
+    fn vcf_form_default() {
+        let r = ObservedForm::default().compute().unwrap();
+        let v = VcfForm::default().compute(r.rho60, Group::Crude).unwrap();
+        assert!(v.ctpl < 1.0 && v.cpl == 1.0);
+    }
+}

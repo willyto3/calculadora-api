@@ -1,0 +1,14 @@
+# Configuración de dioxus-cli (dx) 0.7
+[application]
+name = "Calculadora API"
+
+[web.app]
+title = "Calculadora API · Black Dog Solutions"
+
+[bundle]
+identifier = "com.blackdogsolutions.calculadoraapi"
+publisher = "Black Dog Solutions"
+short_description = "Gravedad API, densidad a 15 °C y VCF (API MPMS 11.1, ASTM D1298)"
+
+[android]
+min_sdk = 24

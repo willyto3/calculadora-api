@@ -1,0 +1,304 @@
+//! Calculadora de gravedad API (Black Dog Solutions).
+//!
+//! Interfaz en Dioxus 0.7 para web (WASM) y Android, sobre el núcleo `api_core`
+//! (API MPMS 11.1-2004 y ASTM D1298-24 §10).
+
+mod form;
+
+use api_core::Group;
+use api_core::calculator::{BaseDensities, ReadingKind};
+use api_core::d1298::Base;
+use dioxus::prelude::*;
+use form::{ObservedForm, VcfForm};
+
+const MAIN_CSS: Asset = asset!("/assets/main.css");
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+fn main() {
+    dioxus::launch(App);
+}
+
+#[component]
+pub fn App() -> Element {
+    let obs = use_signal(ObservedForm::default);
+    let vcf = use_signal(VcfForm::default);
+    let result = obs.read().compute();
+    let group = form::group_from_key(&obs.read().group);
+
+    rsx! {
+        document::Title { "Calculadora API · Black Dog Solutions" }
+        document::Meta { name: "viewport", content: "width=device-width, initial-scale=1" }
+        document::Link { rel: "stylesheet", href: MAIN_CSS }
+        main { class: "app",
+            header { class: "top",
+                h1 { "Calculadora API" }
+                p { class: "sub", "API MPMS 11.1-2004 · ASTM D1298-24 (MPMS 9.1) §10" }
+            }
+            ObservedSection { obs }
+            match &result {
+                Ok(r) => rsx! {
+                    BaseResults { r: r.clone() }
+                    VcfSection { vcf, rho60: r.rho60, group }
+                },
+                Err(e) => rsx! {
+                    section { class: "card error", role: "alert", "{e}" }
+                },
+            }
+            Notes {}
+        }
+    }
+}
+
+/// Sección 1: datos de la lectura observada.
+#[component]
+fn ObservedSection(obs: Signal<ObservedForm>) -> Element {
+    let f = obs.read().clone();
+    let kind = form::kind_from_key(&f.kind);
+    let unit_hint = match kind {
+        ReadingKind::Api => "°API",
+        ReadingKind::RelativeDensity => "DR",
+        ReadingKind::Density15 | ReadingKind::Density20 => "kg/m³",
+    };
+    rsx! {
+        section { class: "card",
+            h2 { "1. Lectura observada" }
+            label { "Tipo de lectura"
+                select {
+                    value: "{f.kind}",
+                    onchange: move |e| obs.write().kind = e.value(),
+                    for k in ReadingKind::ALL {
+                        option { value: form::kind_key(k), selected: k == kind, "{k.label()}" }
+                    }
+                }
+            }
+            div { class: "row",
+                label { "Lectura ({unit_hint})"
+                    input {
+                        r#type: "text",
+                        inputmode: "decimal",
+                        value: "{f.value}",
+                        oninput: move |e| obs.write().value = e.value(),
+                    }
+                }
+                label { "Temperatura observada"
+                    div { class: "unit",
+                        input {
+                            r#type: "text",
+                            inputmode: "decimal",
+                            value: "{f.t}",
+                            oninput: move |e| obs.write().t = e.value(),
+                        }
+                        select {
+                            value: "{f.t_unit}",
+                            onchange: move |e| obs.write().t_unit = e.value(),
+                            option { value: "F", selected: f.t_unit == "F", "°F" }
+                            option { value: "C", selected: f.t_unit == "C", "°C" }
+                        }
+                    }
+                }
+            }
+            label { "Grupo de producto (MPMS 11.1 §11.1.2.4)"
+                select {
+                    value: "{f.group}",
+                    onchange: move |e| obs.write().group = e.value(),
+                    for g in Group::ALL {
+                        option { value: form::group_key(g), selected: form::group_key(g) == f.group, "{g.label()}" }
+                    }
+                }
+            }
+            label { class: "check",
+                input {
+                    r#type: "checkbox",
+                    checked: f.glass,
+                    onchange: move |e| obs.write().glass = e.checked(),
+                }
+                "Hidrómetro de vidrio: aplicar corrección del vidrio (HYC, D1298 §10)"
+            }
+            details {
+                summary { "Correcciones de la lectura (opcional)" }
+                div { class: "row",
+                    label { "Menisco ({unit_hint})"
+                        input {
+                            r#type: "text",
+                            inputmode: "decimal",
+                            placeholder: "0",
+                            value: "{f.meniscus}",
+                            oninput: move |e| obs.write().meniscus = e.value(),
+                        }
+                    }
+                    label { "Certificado ({unit_hint})"
+                        input {
+                            r#type: "text",
+                            inputmode: "decimal",
+                            placeholder: "0",
+                            value: "{f.cert}",
+                            oninput: move |e| obs.write().cert = e.value(),
+                        }
+                    }
+                }
+                p { class: "hint",
+                    "Menisco solo para líquidos opacos (D1298 §9, Tabla 1). Las dos se suman a la lectura antes de convertir."
+                }
+            }
+        }
+    }
+}
+
+/// Resultados a condiciones base.
+#[component]
+fn BaseResults(r: BaseDensities) -> Element {
+    let route = match (r.d1298.is_some(), r.base) {
+        (true, Base::F60) => "D1298-24 §10.4 (pasos 1–4) + MPMS 11.1-2004 §11.1.6.2",
+        (true, _) => "D1298-24 §10.4 (pasos 1–3 y 5) + MPMS 11.1-2004 §11.1.7.2",
+        (false, Base::F60) => "MPMS 11.1-2004 §11.1.6.2 (Tipo 2), sin HYC",
+        (false, _) => "MPMS 11.1-2004 §11.1.7.2 (Tipo 2M), sin HYC",
+    };
+    rsx! {
+        section { class: "card results",
+            h2 { "Resultado a condiciones base" }
+            div { class: "big",
+                span { class: "value", "{form::fmt_api(r.api60)}" }
+                span { class: "unit-label", " °API" }
+            }
+            dl {
+                dt { "Densidad relativa 60/60 °F" } dd { "{form::fmt_dr(r.dr60)}" }
+                dt { "Densidad a 15 °C" } dd { "{form::fmt_kgm3(r.rho15)} kg/m³" }
+                dt { "Densidad a 20 °C" } dd { "{form::fmt_kgm3(r.rho20)} kg/m³" }
+                dt { "Densidad a 60 °F" } dd { "{form::fmt_kgm3(r.rho60)} kg/m³" }
+                dt { "VCF observado → {r.base.label()}" } dd { "{form::fmt_factor(r.vcf_observed_rounded)}" }
+                dt { "Subgrupo MPMS 11.1" } dd { "{r.subgroup.label()}" }
+            }
+            if !r.converged {
+                p { class: "warn", "La iteración de §11.1.6.2 no convergió en 15 pasos: revisa los datos." }
+            }
+            p { class: "cite", "Cálculo: {route}. Redondeo de reporte: 0.1 °API, 0.0001 DR, 0.1 kg/m³ (D1298 §11)." }
+            if let Some(s) = &r.d1298 {
+                details {
+                    summary { "Pasos de D1298 §10 (sin redondear)" }
+                    dl { class: "steps",
+                        dt { "Lectura corregida" } dd { "{form::fmt_raw(s.corrected_reading)}" }
+                        dt { "Paso 1: kg/m³ (Ec. 2 o 3)" } dd { "{form::fmt_raw(s.step1_kgm3)}" }
+                        dt { "Paso 2: HYC (Ec. 4, 5 o 6)" } dd { "{form::fmt_raw(s.step2_hyc)}" }
+                        dt { "Paso 3: kg/m³ × HYC (Ec. 7)" } dd { "{form::fmt_raw(s.step3_kgm3_hyc)}" }
+                        if let Some(v) = s.step4a_dr {
+                            dt { "Paso 4a: DR a MPMS 11.1 (Ec. 8)" } dd { "{form::fmt_raw(v)}" }
+                        }
+                        if let Some(v) = s.step4b_dr60 {
+                            dt { "Paso 4b: DR 60/60 °F" } dd { "{form::fmt_raw(v)}" }
+                        }
+                        if let Some(v) = s.step4c_api60 {
+                            dt { "Paso 4c: °API (Ec. 9)" } dd { "{form::fmt_raw(v)}" }
+                        }
+                        if let Some(v) = s.step5_kgm3_base {
+                            dt { "Paso 5: kg/m³ a la base" } dd { "{form::fmt_raw(v)}" }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Sección 2: VCF para llevar un volumen medido a t y P a la base.
+#[component]
+fn VcfSection(vcf: Signal<VcfForm>, rho60: f64, group: Group) -> Element {
+    let f = vcf.read().clone();
+    let res = f.compute(rho60, group);
+    let base = form::base_from_key(&f.base);
+    let cite = match base {
+        Base::F60 => "MPMS 11.1-2004 §11.1.6.1 (Tipo 1)",
+        _ => "MPMS 11.1-2004 §11.1.7.1 (Tipo 1M)",
+    };
+    rsx! {
+        section { class: "card",
+            h2 { "2. Corrección de volumen (VCF)" }
+            p { class: "hint", "Con la densidad del resultado anterior, para un volumen medido a otra temperatura y presión." }
+            div { class: "row",
+                label { "Temperatura del líquido"
+                    div { class: "unit",
+                        input {
+                            r#type: "text",
+                            inputmode: "decimal",
+                            value: "{f.t}",
+                            oninput: move |e| vcf.write().t = e.value(),
+                        }
+                        select {
+                            value: "{f.t_unit}",
+                            onchange: move |e| vcf.write().t_unit = e.value(),
+                            option { value: "C", selected: f.t_unit == "C", "°C" }
+                            option { value: "F", selected: f.t_unit == "F", "°F" }
+                        }
+                    }
+                }
+                label { "Presión manométrica"
+                    div { class: "unit",
+                        input {
+                            r#type: "text",
+                            inputmode: "decimal",
+                            value: "{f.p}",
+                            oninput: move |e| vcf.write().p = e.value(),
+                        }
+                        select {
+                            value: "{f.p_unit}",
+                            onchange: move |e| vcf.write().p_unit = e.value(),
+                            option { value: "kpa", selected: f.p_unit == "kpa", "kPa" }
+                            option { value: "psig", selected: f.p_unit == "psig", "psig" }
+                            option { value: "bar", selected: f.p_unit == "bar", "bar" }
+                        }
+                    }
+                }
+            }
+            label { "Llevar a la base"
+                select {
+                    value: "{f.base}",
+                    onchange: move |e| vcf.write().base = e.value(),
+                    option { value: "15C", selected: f.base == "15C", "15 °C" }
+                    option { value: "60F", selected: f.base == "60F", "60 °F" }
+                    option { value: "20C", selected: f.base == "20C", "20 °C" }
+                }
+            }
+            match res {
+                Ok(v) => rsx! {
+                    dl { class: "factors",
+                        dt { "CTL" } dd { "{form::fmt_factor(v.ctl)}" }
+                        dt { "CPL" } dd { "{form::fmt_factor(v.cpl)}" }
+                        dt { "CTPL (VCF)" } dd { class: "strong", "{form::fmt_factor(v.ctpl_rounded)}" }
+                    }
+                    p { class: "cite", "Cálculo: {cite}, subgrupo {v.subgroup.label()}. Solo el CTPL se redondea a 5 decimales (§11.1.5.4); CTL y CPL se muestran a 5 decimales como referencia." }
+                },
+                Err(e) => rsx! { p { class: "error", role: "alert", "{e}" } },
+            }
+        }
+    }
+}
+
+#[component]
+fn Notes() -> Element {
+    rsx! {
+        footer { class: "notes",
+            p { "Supuestos: la lectura de hidrómetro se toma a presión atmosférica (D1298 §10). Las temperaturas en °C se pasan a °F (°F = 1.8·°C + 32) cuando la escala es °API o DR 60/60 °F." }
+            p { "Fuera de alcance: GLP y LGN (MPMS 11.2.4) y los tipos 3 y 3M de MPMS 11.1. Los rangos de MPMS 11.1 son −50 a 150 °C, 0 a 1500 psig y −10 a 100 °API (crudo)." }
+            p { "Black Dog Solutions · v{VERSION}" }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Renderiza la app en HTML sin navegador y revisa que salga el ejemplo 1 de D1298.
+    #[test]
+    fn renders_default_example() {
+        let mut dom = VirtualDom::new(App);
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        if std::env::var("DUMP_HTML").is_ok() {
+            println!("{html}");
+        }
+        assert!(html.contains("Calculadora API"));
+        assert!(html.contains("32.0"), "falta 32.0 °API en:\n{html}");
+        assert!(html.contains("0.8657"));
+        assert!(html.contains("CTPL (VCF)"));
+    }
+}

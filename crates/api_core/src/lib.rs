@@ -1,0 +1,17 @@
+//! Núcleo de cálculo de la calculadora de gravedad API de Black Dog Solutions.
+//!
+//! Sin dependencias de interfaz: lo usan la app Dioxus (web y Android) y las pruebas.
+//!
+//! Normas cubiertas:
+//! - API MPMS 11.1-2004 / ASTM D1250-04 (Adjunct): CTL, CPL, CTPL y densidad base,
+//!   tipos 1, 2, 1M y 2M ([`mpms11_1`]).
+//! - ASTM D1298-24 / API MPMS 9.1, §10: corrección de la lectura del hidrómetro y paso
+//!   a la base ([`d1298`]).
+//!
+//! [`calculator`] reúne ambos en las dos operaciones que usa la interfaz.
+
+pub mod calculator;
+pub mod d1298;
+pub mod mpms11_1;
+
+pub use mpms11_1::{Group, OutOfRange, PressureUnit};

@@ -1,0 +1,154 @@
+# Calculadora API
+
+Calculadora de gravedad API, densidad a 15 °C y factor de corrección de volumen (VCF) de
+Black Dog Solutions. Todo en Rust: un núcleo de cálculo sin interfaz (`api_core`) y una app
+en [Dioxus 0.7](https://dioxuslabs.com) que compila para **web (WASM)** y **Android**.
+
+## Qué calcula y con qué normas
+
+| Operación | Norma y sección |
+|---|---|
+| Lectura de hidrómetro de vidrio → base: menisco, certificado, corrección del vidrio (HYC) | ASTM D1298-24 (API MPMS 9.1) §10.4, Ec. 2 a 9 |
+| Densidad observada → densidad a 60 °F (°API, DR 60/60 °F) | API MPMS 11.1-2004 §11.1.6.2 (Tipo 2) |
+| Densidad observada (°C) → densidad a 15 °C o 20 °C | API MPMS 11.1-2004 §11.1.7.2 (Tipo 2M) |
+| ρ60 → CTL, CPL, CTPL a t y P (base 60 °F) | API MPMS 11.1-2004 §11.1.6.1 (Tipo 1) |
+| ρ15/ρ20 → CTL, CPL, CTPL a t y P (base 15/20 °C) | API MPMS 11.1-2004 §11.1.7.1 (Tipo 1M) |
+| Paso ITS-90 → IPTS-68 y redondeo mitad al par | API MPMS 11.1-2004 §11.1.5.3 y §11.1.5.4 |
+| Hidrómetro calibrado a otra temperatura (función, aún no en la interfaz) | ASTM D1298-24 Ec. 10 |
+
+Grupos: crudo (tablas A), productos refinados (tablas B, subgrupo por densidad), lubricantes
+(tablas D). El núcleo también acepta α60 dado (aplicaciones especiales, tablas C), aunque la
+interfaz todavía no lo expone.
+
+**No cubre:** GLP y LGN (MPMS 11.2.4), tipos 3 y 3M de MPMS 11.1, MPMS 11.5 (masa y peso).
+Fuera de los límites de MPMS 11.1 (−50 a 150 °C, 0 a 1500 psig, rangos de densidad de
+§11.1.2) el cálculo devuelve un error de rango; no extrapola.
+
+### Supuestos y redondeo
+
+- Aritmética en `f64` (doble precisión) sin redondear intermedios. Solo el CTPL se redondea,
+  a 5 decimales (MPMS 11.1 §11.1.5.4). Los resultados se redondean al mostrarlos: 0.1 °API,
+  0.0001 de DR y 0.1 kg/m³ (D1298 §11), con mitad al par.
+- La lectura de hidrómetro se toma a presión atmosférica (0 psig), como indica D1298 §10.
+- La escala del hidrómetro fija la base: °API y DR van por 60 °F (la temperatura se pasa a
+  °F con °F = 1.8·°C + 32); kg/m³ va por 15 °C o 20 °C (la temperatura se pasa a °C).
+- Sin la casilla "Hidrómetro de vidrio" se omite el HYC y se aplica MPMS 11.1 directo (por
+  ejemplo, para una densidad de densímetro digital).
+- ρ15 y ρ20 salen de ρ60 por CTL(59 °F) y CTL(68 °F), como manda §11.1.3.6.
+- La interfaz acepta coma o punto decimal.
+
+## Estructura
+
+```
+calculadora-api/
+├── Cargo.toml                 # workspace
+├── crates/api_core/           # núcleo de cálculo, sin dependencias
+│   ├── src/mpms11_1.rs        # MPMS 11.1-2004: tipos 1, 2, 1M, 2M
+│   ├── src/d1298.rs           # D1298-24 §10
+│   ├── src/calculator.rs      # operaciones que usa la interfaz
+│   ├── tests/norm_examples.rs # ejemplos publicados en las normas
+│   └── examples/cross_check.rs
+├── app/                       # interfaz Dioxus (web y Android)
+│   ├── Dioxus.toml
+│   ├── assets/main.css
+│   └── src/{main.rs,form.rs}
+└── tools/cross_check.py       # prueba cruzada contra las calculadoras de Python
+```
+
+## Pruebas
+
+```bash
+cargo test --workspace
+```
+
+- `api_core`: 14 pruebas con los ejemplos de MPMS 11.1-2004 (§11.1.5.4, §11.1.6.1
+  ej. 1–5 y 8, §11.1.6.2 ej. 1–7, 9, 10 y 11, §11.1.7.2 ej. 1–6, 8 y 9) y de D1298-24 §10.4
+  (ej. 1, 2 y 3). Tolerancia relativa 5×10⁻⁹; la norma pide 8 cifras significativas.
+- `app`: 6 pruebas del formulario y del render en HTML (sin navegador).
+
+Prueba cruzada contra `vcf_11_1.py` y `d1298_calc.py` (skill normas-crudo-api-astm, carpeta
+de scripts en Drive). Descarga los dos scripts a una carpeta propia y corre:
+
+```bash
+python3 -I tools/cross_check.py --scripts /ruta/a/scripts --workspace .
+```
+
+Compara 8 733 casos (los tres grupos, todo el rango de densidad, −58 a 302 °F, 0 a
+1500 psig, bases 15 y 20 °C). Resultado al 17 dic 2026: diferencia relativa máxima 0 y los
+mismos 116 casos fuera de rango en ambos lados.
+
+## Compilación en GitHub Actions
+
+El flujo `.github/workflows/ci.yml` corre en cada push a `main`, en cada PR y a mano
+(*Run workflow*):
+
+| Job | Qué hace | Artefacto |
+|---|---|---|
+| Pruebas | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test --workspace` | — |
+| Web (WASM) | `dx bundle --platform web --release` | `calculadora-api-web` (carpeta estática) |
+| Android (APK) | `dx bundle --platform android` para arm64, con el SDK y el NDK del runner | `calculadora-api-android` (APK de depuración) |
+
+Los artefactos se descargan desde la página de cada ejecución en la pestaña *Actions*.
+El APK de depuración se instala en un teléfono con `adb install` o abriéndolo en el equipo
+(permitiendo apps de origen desconocido). El cruce contra los scripts de Python no corre en
+CI porque esos scripts no están en este repositorio.
+
+## Requisitos
+
+- Rust estable (probado con 1.97) desde <https://rustup.rs>.
+- Dioxus CLI 0.7.12:
+  ```bash
+  cargo install dioxus-cli --version 0.7.12 --locked
+  ```
+  `dx doctor` revisa qué falta en la máquina.
+
+## Web
+
+```bash
+rustup target add wasm32-unknown-unknown
+cd app
+dx serve --platform web                                 # desarrollo, con recarga
+dx bundle --platform web --release --out-dir ../dist/web  # producción
+```
+
+El resultado es una carpeta estática (`index.html`, `.wasm`, `.js` y CSS) que se sirve con
+cualquier servidor web.
+
+## Android
+
+1. Instala Android Studio (o solo las command-line tools) con: Android SDK Platform 34 o
+   superior, Build-Tools, Platform-Tools y el **NDK** (Side by side). Java 17 o superior.
+2. Variables de entorno (ajusta las rutas a tu instalación y versión del NDK):
+   ```bash
+   export ANDROID_HOME="$HOME/Android/Sdk"
+   export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/<versión>"
+   export JAVA_HOME="/ruta/al/jdk"
+   ```
+3. Targets de Rust:
+   ```bash
+   rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
+   ```
+4. Compilar y probar:
+   ```bash
+   cd app
+   dx serve --platform android                     # en un emulador o teléfono conectado por adb
+   dx bundle --platform android --release --target aarch64-linux-android \
+     --package-types apk --out-dir ../dist/android
+   ```
+   `dx` activa la feature `mobile` del crate y genera el proyecto Gradle. Sin
+   `--package-types apk`, `dx bundle` genera un `.aab` (formato de Play Store). Sin
+   `--target`, compila para la arquitectura de la máquina (en un PC x86_64 eso solo sirve
+   en emulador). Sin firma, el `--release` produce un APK firmado con la llave de depuración.
+5. Para un APK firmado (Play Store), agrega a `app/Dioxus.toml` la sección `[bundle.android]`
+   con `jks_file`, `jks_password`, `key_alias` y `key_password`. **No subas el keystore ni las
+   contraseñas al repositorio**: usa un archivo local fuera de git.
+
+Identificador de la app: `com.blackdogsolutions.calculadoraapi`, `min_sdk = 24`
+(Android 7.0).
+
+## Notas sobre las normas
+
+Este código implementa ecuaciones y procedimientos de normas con licencia; no reproduce su
+texto. Para el texto, las tablas completas o dudas de interpretación, consulta la copia
+licenciada en la biblioteca de normas del equipo y las fichas de la skill
+normas-crudo-api-astm (`API-MPMS-11.1-2004.md`, `ASTM-D1298-24.md`).

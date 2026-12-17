@@ -1,0 +1,9 @@
+[package]
+name = "api_core"
+description = "Núcleo de cálculo: API MPMS 11.1-2004 y ASTM D1298-24 §10 (sin dependencias de UI)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+
+[dependencies]
