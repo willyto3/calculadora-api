@@ -92,38 +92,44 @@ fn ObservedSection(obs: Signal<ObservedForm>) -> Element {
                     }
                 }
             }
-            div { class: "row",
-                label { "Lectura ({unit_hint})"
+            // Cuadrícula 3 × 2: lectura (2 filas) | temperatura inicial y final | unidad (2 filas).
+            div { class: "obs-grid",
+                label { class: "g-read", "Lectura ({unit_hint})"
                     input {
+                        class: "big-input",
                         r#type: "text",
                         inputmode: "decimal",
                         value: "{f.value}",
                         oninput: move |e| obs.write().value = e.value(),
                     }
                 }
-                label { "Temperatura inicial"
-                    div { class: "unit",
-                        input {
-                            r#type: "text",
-                            inputmode: "decimal",
-                            value: "{f.t}",
-                            oninput: move |e| obs.write().t = e.value(),
-                        }
-                        select {
-                            value: "{f.t_unit}",
-                            onchange: move |e| obs.write().t_unit = e.value(),
-                            option { value: "F", selected: f.t_unit == "F", "°F" }
-                            option { value: "C", selected: f.t_unit == "C", "°C" }
-                        }
+                label { class: "g-t1", "Temperatura inicial ({t_hint})"
+                    input {
+                        r#type: "text",
+                        inputmode: "decimal",
+                        value: "{f.t}",
+                        oninput: move |e| obs.write().t = e.value(),
                     }
                 }
-                label { "Temperatura final ({t_hint}, opcional)"
+                label { class: "g-t2", "Temperatura final ({t_hint}, opcional)"
                     input {
                         r#type: "text",
                         inputmode: "decimal",
                         placeholder: "igual a la inicial",
                         value: "{f.t2}",
                         oninput: move |e| obs.write().t2 = e.value(),
+                    }
+                }
+                div { class: "g-unit", role: "group", aria_label: "Unidad de temperatura",
+                    span { class: "g-unit-label", "Unidad" }
+                    for (key , label) in [("F", "°F"), ("C", "°C")] {
+                        button {
+                            r#type: "button",
+                            class: if f.t_unit == key { "unit-btn on" } else { "unit-btn" },
+                            aria_pressed: f.t_unit == key,
+                            onclick: move |_| obs.write().t_unit = key.to_string(),
+                            "{label}"
+                        }
                     }
                 }
             }
