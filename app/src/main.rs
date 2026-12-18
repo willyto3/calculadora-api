@@ -92,6 +92,15 @@ fn ObservedSection(obs: Signal<ObservedForm>) -> Element {
                     }
                 }
             }
+            label { "Grupo de producto (MPMS 11.1 §11.1.2.4)"
+                select {
+                    value: "{f.group}",
+                    onchange: move |e| obs.write().group = e.value(),
+                    for g in Group::ALL {
+                        option { value: form::group_key(g), selected: form::group_key(g) == f.group, "{g.label()}" }
+                    }
+                }
+            }
             // Cuadrícula 3 × 2: lectura (2 filas) | temperatura inicial y final | unidad (2 filas).
             div { class: "obs-grid",
                 label { class: "g-read", "Lectura ({unit_hint})"
@@ -136,15 +145,6 @@ fn ObservedSection(obs: Signal<ObservedForm>) -> Element {
             p { class: "hint",
                 "Temperatura antes y después de leer el hidrómetro. Se corrigen con el certificado del termómetro y se usa su promedio (D1298 §10). Si difieren más de 0.05 °C, la norma pide repetir la medición (§9)."
             }
-            label { "Grupo de producto (MPMS 11.1 §11.1.2.4)"
-                select {
-                    value: "{f.group}",
-                    onchange: move |e| obs.write().group = e.value(),
-                    for g in Group::ALL {
-                        option { value: form::group_key(g), selected: form::group_key(g) == f.group, "{g.label()}" }
-                    }
-                }
-            }
             label { class: "check",
                 input {
                     r#type: "checkbox",
@@ -154,7 +154,7 @@ fn ObservedSection(obs: Signal<ObservedForm>) -> Element {
                 "Hidrómetro de vidrio: aplicar corrección del vidrio (HYC, D1298 §10)"
             }
             details {
-                summary { "Correcciones de menisco y certificados (opcional)" }
+                summary { "Correcciones de menisco y/o certificados (opcional)" }
                 div { class: "row",
                     label { "Menisco ({unit_hint})"
                         input {
@@ -361,6 +361,14 @@ mod tests {
         assert!(html.contains("Certificado del termómetro"));
         assert!(html.contains("Temperatura usada"));
         assert!(html.contains("Espacio para el logo"), "falta el logo");
+        assert!(html.contains("menisco y/o certificados"));
+        let tipo = html.find("Tipo de lectura").expect("falta tipo");
+        let grupo = html.find("Grupo de producto").expect("falta grupo");
+        let lectura = html.find("g-read").expect("falta la cuadrícula");
+        assert!(
+            tipo < grupo && grupo < lectura,
+            "orden: tipo, grupo, lectura"
+        );
         let d1298 = html
             .find("ASTM D1298-24 (API MPMS 9.1)")
             .expect("falta D1298");
