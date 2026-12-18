@@ -22,6 +22,7 @@ fn main() {
 pub fn App() -> Element {
     let obs = use_signal(ObservedForm::default);
     let vcf = use_signal(VcfForm::default);
+    let incomplete = obs.read().is_incomplete();
     let result = obs.read().compute();
     let group = form::group_from_key(&obs.read().group);
 
@@ -35,7 +36,15 @@ pub fn App() -> Element {
                 p { class: "sub", "API MPMS 11.1-2004 · ASTM D1298-24 (MPMS 9.1) §10" }
             }
             ObservedSection { obs }
-            match &result {
+            if incomplete {
+                section { class: "card results empty",
+                    h2 { "Resultado a condiciones base" }
+                    p { class: "hint",
+                        "Selecciona el tipo de lectura e ingresa la lectura y la temperatura observada para ver el resultado."
+                    }
+                }
+            } else {
+                match &result {
                 Ok(r) => rsx! {
                     BaseResults { r: r.clone() }
                     VcfSection { vcf, rho60: r.rho60, group }
@@ -43,6 +52,7 @@ pub fn App() -> Element {
                 Err(e) => rsx! {
                     section { class: "card error", role: "alert", "{e}" }
                 },
+                }
             }
             Notes {}
         }
@@ -59,13 +69,14 @@ fn ObservedSection(obs: Signal<ObservedForm>) -> Element {
         ReadingKind::RelativeDensity => "DR",
         ReadingKind::Density15 | ReadingKind::Density20 => "kg/m³",
     };
+    let t_hint = if f.t_unit == "C" { "°C" } else { "°F" };
     rsx! {
         section { class: "card",
             h2 { "1. Lectura observada" }
             label { "Tipo de lectura"
                 select {
                     value: "{f.kind}",
-                    onchange: move |e| obs.write().kind = e.value(),
+                    onchange: move |e| obs.write().set_kind(&e.value()),
                     for k in ReadingKind::ALL {
                         option { value: form::kind_key(k), selected: k == kind, "{k.label()}" }
                     }
@@ -115,7 +126,7 @@ fn ObservedSection(obs: Signal<ObservedForm>) -> Element {
                 "Hidrómetro de vidrio: aplicar corrección del vidrio (HYC, D1298 §10)"
             }
             details {
-                summary { "Correcciones de la lectura (opcional)" }
+                summary { "Correcciones de menisco y certificados (opcional)" }
                 div { class: "row",
                     label { "Menisco ({unit_hint})"
                         input {
@@ -126,7 +137,7 @@ fn ObservedSection(obs: Signal<ObservedForm>) -> Element {
                             oninput: move |e| obs.write().meniscus = e.value(),
                         }
                     }
-                    label { "Certificado ({unit_hint})"
+                    label { "Certificado del hidrómetro ({unit_hint})"
                         input {
                             r#type: "text",
                             inputmode: "decimal",
@@ -135,9 +146,18 @@ fn ObservedSection(obs: Signal<ObservedForm>) -> Element {
                             oninput: move |e| obs.write().cert = e.value(),
                         }
                     }
+                    label { "Certificado del termómetro ({t_hint})"
+                        input {
+                            r#type: "text",
+                            inputmode: "decimal",
+                            placeholder: "0",
+                            value: "{f.therm}",
+                            oninput: move |e| obs.write().therm = e.value(),
+                        }
+                    }
                 }
                 p { class: "hint",
-                    "Menisco solo para líquidos opacos (D1298 §9, Tabla 1). Las dos se suman a la lectura antes de convertir."
+                    "Menisco solo para líquidos opacos (D1298 §9, Tabla 1). El menisco y el certificado del hidrómetro se suman a la lectura; el certificado del termómetro se suma a la temperatura observada (D1298 §10). Escribe cada corrección con su signo."
                 }
             }
         }
@@ -161,6 +181,7 @@ fn BaseResults(r: BaseDensities) -> Element {
                 span { class: "unit-label", " °API" }
             }
             dl {
+                dt { "Temperatura usada (corregida)" } dd { "{r.t_used:.2} {form::base_temp_unit(r.base)}" }
                 dt { "Densidad relativa 60/60 °F" } dd { "{form::fmt_dr(r.dr60)}" }
                 dt { "Densidad a 15 °C" } dd { "{form::fmt_kgm3(r.rho15)} kg/m³" }
                 dt { "Densidad a 20 °C" } dd { "{form::fmt_kgm3(r.rho20)} kg/m³" }
@@ -257,6 +278,9 @@ fn VcfSection(vcf: Signal<VcfForm>, rho60: f64, group: Group) -> Element {
                     option { value: "20C", selected: f.base == "20C", "20 °C" }
                 }
             }
+            if f.t.trim().is_empty() {
+                p { class: "hint", "Ingresa la temperatura del líquido para ver los factores." }
+            } else {
             match res {
                 Ok(v) => rsx! {
                     dl { class: "factors",
@@ -267,6 +291,7 @@ fn VcfSection(vcf: Signal<VcfForm>, rho60: f64, group: Group) -> Element {
                     p { class: "cite", "Cálculo: {cite}, subgrupo {v.subgroup.label()}. Solo el CTPL se redondea a 5 decimales (§11.1.5.4); CTL y CPL se muestran a 5 decimales como referencia." }
                 },
                 Err(e) => rsx! { p { class: "error", role: "alert", "{e}" } },
+            }
             }
         }
     }
@@ -300,5 +325,7 @@ mod tests {
         assert!(html.contains("32.0"), "falta 32.0 °API en:\n{html}");
         assert!(html.contains("0.8657"));
         assert!(html.contains("CTPL (VCF)"));
+        assert!(html.contains("Certificado del termómetro"));
+        assert!(html.contains("Temperatura usada"));
     }
 }

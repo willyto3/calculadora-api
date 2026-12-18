@@ -83,6 +83,9 @@ pub struct ObservedInput {
     pub meniscus: f64,
     /// Corrección del certificado del hidrómetro, en la unidad de la lectura.
     pub cert_correction: f64,
+    /// Corrección del certificado del termómetro, en la unidad de `t_unit`.
+    /// Se suma a la temperatura observada antes de todo cálculo (D1298 §10, paso 1).
+    pub thermometer_correction: f64,
     /// `true` si la lectura es de hidrómetro de vidrio: aplica el HYC de D1298 §10.
     /// `false` para una densidad observada de otra fuente (sin HYC, solo MPMS 11.1).
     pub glass_hydrometer: bool,
@@ -105,6 +108,9 @@ pub struct BaseDensities {
     pub rho20: f64,
     /// VCF de la condición observada a la base de la escala (5 decimales).
     pub vcf_observed_rounded: f64,
+    /// Temperatura usada en el cálculo, ya corregida por el termómetro: °F con base
+    /// 60 °F y °C con bases 15 o 20 °C.
+    pub t_used: f64,
     pub base: Base,
     pub subgroup: Subgroup,
     pub converged: bool,
@@ -112,14 +118,17 @@ pub struct BaseDensities {
 
 /// Lectura observada → condiciones base (D1298 §10 + MPMS 11.1 §11.1.6.2 / §11.1.7.2).
 pub fn observed_to_base(input: &ObservedInput) -> Result<BaseDensities> {
-    if !input.value.is_finite() || !input.t.is_finite() {
+    if !input.value.is_finite() || !input.t.is_finite() || !input.thermometer_correction.is_finite()
+    {
         return Err(OutOfRange("falta un valor numérico".into()));
     }
     let (unit, base) = input.kind.unit_and_base();
     // La temperatura va en °F para base 60 °F y en °C para bases métricas (D1298 §10).
+    // Primero la corrección del termómetro, en la unidad en que se leyó (D1298 §10, paso 1).
+    let t_read = input.t + input.thermometer_correction;
     let t = match base {
-        Base::F60 => input.t_unit.to_f(input.t),
-        Base::C15 | Base::C20 => input.t_unit.to_c(input.t),
+        Base::F60 => input.t_unit.to_f(t_read),
+        Base::C15 | Base::C20 => input.t_unit.to_c(t_read),
     };
     let (steps, rho60, vcf, subgroup, converged) = if input.glass_hydrometer {
         let s = d1298::calculate(&d1298::Input {
@@ -169,6 +178,7 @@ pub fn observed_to_base(input: &ObservedInput) -> Result<BaseDensities> {
         rho15,
         rho20,
         vcf_observed_rounded: vcf,
+        t_used: t,
         base,
         subgroup,
         converged,

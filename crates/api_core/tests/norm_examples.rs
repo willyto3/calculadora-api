@@ -407,6 +407,7 @@ fn calculator_matches_d1298_example_1_with_celsius_input() {
         group: Group::Crude,
         meniscus: 0.0,
         cert_correction: 0.0,
+        thermometer_correction: 0.0,
         glass_hydrometer: true,
     })
     .unwrap();
@@ -426,6 +427,7 @@ fn calculator_without_glass_correction_is_plain_11_1() {
         group: Group::Crude,
         meniscus: 0.0,
         cert_correction: 0.0,
+        thermometer_correction: 0.0,
         glass_hydrometer: false,
     })
     .unwrap();
@@ -496,4 +498,43 @@ fn volume_correction_rejects_out_of_range() {
         })
         .is_err()
     );
+}
+
+#[test]
+fn certificate_corrections_add_to_reading_and_temperature() {
+    // D1298 §10: el certificado del termómetro corrige la temperatura (paso 1) y el del
+    // hidrómetro corrige la lectura (paso 4). Deben equivaler a ingresar los valores ya
+    // corregidos: 33.1 °API a 77.4 °F + (+0.1 °API, −0.4 °F) = 33.2 °API a 77 °F.
+    let base = ObservedInput {
+        kind: ReadingKind::Api,
+        value: 33.2,
+        t: 77.0,
+        t_unit: TempUnit::F,
+        group: Group::Crude,
+        meniscus: 0.0,
+        cert_correction: 0.0,
+        thermometer_correction: 0.0,
+        glass_hydrometer: true,
+    };
+    let reference = calculator::observed_to_base(&base).unwrap();
+    let corrected = calculator::observed_to_base(&ObservedInput {
+        value: 33.1,
+        t: 77.4,
+        cert_correction: 0.1,
+        thermometer_correction: -0.4,
+        ..base
+    })
+    .unwrap();
+    close("°API", corrected.api60, reference.api60, 1e-9);
+    close("t usada", corrected.t_used, 77.0, 1e-12);
+    assert_eq!(calculator::report::api(corrected.api60), 32.0);
+    // En °C la corrección va en °C: 25.3 °C − 0.3 °C = 25 °C = 77 °F.
+    let c = calculator::observed_to_base(&ObservedInput {
+        t: 25.3,
+        t_unit: TempUnit::C,
+        thermometer_correction: -0.3,
+        ..base
+    })
+    .unwrap();
+    close("°API (°C)", c.api60, reference.api60, 1e-9);
 }

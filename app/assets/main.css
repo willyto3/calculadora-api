@@ -43,3 +43,4 @@ dl.steps dd { font-family: ui-monospace, monospace; font-size: 0.85rem; }
 .warn { color: var(--error); font-size: 0.85rem; }
 .notes { font-size: 0.78rem; color: var(--muted); }
 @media (max-width: 420px) { .row { grid-template-columns: 1fr; } }
+.card.empty .hint { font-size: 0.95rem; margin-top: 8px; }

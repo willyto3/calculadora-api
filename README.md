@@ -8,7 +8,7 @@ en [Dioxus 0.7](https://dioxuslabs.com) que compila para **web (WASM)** y **Andr
 
 | Operación | Norma y sección |
 |---|---|
-| Lectura de hidrómetro de vidrio → base: menisco, certificado, corrección del vidrio (HYC) | ASTM D1298-24 (API MPMS 9.1) §10.4, Ec. 2 a 9 |
+| Lectura de hidrómetro de vidrio → base: certificado del termómetro (a la temperatura), menisco y certificado del hidrómetro (a la lectura), corrección del vidrio (HYC) | ASTM D1298-24 (API MPMS 9.1) §10.4, Ec. 2 a 9 |
 | Densidad observada → densidad a 60 °F (°API, DR 60/60 °F) | API MPMS 11.1-2004 §11.1.6.2 (Tipo 2) |
 | Densidad observada (°C) → densidad a 15 °C o 20 °C | API MPMS 11.1-2004 §11.1.7.2 (Tipo 2M) |
 | ρ60 → CTL, CPL, CTPL a t y P (base 60 °F) | API MPMS 11.1-2004 §11.1.6.1 (Tipo 1) |
@@ -35,6 +35,12 @@ Fuera de los límites de MPMS 11.1 (−50 a 150 °C, 0 a 1500 psig, rangos de de
 - Sin la casilla "Hidrómetro de vidrio" se omite el HYC y se aplica MPMS 11.1 directo (por
   ejemplo, para una densidad de densímetro digital).
 - ρ15 y ρ20 salen de ρ60 por CTL(59 °F) y CTL(68 °F), como manda §11.1.3.6.
+- Las correcciones de certificado se escriben con su signo. La del termómetro va en la
+  unidad de la temperatura ingresada y se suma antes de convertir (D1298 §10, paso 1); no se
+  redondea la temperatura corregida. La interfaz pide una sola temperatura: si se toman dos
+  lecturas (antes y después), se ingresa su promedio.
+- Al cambiar el tipo de lectura se borran la lectura, la temperatura, el menisco y el
+  certificado del hidrómetro, porque cambian de unidad.
 - La interfaz acepta coma o punto decimal.
 
 ## Estructura

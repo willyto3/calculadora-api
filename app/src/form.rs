@@ -88,7 +88,10 @@ pub struct ObservedForm {
     pub t_unit: String,
     pub group: String,
     pub meniscus: String,
+    /// Corrección del certificado del hidrómetro (unidad de la lectura).
     pub cert: String,
+    /// Corrección del certificado del termómetro (unidad de la temperatura).
+    pub therm: String,
     pub glass: bool,
 }
 
@@ -103,12 +106,31 @@ impl Default for ObservedForm {
             group: "crudo".into(),
             meniscus: String::new(),
             cert: String::new(),
+            therm: String::new(),
             glass: true,
         }
     }
 }
 
 impl ObservedForm {
+    /// Cambia el tipo de lectura. Si cambia de verdad, borra la lectura, la temperatura y
+    /// las correcciones que van en la unidad de la lectura (menisco y certificado del
+    /// hidrómetro), porque dejarían de tener sentido en la nueva escala.
+    pub fn set_kind(&mut self, key: &str) {
+        if self.kind != key {
+            self.kind = key.to_string();
+            self.value.clear();
+            self.t.clear();
+            self.meniscus.clear();
+            self.cert.clear();
+        }
+    }
+
+    /// `true` mientras falte la lectura o la temperatura: no es un error, solo faltan datos.
+    pub fn is_incomplete(&self) -> bool {
+        self.value.trim().is_empty() || self.t.trim().is_empty()
+    }
+
     pub fn compute(&self) -> Result<BaseDensities, String> {
         let value = parse_num(&self.value).ok_or("Escribe la lectura observada.")?;
         let t = parse_num(&self.t).ok_or("Escribe la temperatura observada.")?;
@@ -120,6 +142,7 @@ impl ObservedForm {
             group: group_from_key(&self.group),
             meniscus: parse_opt(&self.meniscus)?,
             cert_correction: parse_opt(&self.cert)?,
+            thermometer_correction: parse_opt(&self.therm)?,
             glass_hydrometer: self.glass,
         };
         calculator::observed_to_base(&input).map_err(|e| e.to_string())
@@ -181,6 +204,14 @@ pub fn fmt_factor(x: f64) -> String {
     format!("{:.5}", report::factor(x))
 }
 
+/// Unidad de la temperatura usada en el cálculo según la base de la escala.
+pub fn base_temp_unit(base: Base) -> &'static str {
+    match base {
+        Base::F60 => "°F",
+        Base::C15 | Base::C20 => "°C",
+    }
+}
+
 /// Intermedios sin redondear (para la vista de pasos).
 pub fn fmt_raw(x: f64) -> String {
     format!("{x:.9}")
@@ -230,6 +261,42 @@ mod tests {
             ..ObservedForm::default()
         };
         assert!(f.compute().unwrap_err().contains("Fuera de rango"));
+    }
+
+    #[test]
+    fn changing_kind_clears_reading_and_temperature() {
+        let mut f = ObservedForm {
+            meniscus: "0.1".into(),
+            cert: "-0.1".into(),
+            therm: "0.2".into(),
+            ..ObservedForm::default()
+        };
+        f.set_kind("api");
+        assert_eq!(f.value, "33.2", "mismo tipo: no borra");
+        f.set_kind("d15");
+        assert_eq!(f.kind, "d15");
+        assert!(f.value.is_empty() && f.t.is_empty());
+        assert!(f.meniscus.is_empty() && f.cert.is_empty());
+        assert_eq!(
+            f.therm, "0.2",
+            "la del termómetro no depende del tipo de lectura"
+        );
+        assert!(f.is_incomplete());
+    }
+
+    #[test]
+    fn thermometer_and_hydrometer_certificates() {
+        // 33.1 °API (+0.1 del hidrómetro) a 77.4 °F (−0.4 del termómetro) = ejemplo 1.
+        let f = ObservedForm {
+            value: "33.1".into(),
+            t: "77.4".into(),
+            cert: "0.1".into(),
+            therm: "-0,4".into(),
+            ..ObservedForm::default()
+        };
+        let r = f.compute().unwrap();
+        assert_eq!(fmt_api(r.api60), "32.0");
+        assert_eq!(format!("{:.1}", r.t_used), "77.0");
     }
 
     #[test]
