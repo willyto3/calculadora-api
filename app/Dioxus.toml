@@ -3,12 +3,12 @@
 name = "Calculadora API"
 
 [web.app]
-title = "Calculadora API · Black Dog Solutions"
+title = "Calculadora API · ASTM D1298 · Black Dog Solutions"
 
 [bundle]
 identifier = "com.blackdogsolutions.calculadoraapi"
 publisher = "Black Dog Solutions"
-short_description = "Gravedad API, densidad a 15 °C y VCF (API MPMS 11.1, ASTM D1298)"
+short_description = "Gravedad API, densidad a 15 °C y VCF (ASTM D1298, con API MPMS 11.1)"
 
 [android]
 min_sdk = 24

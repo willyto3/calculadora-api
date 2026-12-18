@@ -6,15 +6,18 @@ en [Dioxus 0.7](https://dioxuslabs.com) que compila para **web (WASM)** y **Andr
 
 ## Qué calcula y con qué normas
 
+La norma principal es ASTM D1298-24 (API MPMS 9.1): la lectura del hidrómetro y sus
+correcciones. API MPMS 11.1-2004 entra para el paso a condiciones base y el VCF.
+
 | Operación | Norma y sección |
 |---|---|
 | Lectura de hidrómetro de vidrio → base: certificado del termómetro (a la temperatura), menisco y certificado del hidrómetro (a la lectura), corrección del vidrio (HYC) | ASTM D1298-24 (API MPMS 9.1) §10.4, Ec. 2 a 9 |
+| Hidrómetro calibrado a otra temperatura (función, aún no en la interfaz) | ASTM D1298-24 Ec. 10 |
 | Densidad observada → densidad a 60 °F (°API, DR 60/60 °F) | API MPMS 11.1-2004 §11.1.6.2 (Tipo 2) |
 | Densidad observada (°C) → densidad a 15 °C o 20 °C | API MPMS 11.1-2004 §11.1.7.2 (Tipo 2M) |
 | ρ60 → CTL, CPL, CTPL a t y P (base 60 °F) | API MPMS 11.1-2004 §11.1.6.1 (Tipo 1) |
 | ρ15/ρ20 → CTL, CPL, CTPL a t y P (base 15/20 °C) | API MPMS 11.1-2004 §11.1.7.1 (Tipo 1M) |
 | Paso ITS-90 → IPTS-68 y redondeo mitad al par | API MPMS 11.1-2004 §11.1.5.3 y §11.1.5.4 |
-| Hidrómetro calibrado a otra temperatura (función, aún no en la interfaz) | ASTM D1298-24 Ec. 10 |
 
 Grupos: crudo (tablas A), productos refinados (tablas B, subgrupo por densidad), lubricantes
 (tablas D). El núcleo también acepta α60 dado (aplicaciones especiales, tablas C), aunque la
@@ -83,6 +86,13 @@ python3 -I tools/cross_check.py --scripts /ruta/a/scripts --workspace .
 Compara 8 733 casos (los tres grupos, todo el rango de densidad, −58 a 302 °F, 0 a
 1500 psig, bases 15 y 20 °C). Resultado al 17 dic 2026: diferencia relativa máxima 0 y los
 mismos 116 casos fuera de rango en ambos lados.
+
+## Logo
+
+El encabezado muestra `app/assets/logo.svg`. Hoy es un marcador provisional ("LOGO" en un
+cuadro punteado). Para poner el logo, reemplaza ese archivo por el logo en SVG con el mismo
+nombre; se incrusta en línea, así que funciona igual en web, Android y la página publicada.
+El cuadro mide 56 × 56 px y el logo se ajusta sin deformarse.
 
 ## Compilación en GitHub Actions
 

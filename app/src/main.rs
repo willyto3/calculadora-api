@@ -1,7 +1,7 @@
 //! Calculadora de gravedad API (Black Dog Solutions).
 //!
 //! Interfaz en Dioxus 0.7 para web (WASM) y Android, sobre el núcleo `api_core`
-//! (API MPMS 11.1-2004 y ASTM D1298-24 §10).
+//! (ASTM D1298-24 §10, con el paso a base de API MPMS 11.1-2004).
 
 mod form;
 
@@ -12,6 +12,10 @@ use dioxus::prelude::*;
 use form::{ObservedForm, VcfForm};
 
 const MAIN_CSS: Asset = asset!("/assets/main.css");
+/// Logo del encabezado. Para cambiarlo, reemplaza `app/assets/logo.svg`
+/// por el logo en SVG con el mismo nombre. Va en línea para que funcione
+/// igual en web, en Android y en la página publicada.
+const LOGO_SVG: &str = include_str!("../assets/logo.svg");
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 fn main() {
@@ -27,13 +31,19 @@ pub fn App() -> Element {
     let group = form::group_from_key(&obs.read().group);
 
     rsx! {
-        document::Title { "Calculadora API · Black Dog Solutions" }
+        document::Title { "Calculadora API · ASTM D1298 · Black Dog Solutions" }
         document::Meta { name: "viewport", content: "width=device-width, initial-scale=1" }
         document::Link { rel: "stylesheet", href: MAIN_CSS }
         main { class: "app",
             header { class: "top",
-                h1 { "Calculadora API" }
-                p { class: "sub", "API MPMS 11.1-2004 · ASTM D1298-24 (MPMS 9.1) §10" }
+                div { class: "logo", dangerous_inner_html: LOGO_SVG }
+                div { class: "titles",
+                    h1 { "Calculadora API" }
+                    p { class: "sub",
+                        strong { "ASTM D1298-24 (API MPMS 9.1) §10" }
+                        " · con API MPMS 11.1-2004"
+                    }
+                }
             }
             ObservedSection { obs }
             if incomplete {
@@ -344,5 +354,11 @@ mod tests {
         assert!(html.contains("CTPL (VCF)"));
         assert!(html.contains("Certificado del termómetro"));
         assert!(html.contains("Temperatura usada"));
+        assert!(html.contains("Espacio para el logo"), "falta el logo");
+        let d1298 = html
+            .find("ASTM D1298-24 (API MPMS 9.1)")
+            .expect("falta D1298");
+        let mpms = html.find("con API MPMS 11.1").expect("falta MPMS 11.1");
+        assert!(d1298 < mpms, "D1298 debe ir antes que MPMS 11.1");
     }
 }
