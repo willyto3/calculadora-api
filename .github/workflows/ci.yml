@@ -36,6 +36,8 @@ jobs:
     name: Web (WASM)
     needs: test
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -53,6 +55,18 @@ jobs:
           name: calculadora-api-web
           path: dist/web
           if-no-files-found: error
+      # Copia de la versión web en la rama web-build (solo en main), para poder
+      # publicarla o descargarla sin pasar por los artefactos de Actions.
+      - name: Publicar en la rama web-build
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          cd dist/web
+          git init -q -b web-build
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Web build of ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" web-build
 
   android:
     name: Android (APK)
