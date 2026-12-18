@@ -13,4 +13,5 @@ opt-level = "z"
 lto = true
 codegen-units = 1
 panic = "abort"
-strip = true
+# Sin strip: wasm-bindgen necesita la sección target_features del .wasm.
+strip = false

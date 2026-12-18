@@ -96,9 +96,9 @@ CI porque esos scripts no están en este repositorio.
 ## Requisitos
 
 - Rust estable (probado con 1.97) desde <https://rustup.rs>.
-- Dioxus CLI 0.7.12:
+- Dioxus CLI 0.7.10 (la misma versión que el crate `dioxus` del Cargo.lock; si no coinciden, `dx` avisa que son incompatibles):
   ```bash
-  cargo install dioxus-cli --version 0.7.12 --locked
+  cargo install dioxus-cli --version 0.7.10 --locked
   ```
   `dx doctor` revisa qué falta en la máquina.
 
