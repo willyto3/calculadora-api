@@ -37,8 +37,9 @@ Fuera de los límites de MPMS 11.1 (−50 a 150 °C, 0 a 1500 psig, rangos de de
 - ρ15 y ρ20 salen de ρ60 por CTL(59 °F) y CTL(68 °F), como manda §11.1.3.6.
 - Las correcciones de certificado se escriben con su signo. La del termómetro va en la
   unidad de la temperatura ingresada y se suma antes de convertir (D1298 §10, paso 1); no se
-  redondea la temperatura corregida. La interfaz pide una sola temperatura: si se toman dos
-  lecturas (antes y después), se ingresa su promedio.
+  redondea la temperatura corregida. La interfaz pide la temperatura inicial y, opcional, la
+  final (antes y después de leer, D1298 §9); se corrigen las dos y se usa su promedio sin
+  redondear. Si difieren más de 0.05 °C se muestra un aviso, porque la norma pide repetir.
 - Al cambiar el tipo de lectura se borran la lectura, la temperatura, el menisco y el
   certificado del hidrómetro, porque cambian de unidad.
 - La interfaz acepta coma o punto decimal.

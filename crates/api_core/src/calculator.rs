@@ -72,11 +72,19 @@ impl ReadingKind {
 }
 
 /// Entrada de la conversión de lectura observada a condiciones base.
+/// Diferencia máxima entre la temperatura inicial y la final antes de repetir la medición
+/// (ASTM D1298-24 §9, paso 8), en °C.
+pub const T_SPREAD_LIMIT_C: f64 = 0.05;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ObservedInput {
     pub kind: ReadingKind,
     pub value: f64,
+    /// Temperatura observada antes de leer el hidrómetro (o la única, si no hay final).
     pub t: f64,
+    /// Temperatura observada después de leer (D1298 §9, paso 8). Si existe, se usa el
+    /// promedio de las dos, ya corregidas por el termómetro (D1298 §10, paso 1).
+    pub t_final: Option<f64>,
     pub t_unit: TempUnit,
     pub group: Group,
     /// Corrección de menisco, en la unidad de la lectura (D1298 §9.7, Tabla 1).
@@ -111,6 +119,9 @@ pub struct BaseDensities {
     /// Temperatura usada en el cálculo, ya corregida por el termómetro: °F con base
     /// 60 °F y °C con bases 15 o 20 °C.
     pub t_used: f64,
+    /// Diferencia entre la temperatura inicial y la final, en °C (si hay final).
+    /// D1298 §9 pide repetir si pasa de 0.05 °C: ver [`T_SPREAD_LIMIT_C`].
+    pub t_spread_c: Option<f64>,
     pub base: Base,
     pub subgroup: Subgroup,
     pub converged: bool,
@@ -124,8 +135,20 @@ pub fn observed_to_base(input: &ObservedInput) -> Result<BaseDensities> {
     }
     let (unit, base) = input.kind.unit_and_base();
     // La temperatura va en °F para base 60 °F y en °C para bases métricas (D1298 §10).
-    // Primero la corrección del termómetro, en la unidad en que se leyó (D1298 §10, paso 1).
-    let t_read = input.t + input.thermometer_correction;
+    if input.t_final.is_some_and(|x| !x.is_finite()) {
+        return Err(OutOfRange("falta un valor numérico".into()));
+    }
+    // Primero la corrección del termómetro, en la unidad en que se leyó, y luego el
+    // promedio de las dos temperaturas (D1298 §10, paso 1). Sin redondear.
+    let t1 = input.t + input.thermometer_correction;
+    let (t_read, t_spread_c) = match input.t_final {
+        Some(t2) => {
+            let t2 = t2 + input.thermometer_correction;
+            let spread = (input.t_unit.to_c(t2) - input.t_unit.to_c(t1)).abs();
+            ((t1 + t2) / 2.0, Some(spread))
+        }
+        None => (t1, None),
+    };
     let t = match base {
         Base::F60 => input.t_unit.to_f(t_read),
         Base::C15 | Base::C20 => input.t_unit.to_c(t_read),
@@ -179,6 +202,7 @@ pub fn observed_to_base(input: &ObservedInput) -> Result<BaseDensities> {
         rho20,
         vcf_observed_rounded: vcf,
         t_used: t,
+        t_spread_c,
         base,
         subgroup,
         converged,

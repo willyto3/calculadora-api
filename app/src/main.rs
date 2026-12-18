@@ -6,7 +6,7 @@
 mod form;
 
 use api_core::Group;
-use api_core::calculator::{BaseDensities, ReadingKind};
+use api_core::calculator::{BaseDensities, ReadingKind, T_SPREAD_LIMIT_C};
 use api_core::d1298::Base;
 use dioxus::prelude::*;
 use form::{ObservedForm, VcfForm};
@@ -40,7 +40,7 @@ pub fn App() -> Element {
                 section { class: "card results empty",
                     h2 { "Resultado a condiciones base" }
                     p { class: "hint",
-                        "Selecciona el tipo de lectura e ingresa la lectura y la temperatura observada para ver el resultado."
+                        "Selecciona el tipo de lectura e ingresa la lectura y la temperatura inicial para ver el resultado."
                     }
                 }
             } else {
@@ -91,7 +91,7 @@ fn ObservedSection(obs: Signal<ObservedForm>) -> Element {
                         oninput: move |e| obs.write().value = e.value(),
                     }
                 }
-                label { "Temperatura observada"
+                label { "Temperatura inicial"
                     div { class: "unit",
                         input {
                             r#type: "text",
@@ -107,6 +107,18 @@ fn ObservedSection(obs: Signal<ObservedForm>) -> Element {
                         }
                     }
                 }
+                label { "Temperatura final ({t_hint}, opcional)"
+                    input {
+                        r#type: "text",
+                        inputmode: "decimal",
+                        placeholder: "igual a la inicial",
+                        value: "{f.t2}",
+                        oninput: move |e| obs.write().t2 = e.value(),
+                    }
+                }
+            }
+            p { class: "hint",
+                "Temperatura antes y después de leer el hidrómetro. Se corrigen con el certificado del termómetro y se usa su promedio (D1298 §10). Si difieren más de 0.05 °C, la norma pide repetir la medición (§9)."
             }
             label { "Grupo de producto (MPMS 11.1 §11.1.2.4)"
                 select {
@@ -181,13 +193,18 @@ fn BaseResults(r: BaseDensities) -> Element {
                 span { class: "unit-label", " °API" }
             }
             dl {
-                dt { "Temperatura usada (corregida)" } dd { "{r.t_used:.2} {form::base_temp_unit(r.base)}" }
+                dt { "Temperatura usada (corregida y promediada)" } dd { "{r.t_used:.2} {form::base_temp_unit(r.base)}" }
                 dt { "Densidad relativa 60/60 °F" } dd { "{form::fmt_dr(r.dr60)}" }
                 dt { "Densidad a 15 °C" } dd { "{form::fmt_kgm3(r.rho15)} kg/m³" }
                 dt { "Densidad a 20 °C" } dd { "{form::fmt_kgm3(r.rho20)} kg/m³" }
                 dt { "Densidad a 60 °F" } dd { "{form::fmt_kgm3(r.rho60)} kg/m³" }
                 dt { "VCF observado → {r.base.label()}" } dd { "{form::fmt_factor(r.vcf_observed_rounded)}" }
                 dt { "Subgrupo MPMS 11.1" } dd { "{r.subgroup.label()}" }
+            }
+            if let Some(d) = r.t_spread_c.filter(|d| *d > T_SPREAD_LIMIT_C + 1e-9) {
+                p { class: "warn",
+                    "La temperatura inicial y la final difieren {d:.2} °C, más de 0.05 °C: D1298 §9 pide repetir la medición hasta que sea estable."
+                }
             }
             if !r.converged {
                 p { class: "warn", "La iteración de §11.1.6.2 no convergió en 15 pasos: revisa los datos." }

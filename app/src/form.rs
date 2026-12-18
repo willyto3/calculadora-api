@@ -84,7 +84,10 @@ pub fn base_from_key(k: &str) -> Base {
 pub struct ObservedForm {
     pub kind: String,
     pub value: String,
+    /// Temperatura inicial (antes de leer el hidrómetro).
     pub t: String,
+    /// Temperatura final (después de leer). Opcional: vacía usa solo la inicial.
+    pub t2: String,
     pub t_unit: String,
     pub group: String,
     pub meniscus: String,
@@ -102,6 +105,7 @@ impl Default for ObservedForm {
             kind: "api".into(),
             value: "33.2".into(),
             t: "77".into(),
+            t2: String::new(),
             t_unit: "F".into(),
             group: "crudo".into(),
             meniscus: String::new(),
@@ -121,6 +125,7 @@ impl ObservedForm {
             self.kind = key.to_string();
             self.value.clear();
             self.t.clear();
+            self.t2.clear();
             self.meniscus.clear();
             self.cert.clear();
         }
@@ -133,11 +138,17 @@ impl ObservedForm {
 
     pub fn compute(&self) -> Result<BaseDensities, String> {
         let value = parse_num(&self.value).ok_or("Escribe la lectura observada.")?;
-        let t = parse_num(&self.t).ok_or("Escribe la temperatura observada.")?;
+        let t = parse_num(&self.t).ok_or("Escribe la temperatura inicial.")?;
+        let t_final = if self.t2.trim().is_empty() {
+            None
+        } else {
+            Some(parse_num(&self.t2).ok_or_else(|| format!("«{}» no es un número", self.t2))?)
+        };
         let input = ObservedInput {
             kind: kind_from_key(&self.kind),
             value,
             t,
+            t_final,
             t_unit: temp_unit_from_key(&self.t_unit),
             group: group_from_key(&self.group),
             meniscus: parse_opt(&self.meniscus)?,
@@ -297,6 +308,23 @@ mod tests {
         let r = f.compute().unwrap();
         assert_eq!(fmt_api(r.api60), "32.0");
         assert_eq!(format!("{:.1}", r.t_used), "77.0");
+    }
+
+    #[test]
+    fn final_temperature_is_optional_and_averaged() {
+        let f = ObservedForm {
+            t: "76,8".into(),
+            t2: "77.2".into(),
+            ..ObservedForm::default()
+        };
+        let r = f.compute().unwrap();
+        assert_eq!(format!("{:.2}", r.t_used), "77.00");
+        assert_eq!(fmt_api(r.api60), "32.0");
+        let bad = ObservedForm {
+            t2: "x".into(),
+            ..ObservedForm::default()
+        };
+        assert!(bad.compute().is_err());
     }
 
     #[test]

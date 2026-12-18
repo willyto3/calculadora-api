@@ -403,6 +403,7 @@ fn calculator_matches_d1298_example_1_with_celsius_input() {
         kind: ReadingKind::Api,
         value: 33.2,
         t: 25.0,
+        t_final: None,
         t_unit: TempUnit::C,
         group: Group::Crude,
         meniscus: 0.0,
@@ -423,6 +424,7 @@ fn calculator_without_glass_correction_is_plain_11_1() {
         kind: ReadingKind::Density15,
         value: 823.7,
         t: 26.8,
+        t_final: None,
         t_unit: TempUnit::C,
         group: Group::Crude,
         meniscus: 0.0,
@@ -509,6 +511,7 @@ fn certificate_corrections_add_to_reading_and_temperature() {
         kind: ReadingKind::Api,
         value: 33.2,
         t: 77.0,
+        t_final: None,
         t_unit: TempUnit::F,
         group: Group::Crude,
         meniscus: 0.0,
@@ -537,4 +540,35 @@ fn certificate_corrections_add_to_reading_and_temperature() {
     })
     .unwrap();
     close("°API (°C)", c.api60, reference.api60, 1e-9);
+}
+
+#[test]
+fn initial_and_final_temperatures_are_averaged_after_correction() {
+    // 76.8 °F y 77.0 °F con +0.1 °F de certificado → (76.9 + 77.1) / 2 = 77.0 °F.
+    let input = ObservedInput {
+        kind: ReadingKind::Api,
+        value: 33.2,
+        t: 76.8,
+        t_final: Some(77.0),
+        t_unit: TempUnit::F,
+        group: Group::Crude,
+        meniscus: 0.0,
+        cert_correction: 0.0,
+        thermometer_correction: 0.1,
+        glass_hydrometer: true,
+    };
+    let r = calculator::observed_to_base(&input).unwrap();
+    close("t usada", r.t_used, 77.0, 1e-12);
+    assert_eq!(calculator::report::api(r.api60), 32.0);
+    // 0.2 °F = 0.111 °C: pasa del límite de 0.05 °C de D1298 §9.
+    let spread = r.t_spread_c.unwrap();
+    close("diferencia °C", spread, 0.2 / 1.8, 1e-9);
+    assert!(spread > calculator::T_SPREAD_LIMIT_C);
+    // Sin temperatura final no hay diferencia que revisar.
+    let single = calculator::observed_to_base(&ObservedInput {
+        t_final: None,
+        ..input
+    })
+    .unwrap();
+    assert!(single.t_spread_c.is_none());
 }
