@@ -34,6 +34,9 @@ pub fn App() -> Element {
         document::Title { "Calculadora API · ASTM D1298 · Black Dog Solutions" }
         document::Meta { name: "viewport", content: "width=device-width, initial-scale=1" }
         document::Link { rel: "stylesheet", href: MAIN_CSS }
+        if cfg!(feature = "mobile") {
+            Splash {}
+        }
         main { class: "app",
             header { class: "top",
                 div { class: "logo", dangerous_inner_html: LOGO_SVG }
@@ -330,6 +333,20 @@ fn VcfSection(vcf: Signal<VcfForm>, rho60: f64, group: Group) -> Element {
     }
 }
 
+/// Pantalla de carga de la app móvil: logo y nombre, y se desvanece sola
+/// (animación CSS `splash-out`, sin temporizadores).
+#[component]
+fn Splash() -> Element {
+    rsx! {
+        div { class: "splash", aria_hidden: "true",
+            div { class: "splash-logo", dangerous_inner_html: LOGO_SVG }
+            p { class: "splash-title", "Calculadora API" }
+            p { class: "splash-sub", "ASTM D1298 · API MPMS 11.1" }
+            div { class: "splash-bar", div {} }
+        }
+    }
+}
+
 #[component]
 fn Notes() -> Element {
     rsx! {
@@ -343,6 +360,16 @@ fn Notes() -> Element {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn splash_shows_logo_and_name() {
+        let mut dom = VirtualDom::new(Splash);
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        assert!(html.contains("class=\"splash\""));
+        assert!(html.contains("Logo API Gravity"));
+        assert!(html.contains("Calculadora API"));
+    }
     use super::*;
 
     /// Renderiza la app en HTML sin navegador y revisa que salga el ejemplo 1 de D1298.

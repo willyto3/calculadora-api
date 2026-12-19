@@ -94,6 +94,12 @@ El encabezado muestra `app/assets/logo.svg`: el logo "API Gravity / ASTM D 1298"
 Va en línea, así que funciona igual en web, Android y la página publicada. El cuadro mide
 72 × 72 px. Para cambiarlo, reemplaza `logo.svg` por otro SVG con el mismo nombre.
 
+## Pantalla de carga (Android)
+
+La app de Android abre con una pantalla de carga: el logo, el nombre y una barra animada.
+Dura 1.4 s y se desvanece en 0.4 s, solo con CSS (`.splash` en `main.css`). Solo se arma con
+la característica `mobile`; la web no la muestra, porque la página ya tiene su aviso de carga.
+
 ## Compilación en GitHub Actions
 
 El flujo `.github/workflows/ci.yml` corre en cada push a `main`, en cada PR y a mano
@@ -106,6 +112,8 @@ El flujo `.github/workflows/ci.yml` corre en cada push a `main`, en cada PR y a 
 | Android (APK) | `dx bundle --platform android` para arm64, con el SDK y el NDK del runner | `calculadora-api-android` (APK de depuración) |
 
 Los artefactos se descargan desde la página de cada ejecución en la pestaña *Actions*.
+En cada push a `main` también quedan copias en dos ramas: `web-build` (la versión web) y
+`android-build` (`calculadora-api.apk`).
 El APK de depuración se instala en un teléfono con `adb install` o abriéndolo en el equipo
 (permitiendo apps de origen desconocido). El cruce contra los scripts de Python no corre en
 CI porque esos scripts no están en este repositorio.
