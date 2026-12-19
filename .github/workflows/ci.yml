@@ -100,18 +100,9 @@ jobs:
           --target aarch64-linux-android
           --package-types apk
           --out-dir ../dist/android
-      # dx 0.7 no deja configurar el ícono de Android: se copian los íconos del
-      # logo (app/android/res) sobre el proyecto Gradle que generó dx y se vuelve
-      # a armar el APK.
+      # dx 0.7 no deja configurar el ícono de Android (ver scripts/android-icon.sh).
       - name: Poner el ícono del logo y rearmar el APK
-        run: |
-          gradle_root=$(dirname "$(find target/dx -path '*/android/app/gradlew' | head -n 1)")
-          test -n "$gradle_root" && test -d "$gradle_root/app/src/main/res"
-          cp -r app/android/res/. "$gradle_root/app/src/main/res/"
-          (cd "$gradle_root" && ./gradlew --no-daemon -q assembleDebug)
-          rm -f dist/android/*.apk
-          cp "$gradle_root"/app/build/outputs/apk/debug/*.apk dist/android/
-          ls -la dist/android
+        run: scripts/android-icon.sh dist/android
       - uses: actions/upload-artifact@v4
         with:
           name: calculadora-api-android
@@ -131,3 +122,68 @@ jobs:
           git add -A
           git commit -q -m "Android build of ${GITHUB_SHA}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" android-build
+
+  # Prueba en un celular emulado (Android 15, x86_64): instala el APK, lo abre,
+  # toma capturas y revisa el log. Los resultados quedan como artefacto y, en
+  # main, en la rama android-emulator.
+  emulator:
+    name: Emulador Android
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - uses: cargo-bins/cargo-binstall@main
+      - name: Instalar dioxus-cli
+        run: cargo binstall -y --force dioxus-cli@${DIOXUS_CLI_VERSION}
+      - name: Configurar NDK del runner
+        run: |
+          echo "ANDROID_NDK_HOME=${ANDROID_NDK_LATEST_HOME}" >> "$GITHUB_ENV"
+          echo "NDK_HOME=${ANDROID_NDK_LATEST_HOME}" >> "$GITHUB_ENV"
+      - name: Compilar APK (x86_64, para el emulador)
+        working-directory: app
+        run: >
+          dx bundle --platform android --release
+          --target x86_64-linux-android
+          --package-types apk
+          --out-dir ../dist/android-x86_64
+      - name: Poner el ícono del logo y rearmar el APK
+        run: scripts/android-icon.sh dist/android-x86_64
+      - name: Habilitar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Probar en el emulador
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: false
+          script: scripts/emulator-smoke.sh "$(ls dist/android-x86_64/*.apk | head -n 1)" dist/emulator
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: calculadora-api-emulador
+          path: dist/emulator
+      - name: Publicar resultados en la rama android-emulator
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          test -d dist/emulator || exit 0
+          cd dist/emulator
+          git init -q -b android-emulator
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Emulator run of ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" android-emulator

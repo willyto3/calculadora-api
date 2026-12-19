@@ -12,3 +12,6 @@ short_description = "Gravedad API, densidad a 15 °C y VCF (ASTM D1298, con API 
 
 [android]
 min_sdk = 24
+# Google Play exige apuntar a Android 16 (API 36) desde el 31 ago 2026.
+target_sdk = 36
+compile_sdk = 36

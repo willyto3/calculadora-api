@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Prueba de humo en el emulador: instala el APK, abre la app, toma capturas
+# (pantalla de carga y calculadora), guarda el log y revisa que no se cierre.
+# Uso: scripts/emulator-smoke.sh <apk> <carpeta de resultados>
+set -uo pipefail
+apk="$1"; out="$2"; pkg="com.blackdogsolutions.calculadoraapi"
+mkdir -p "$out"
+adb wait-for-device
+adb shell getprop ro.build.version.release > "$out/android-version.txt"
+adb install -r "$apk" | tee "$out/install.txt"
+adb logcat -c
+adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 > /dev/null
+sleep 1;  adb exec-out screencap -p > "$out/1-carga.png"
+sleep 12; adb exec-out screencap -p > "$out/2-calculadora.png"
+adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb pull /sdcard/ui.xml "$out/ui.xml" > /dev/null 2>&1
+adb logcat -d > "$out/logcat.txt"
+status=0
+if adb shell pidof "$pkg" > /dev/null; then echo "La app sigue abierta" | tee "$out/resultado.txt"
+else echo "La app se cerró" | tee "$out/resultado.txt"; status=1; fi
+if grep -E "FATAL EXCEPTION|panicked at" "$out/logcat.txt" > "$out/errores.txt"; then status=1; fi
+if grep -q "32.0" "$out/ui.xml" 2>/dev/null; then echo "Muestra 32.0 °API" | tee -a "$out/resultado.txt"; fi
+exit $status
