@@ -89,10 +89,10 @@ mismos 116 casos fuera de rango en ambos lados.
 
 ## Logo
 
-El encabezado muestra `app/assets/logo.svg`. Hoy es un marcador provisional ("LOGO" en un
-cuadro punteado). Para poner el logo, reemplaza ese archivo por el logo en SVG con el mismo
-nombre; se incrusta en línea, así que funciona igual en web, Android y la página publicada.
-El cuadro mide 56 × 56 px y el logo se ajusta sin deformarse.
+El encabezado muestra `app/assets/logo.svg`: el logo "API Gravity / ASTM D 1298" en PNG de
+256 px incrustado en un SVG (el original de 600 px está en `app/assets/logo-original.png`).
+Va en línea, así que funciona igual en web, Android y la página publicada. El cuadro mide
+72 × 72 px. Para cambiarlo, reemplaza `logo.svg` por otro SVG con el mismo nombre.
 
 ## Compilación en GitHub Actions
 

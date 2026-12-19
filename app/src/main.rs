@@ -360,7 +360,7 @@ mod tests {
         assert!(html.contains("CTPL (VCF)"));
         assert!(html.contains("Certificado del termómetro"));
         assert!(html.contains("Temperatura usada"));
-        assert!(html.contains("Espacio para el logo"), "falta el logo");
+        assert!(html.contains("Logo API Gravity"), "falta el logo");
         assert!(html.contains("menisco y/o certificados"));
         let tipo = html.find("Tipo de lectura").expect("falta tipo");
         let grupo = html.find("Grupo de producto").expect("falta grupo");
