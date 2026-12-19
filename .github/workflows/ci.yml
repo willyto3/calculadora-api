@@ -100,6 +100,18 @@ jobs:
           --target aarch64-linux-android
           --package-types apk
           --out-dir ../dist/android
+      # dx 0.7 no deja configurar el ícono de Android: se copian los íconos del
+      # logo (app/android/res) sobre el proyecto Gradle que generó dx y se vuelve
+      # a armar el APK.
+      - name: Poner el ícono del logo y rearmar el APK
+        run: |
+          gradle_root=$(dirname "$(find target/dx -path '*/android/app/gradlew' | head -n 1)")
+          test -n "$gradle_root" && test -d "$gradle_root/app/src/main/res"
+          cp -r app/android/res/. "$gradle_root/app/src/main/res/"
+          (cd "$gradle_root" && ./gradlew --no-daemon -q assembleDebug)
+          rm -f dist/android/*.apk
+          cp "$gradle_root"/app/build/outputs/apk/debug/*.apk dist/android/
+          ls -la dist/android
       - uses: actions/upload-artifact@v4
         with:
           name: calculadora-api-android

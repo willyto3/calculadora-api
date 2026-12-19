@@ -94,6 +94,14 @@ El encabezado muestra `app/assets/logo.svg`: el logo "API Gravity / ASTM D 1298"
 Va en línea, así que funciona igual en web, Android y la página publicada. El cuadro mide
 72 × 72 px. Para cambiarlo, reemplaza `logo.svg` por otro SVG con el mismo nombre.
 
+## Ícono de Android
+
+dx 0.7 no permite configurar el ícono de la app, así que el job de Android de CI copia
+`app/android/res` (íconos generados desde `app/assets/logo-original.png`: clásico en
+`mipmap-*/ic_launcher.webp` y adaptativo con fondo blanco y el logo al frente) sobre el
+proyecto Gradle que genera dx y vuelve a armar el APK con `./gradlew assembleDebug`.
+Si compilas a mano, haz el mismo paso después de `dx bundle`.
+
 ## Pantalla de carga (Android)
 
 La app de Android abre con una pantalla de carga: el logo, el nombre y una barra animada.
