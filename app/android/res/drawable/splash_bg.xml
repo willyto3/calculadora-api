@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 7 a 11: el fondo de la ventana muestra el logo mientras carga la app, con el
+     mismo tamaño aproximado que la pantalla de inicio del sistema en Android 12+. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_bg" />
+    <item android:gravity="center" android:width="216dp" android:height="216dp"
+        android:drawable="@mipmap/ic_launcher_foreground" />
+</layer-list>

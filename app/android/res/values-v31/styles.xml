@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: el sistema muestra su pantalla de inicio con el ícono de la app. Es la única
+     pantalla de carga (la app ya no dibuja otra con el logo, para que no se vea dos veces) y
+     usa el mismo fondo de la app para pasar sin salto. -->
+<resources>
+    <style name="AppTheme" parent="@style/Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">@color/splash_bg</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_bg</item>
+    </style>
+</resources>

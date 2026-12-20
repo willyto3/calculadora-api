@@ -18,6 +18,22 @@ const MAIN_CSS: Asset = asset!("/assets/main.css");
 /// por el logo en SVG con el mismo nombre. Va en línea para que funcione
 /// igual en web, en Android y en la página publicada.
 const LOGO_SVG: &str = include_str!("../assets/logo.svg");
+/// Ícono de ayuda (signo de pregunta en un círculo), trazo de 2 px en el color del texto.
+const HELP_ICON: &str = r#"<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>"#;
+/// Flecha para volver, mismo trazo que el ícono de ayuda.
+const BACK_ICON: &str = r#"<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>"#;
+/// Avisa a Rust cada vez que cambia el historial: true si la entrada actual es la ayuda.
+const JS_LISTEN_BACK: &str = "window.addEventListener('popstate', (e) => { \
+    dioxus.send(!!(e.state && e.state.ayuda)); });";
+/// Entrada de historial para la ayuda; arriba de todo y con el foco en su título.
+const JS_OPEN_HELP: &str = "try { history.pushState({ ayuda: true }, ''); } catch (e) {} \
+    setTimeout(() => { window.scrollTo(0, 0); document.getElementById('ayuda-titulo')?.focus(); }, 0);";
+/// «Volver» hace lo mismo que Atrás; si no hay historial, avisa igual.
+const JS_CLOSE_HELP: &str = "if (history.state && history.state.ayuda) { history.back(); } \
+    else { window.dispatchEvent(new PopStateEvent('popstate', { state: null })); }";
+/// Al cerrar la ayuda, el foco vuelve al botón que la abrió.
+const JS_FOCUS_HELP_BTN: &str =
+    "setTimeout(() => document.querySelector('.help-btn')?.focus(), 0);";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Lee el idioma guardado o, si no hay, el del equipo. Si `localStorage` no está
@@ -38,6 +54,17 @@ pub fn App() -> Element {
     let group = form::group_from_key(&obs.read().group);
     let mut lang = use_signal(|| Lang::Es);
     let mut help_open = use_signal(|| false);
+    // La pantalla de ayuda se cierra con «Volver», con el botón Atrás de Android o del
+    // navegador: todas pasan por el historial, que avisa con popstate.
+    use_future(move || async move {
+        let mut ev = document::eval(JS_LISTEN_BACK);
+        while let Ok(open) = ev.recv::<bool>().await {
+            help_open.set(open);
+            if !open {
+                document::eval(JS_FOCUS_HELP_BTN);
+            }
+        }
+    });
     // Al abrir: idioma guardado o el del equipo. No corre en las pruebas sin navegador.
     use_future(move || async move {
         if let Ok(tag) = document::eval(JS_GET_LANG).join::<String>().await {
@@ -65,10 +92,10 @@ pub fn App() -> Element {
         document::Title { "{t.page_title}" }
         document::Meta { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" }
         document::Link { rel: "stylesheet", href: MAIN_CSS }
-        if cfg!(feature = "mobile") {
-            Splash { lang: l }
+        if help_open() {
+            HelpScreen { lang }
         }
-        main { class: "app",
+        main { class: "app", hidden: help_open(),
             header { class: "top",
                 div { class: "logo", dangerous_inner_html: LOGO_SVG }
                 div { class: "titles",
@@ -81,18 +108,10 @@ pub fn App() -> Element {
                 button {
                     r#type: "button",
                     class: "help-btn",
-                    aria_controls: "ayuda",
-                    aria_expanded: help_open(),
-                    onclick: move |_| {
-                        help_open.set(true);
-                        document::eval(
-                            "setTimeout(() => { try { \
-                             const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; \
-                             document.getElementById('ayuda')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); \
-                             } catch (e) {} }, 0);",
-                        );
-                    },
-                    "{t.help}"
+                    aria_label: "{t.help}",
+                    title: "{t.help}",
+                    onclick: move |_| open_help(help_open),
+                    span { aria_hidden: "true", dangerous_inner_html: HELP_ICON }
                 }
             }
             div { class: "cols",
@@ -119,7 +138,6 @@ pub fn App() -> Element {
                     }
                 }
             }
-            Help { lang, open: help_open }
         }
     }
 }
@@ -385,39 +403,38 @@ fn VcfSection(vcf: Signal<VcfForm>, rho60: f64, group: Group, lang: Lang) -> Ele
     }
 }
 
-/// Pantalla de carga de la app móvil: logo y nombre, y se desvanece sola
-/// (animación CSS `splash-out`, sin temporizadores).
-#[component]
-fn Splash(lang: Lang) -> Element {
-    let t = lang.tr();
-    rsx! {
-        div { class: "splash", aria_hidden: "true",
-            div { class: "splash-logo", dangerous_inner_html: LOGO_SVG }
-            p { class: "splash-title", "{t.title}" }
-            p { class: "splash-sub", "ASTM D1298 · API MPMS 11.1" }
-            div { class: "splash-bar", div {} }
-        }
-    }
+/// Abre la pantalla de ayuda y deja una entrada en el historial, para que Atrás la cierre.
+fn open_help(mut help_open: Signal<bool>) {
+    help_open.set(true);
+    document::eval(JS_OPEN_HELP);
 }
 
-/// Ayuda al final de la pantalla: idioma, supuestos y alcance. Se abre desde el botón
-/// «Ayuda» del encabezado o tocando su título.
+/// Pantalla de ayuda: idioma, notas del cálculo y versión. Ocupa toda la pantalla y se
+/// cierra con «Volver» o con el botón Atrás del sistema.
 #[component]
-fn Help(lang: Signal<Lang>, open: Signal<bool>) -> Element {
+fn HelpScreen(lang: Signal<Lang>) -> Element {
     let l = lang();
     let t = l.tr();
     rsx! {
-        footer { class: "help",
-            details { id: "ayuda", open: open(),
-                summary {
-                    onclick: move |e| {
-                        e.prevent_default();
-                        open.toggle();
+        div { class: "help-screen", id: "ayuda", role: "region", aria_labelledby: "ayuda-titulo",
+            header { class: "help-top",
+                button {
+                    r#type: "button",
+                    class: "back-btn",
+                    onclick: move |_| {
+                        document::eval(JS_CLOSE_HELP);
                     },
-                    "{t.help}"
+                    span { aria_hidden: "true", dangerous_inner_html: BACK_ICON }
+                    "{t.back}"
                 }
-                label { "{t.language}"
+            }
+            div { class: "help-body",
+                h1 { id: "ayuda-titulo", tabindex: "-1", "{t.help}" }
+                section { class: "card",
+                    h2 { "{t.language}" }
+                    label { class: "sr-only", r#for: "idioma", "{t.language}" }
                     select {
+                        id: "idioma",
                         value: "{l.key()}",
                         onchange: move |e| {
                             let new = Lang::from_tag(&e.value());
@@ -429,12 +446,13 @@ fn Help(lang: Signal<Lang>, open: Signal<bool>) -> Element {
                             option { value: x.key(), selected: x == l, "{x.name()}" }
                         }
                     }
+                    p { class: "hint", "{t.language_hint}" }
                 }
-                p { class: "hint", "{t.language_hint}" }
-                div { class: "notes",
+                section { class: "card notes",
+                    h2 { "{t.about}" }
                     p { "{t.notes_assumptions}" }
                     p { "{t.notes_scope}" }
-                    p { "Black Dog Solutions · v{VERSION}" }
+                    p { class: "version", "Black Dog Solutions · v{VERSION}" }
                 }
             }
         }
@@ -444,15 +462,6 @@ fn Help(lang: Signal<Lang>, open: Signal<bool>) -> Element {
 #[cfg(test)]
 mod tests {
 
-    #[test]
-    fn splash_shows_logo_and_name() {
-        let mut dom = VirtualDom::new_with_props(Splash, SplashProps { lang: Lang::Es });
-        dom.rebuild_in_place();
-        let html = dioxus_ssr::render(&dom);
-        assert!(html.contains("class=\"splash\""));
-        assert!(html.contains("Logo API Gravity"));
-        assert!(html.contains("Calculadora API"));
-    }
     use super::*;
 
     /// Arma las secciones con un idioma fijo, como lo haría la app al elegirlo.
@@ -463,12 +472,11 @@ mod tests {
             let vcf = use_signal(VcfForm::default);
             let r = obs.read().compute().unwrap();
             let lang_sig = use_signal(|| lang);
-            let open = use_signal(|| true);
             rsx! {
                 ObservedSection { obs, lang }
                 BaseResults { r: r.clone(), lang }
                 VcfSection { vcf, rho60: r.rho60, group: Group::Crude, lang }
-                Help { lang: lang_sig, open }
+                HelpScreen { lang: lang_sig }
             }
         }
         let mut dom = VirtualDom::new_with_props(In, InProps { lang });
@@ -511,6 +519,37 @@ mod tests {
             "865,2 kg/m³",
         ] {
             assert!(pt.contains(s), "falta «{s}» en portugués");
+        }
+    }
+
+    #[test]
+    fn help_icon_and_help_screen() {
+        let mut dom = VirtualDom::new(App);
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        assert!(html.contains("class=\"help-btn\""));
+        assert!(html.contains("aria-label=\"Ayuda\""));
+        assert!(
+            !html.contains("class=\"help-screen\""),
+            "la ayuda empieza cerrada"
+        );
+
+        #[component]
+        fn H() -> Element {
+            let lang = use_signal(|| Lang::Es);
+            rsx! { HelpScreen { lang } }
+        }
+        let mut dom = VirtualDom::new(H);
+        dom.rebuild_in_place();
+        let help = dioxus_ssr::render(&dom);
+        for s in [
+            "Volver",
+            "Idioma",
+            "Notas del cálculo",
+            "Supuestos",
+            concat!("v", env!("CARGO_PKG_VERSION")),
+        ] {
+            assert!(help.contains(s), "falta «{s}» en la pantalla de ayuda");
         }
     }
 

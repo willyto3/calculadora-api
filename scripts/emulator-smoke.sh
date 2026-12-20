@@ -14,7 +14,8 @@ adb shell cmd locale set-app-locales "$pkg" --locales es-CO || true
 adb logcat -c
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 > /dev/null
 sleep 1;  adb exec-out screencap -p > "$out/1-carga.png"
-sleep 12; adb exec-out screencap -p > "$out/2-calculadora.png"
+sleep 1;  adb exec-out screencap -p > "$out/1b-carga.png"
+sleep 11; adb exec-out screencap -p > "$out/2-calculadora.png"
 # Bajar hasta el resultado para una tercera captura
 adb shell input swipe 540 1600 540 300 600; sleep 2
 adb exec-out screencap -p > "$out/3-resultado.png"
@@ -37,16 +38,18 @@ adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1; sleep 4
 adb exec-out screencap -p > "$out/6b-horizontal.png"
 adb shell settings put system user_rotation 0; sleep 2
-# Botón Ayuda del encabezado: abre la sección con el selector de idioma.
+# Ícono de ayuda (arriba a la derecha): abre la pantalla de ayuda, y Atrás la cierra.
+# uiautomator no ve el contenido de la WebView, así que se toca por coordenadas
+# (centro del botón de 48 dp en un Pixel 2 de 1080 × 1920).
 adb shell am force-stop "$pkg"
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 > /dev/null
 sleep 12
-adb shell uiautomator dump /sdcard/ui-ayuda.xml > /dev/null 2>&1 && adb pull /sdcard/ui-ayuda.xml "$out/ui-ayuda.xml" > /dev/null 2>&1
-if b=$(grep -o 'text="Ayuda"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$out/ui-ayuda.xml" | head -1 | grep -o '\[[0-9,]*\]\[[0-9,]*\]'); then
-  read -r x1 y1 x2 y2 <<< "$(echo "$b" | tr -c '0-9' ' ')"
-  adb shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 )); sleep 3
-  adb exec-out screencap -p > "$out/7-ayuda.png"
-else echo "Botón Ayuda no visible para uiautomator (la WebView no expone su contenido)" >> "$out/notas.txt"; fi
+adb shell input tap 987 126; sleep 3
+adb exec-out screencap -p > "$out/7-ayuda.png"
+adb shell input keyevent KEYCODE_BACK; sleep 3
+adb exec-out screencap -p > "$out/7b-atras.png"
+if adb shell pidof "$pkg" > /dev/null; then echo "Atrás cerró la ayuda y la app sigue abierta" >> "$out/notas.txt"
+else echo "Atrás cerró la app" >> "$out/notas.txt"; fi
 # Teléfono en inglés: la app debe cambiar sola.
 adb shell cmd locale set-app-locales "$pkg" --locales en-US || true
 adb shell am force-stop "$pkg"

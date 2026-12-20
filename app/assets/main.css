@@ -88,16 +88,16 @@ p { text-wrap: pretty; }
 .top h1 { margin: 0; font-size: 1.375rem; font-weight: 700; line-height: 1.2; }
 .sub { margin: 0; color: var(--muted); font-size: 0.875rem; line-height: 1.4; }
 .sub strong { color: var(--text); font-weight: 600; }
-/* Botón discreto: lleva a la sección de ayuda, donde está el idioma. */
+/* Ícono de ayuda: objetivo táctil de 48 px, ícono de 24 px en color de texto. */
 .help-btn {
-  flex: none; align-self: flex-start; min-height: var(--target); min-width: var(--target);
-  padding: 0 var(--space-3); font: inherit; font-size: 1rem; font-weight: 500;
-  color: var(--text); background: transparent; border: 1px solid var(--control-border);
-  border-radius: var(--radius-control); cursor: pointer;
-  transition: background-color 150ms var(--ease-out);
+  flex: none; align-self: flex-start; display: inline-flex; align-items: center; justify-content: center;
+  width: var(--target); height: var(--target); padding: 0; margin-inline-start: auto;
+  color: var(--text); background: transparent; border: none; border-radius: var(--radius-pill, 999px);
+  cursor: pointer; transition: background-color 150ms var(--ease-out);
 }
-.help-btn:hover { background: var(--hover); }
-.help-btn:active { background: var(--border); }
+.help-btn svg, .back-btn svg { display: block; }
+.help-btn:hover, .back-btn:hover { background: var(--hover); }
+.help-btn:active, .back-btn:active { background: var(--border); }
 
 /* Tarjetas: elevación con borde, sin sombra */
 .card {
@@ -197,13 +197,28 @@ p.error {
   margin: var(--space-3) 0 0;
 }
 
-/* Ayuda al pie: idioma, supuestos y alcance. */
-.help { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--border); }
-.help details { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + var(--space-4)); }
-/* Sobre el fondo de la app el acento claro da 4,4:1; el título de la ayuda va en color de texto. */
-.help summary { font-size: 1.125rem; padding-inline: var(--space-2); color: var(--text); }
-.help label { max-width: 320px; }
-.notes { font-size: 0.875rem; color: var(--muted); max-width: 72ch; }
+/* Pantalla de ayuda: ocupa toda la vista; se vuelve con «Volver» o con Atrás. */
+[hidden] { display: none !important; }
+.help-screen { max-width: 640px; margin: 0 auto; padding: var(--space-2) var(--space-4) var(--space-12); }
+.help-top { display: flex; align-items: center; min-height: var(--target); margin-bottom: var(--space-2); }
+.back-btn {
+  display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--target);
+  padding: 0 var(--space-3) 0 var(--space-2); margin-inline-start: calc(-1 * var(--space-2));
+  font: inherit; font-size: 1rem; font-weight: 500; color: var(--text);
+  background: transparent; border: none; border-radius: var(--radius-control); cursor: pointer;
+  transition: background-color 150ms var(--ease-out);
+}
+.help-body h1 { margin: 0 0 var(--space-4); font-size: 1.375rem; font-weight: 700; line-height: 1.2; }
+.help-body h1:focus { outline: none; }
+.help-body select { max-width: 320px; }
+.notes p { margin: 0 0 var(--space-3); }
+.notes .version { margin: 0; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.notes { font-size: 0.875rem; color: var(--muted); }
+.notes h2 { color: var(--text); }
 
 /* Teléfonos angostos */
 @media (max-width: 420px) {
@@ -225,24 +240,7 @@ p.error {
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
 }
 
-/* Pantalla de carga (solo app móvil, pedida para Android): se ve 1,4 s y se desvanece. */
-.splash {
-  position: fixed; inset: 0; z-index: 100;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2);
-  background: var(--bg); animation: splash-out 300ms var(--ease-out) 1.4s forwards;
-}
-.splash-logo { width: 160px; height: 160px; margin-bottom: var(--space-3); }
-.splash-logo svg { display: block; width: 100%; height: 100%; }
-.splash-title { margin: 0; font-size: 1.5rem; font-weight: 700; color: var(--text); }
-.splash-sub { margin: 0; font-size: 0.875rem; color: var(--muted); }
-.splash-bar { width: 120px; height: 4px; margin-top: var(--space-4); border-radius: 2px; background: var(--border); overflow: hidden; }
-/* La barra corre dos veces y se detiene: no sigue animando cuando la pantalla ya se fue. */
-.splash-bar div { width: 40%; height: 100%; border-radius: 2px; background: var(--accent); animation: splash-bar 800ms var(--ease-out) 2; }
-@keyframes splash-bar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-@keyframes splash-out { to { opacity: 0; visibility: hidden; } }
-
 /* Movimiento reducido: sin desplazamientos; se conserva el cambio de opacidad. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; }
-  .splash-bar div { animation: none; transform: none; width: 100%; }
 }
