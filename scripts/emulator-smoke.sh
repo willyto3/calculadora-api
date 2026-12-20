@@ -45,7 +45,7 @@ if b=$(grep -o 'text="Ayuda"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$
   read -r x1 y1 x2 y2 <<< "$(echo "$b" | tr -c '0-9' ' ')"
   adb shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 )); sleep 3
   adb exec-out screencap -p > "$out/7-ayuda.png"
-else echo "No encontré el botón Ayuda" | tee -a "$out/resultado.txt"; fi
+else echo "Botón Ayuda no visible para uiautomator (la WebView no expone su contenido)" >> "$out/notas.txt"; fi
 # Teléfono en inglés: la app debe cambiar sola.
 adb shell cmd locale set-app-locales "$pkg" --locales en-US || true
 adb shell am force-stop "$pkg"
