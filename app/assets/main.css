@@ -216,12 +216,13 @@ details[open] > summary { margin-bottom: var(--space-2); }
 
 /* Barra fija del resultado: aparece abajo solo cuando la cifra no se ve; al tocarla lleva
    al resultado. Respeta la barra de navegación del sistema. */
-.app { padding-bottom: calc(var(--space-12) + 72px + env(safe-area-inset-bottom, 0px)); }
+.app { padding-bottom: calc(var(--space-12) + 88px + env(safe-area-inset-bottom, 0px)); }
 .result-bar {
   position: fixed; inset-inline: 0; bottom: 0; z-index: 40;
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
-  width: 100%; min-height: 64px; margin: 0;
-  padding: var(--space-2) var(--space-4) calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+  width: 100%; min-height: 80px; margin: 0;
+  /* Abajo queda espacio para la línea de gestos de Android, que la WebView no informa. */
+  padding: var(--space-2) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
   font: inherit; text-align: start; color: var(--text); cursor: pointer;
   background: var(--card); border: none; border-top: 1px solid var(--border);
   animation: bar-in 200ms var(--ease-out);
@@ -232,7 +233,6 @@ details[open] > summary { margin-bottom: var(--space-2); }
 .rb-label { font-size: 0.875rem; color: var(--muted); }
 .rb-value { font-size: 1.5rem; font-weight: 700; line-height: 1.2; color: var(--accent); font-variant-numeric: tabular-nums; }
 .rb-unit { font-size: 1rem; font-weight: 400; color: var(--muted); }
-.result-bar .chevron { transform: rotate(180deg); }
 .results:focus { outline: none; }
 .results:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @keyframes bar-in { from { transform: translateY(100%); } to { transform: none; } }

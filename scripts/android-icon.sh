@@ -35,10 +35,23 @@ PY
 echo "Versión $app_version (código $code)"
 # Firma fija para los APK de prueba: Android solo instala una versión encima de otra si
 # las dos llevan la misma firma. Con los secretos de la llave de subida se usa esa llave;
-# sin ellos, la llave de depuración que CI guarda en caché (ver ci.yml).
+# sin ellos, una llave de prueba que CI crea una vez y guarda en caché (ver ci.yml).
+ks=""
 if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
   ks="${RUNNER_TEMP:-/tmp}/upload-apk.jks"
   printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ks"
+  echo "APK firmado con la llave de subida"
+elif [ -f "$HOME/.calc-debug/debug.jks" ]; then
+  ks="$HOME/.calc-debug/debug.jks"
+  ANDROID_KEYSTORE_PASSWORD=$(cat "$HOME/.calc-debug/pw")
+  ANDROID_KEY_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
+  ANDROID_KEY_ALIAS="prueba"
+  export ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD ANDROID_KEY_ALIAS
+  echo "APK firmado con la llave de prueba guardada en caché"
+else
+  echo "APK firmado con la llave de depuración de esta corrida (cambia en cada compilación)"
+fi
+if [ -n "$ks" ]; then
   python3 - "$gradle_file" "$ks" <<'PY'
 import sys
 p, ks = sys.argv[1], sys.argv[2]
@@ -59,9 +72,6 @@ assert s.count("    buildTypes {") == 1, "no encontré buildTypes"
 s = s.replace("    buildTypes {", signing, 1)
 open(p, "w").write(s)
 PY
-  echo "APK firmado con la llave de subida"
-else
-  echo "APK firmado con la llave de depuración en caché"
 fi
 (cd "$gradle_root" && ./gradlew --no-daemon -q assembleDebug)
 rm -f "$out"/*.apk

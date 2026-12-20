@@ -117,14 +117,25 @@ jobs:
           echo "NDK_HOME=${ANDROID_NDK_LATEST_HOME}" >> "$GITHUB_ENV"
       # Sin [bundle.android] en Dioxus.toml, dx genera un APK firmado con la
       # llave de depuración: sirve para instalar y probar, no para la tienda.
-      # Llave de depuración fija entre corridas (si no, cada APK sale con otra firma y
+      # Llave de prueba fija entre corridas (si no, cada APK sale con otra firma y
       # Android pide desinstalar antes de instalar el nuevo). Si existen los secretos de
       # la llave de subida, android-icon.sh firma con esa en su lugar.
-      - name: Llave de depuración guardada
+      - name: Llave de prueba guardada
         uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: android-debug-keystore-v1
+          path: ~/.calc-debug
+          key: calc-debug-keystore-arm64-v1
+      - name: Crear la llave de prueba si no está en caché
+        run: |
+          if [ ! -f ~/.calc-debug/debug.jks ]; then
+            mkdir -p ~/.calc-debug
+            pw=$(openssl rand -hex 16)
+            echo "::add-mask::$pw"
+            printf '%s' "$pw" > ~/.calc-debug/pw
+            keytool -genkeypair -keystore ~/.calc-debug/debug.jks -storepass "$pw" -keypass "$pw" \
+              -alias prueba -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Prueba, O=Calculadora API" > /dev/null
+          fi
       - name: Compilar APK (arm64)
         working-directory: app
         run: >
@@ -187,14 +198,25 @@ jobs:
         run: |
           echo "ANDROID_NDK_HOME=${ANDROID_NDK_LATEST_HOME}" >> "$GITHUB_ENV"
           echo "NDK_HOME=${ANDROID_NDK_LATEST_HOME}" >> "$GITHUB_ENV"
-      # Llave de depuración fija entre corridas (si no, cada APK sale con otra firma y
+      # Llave de prueba fija entre corridas (si no, cada APK sale con otra firma y
       # Android pide desinstalar antes de instalar el nuevo). Si existen los secretos de
       # la llave de subida, android-icon.sh firma con esa en su lugar.
-      - name: Llave de depuración guardada
+      - name: Llave de prueba guardada
         uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: android-debug-keystore-v1
+          path: ~/.calc-debug
+          key: calc-debug-keystore-x86_64-v1
+      - name: Crear la llave de prueba si no está en caché
+        run: |
+          if [ ! -f ~/.calc-debug/debug.jks ]; then
+            mkdir -p ~/.calc-debug
+            pw=$(openssl rand -hex 16)
+            echo "::add-mask::$pw"
+            printf '%s' "$pw" > ~/.calc-debug/pw
+            keytool -genkeypair -keystore ~/.calc-debug/debug.jks -storepass "$pw" -keypass "$pw" \
+              -alias prueba -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Prueba, O=Calculadora API" > /dev/null
+          fi
       - name: Compilar APK (x86_64, para el emulador)
         working-directory: app
         run: >
