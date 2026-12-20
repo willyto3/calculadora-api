@@ -124,7 +124,9 @@ la característica `mobile`; la web no la muestra, porque la página ya tiene su
 ## Compilación en GitHub Actions
 
 El flujo `.github/workflows/ci.yml` corre en cada push a `main`, en cada PR y a mano
-(*Run workflow*):
+(*Run workflow*). Como el repo es privado y los minutos de Actions son limitados, los jobs
+de Android, emulador y Play solo corren a mano o al subir una etiqueta `v*`
+(por ejemplo `git tag v0.1.0 && git push origin v0.1.0`):
 
 | Job | Qué hace | Artefacto |
 |---|---|---|
