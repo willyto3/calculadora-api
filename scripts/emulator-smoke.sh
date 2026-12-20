@@ -12,10 +12,19 @@ adb shell dumpsys package "$pkg" | grep -E "versionName|versionCode" | tee "$out
 # La app toma el idioma del teléfono: se prueba en español de Colombia.
 adb shell cmd locale set-app-locales "$pkg" --locales es-CO || true
 adb logcat -c
+# Video de la apertura (8 s) para revisar la transición de la pantalla de inicio a la app.
+adb shell screenrecord --time-limit 8 /sdcard/apertura.mp4 & rec=$!
+sleep 1
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 > /dev/null
 sleep 1;  adb exec-out screencap -p > "$out/1-carga.png"
 sleep 1;  adb exec-out screencap -p > "$out/1b-carga.png"
 sleep 11; adb exec-out screencap -p > "$out/2-calculadora.png"
+wait "$rec" 2>/dev/null; sleep 1
+adb pull /sdcard/apertura.mp4 "$out/apertura.mp4" > /dev/null 2>&1 || true
+# Cuadros cada 0,25 s de los primeros 4 s, en dos filas, para verla sin reproducir el video.
+if command -v ffmpeg > /dev/null && [ -f "$out/apertura.mp4" ]; then
+  ffmpeg -loglevel error -y -i "$out/apertura.mp4" -t 4 -vf "fps=4,scale=216:-1,tile=8x2" -frames:v 1 "$out/apertura-cuadros.png" || true
+fi
 # Bajar hasta el resultado para una tercera captura
 adb shell input swipe 540 1600 540 300 600; sleep 2
 adb exec-out screencap -p > "$out/3-resultado.png"

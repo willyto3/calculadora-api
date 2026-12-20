@@ -13,7 +13,9 @@ use dioxus::prelude::*;
 use form::{ObservedForm, VcfForm};
 use i18n::{Lang, n};
 
-const MAIN_CSS: Asset = asset!("/assets/main.css");
+/// Estilos en línea: llegan con el primer dibujo de la pantalla, sin esperar a cargar un
+/// archivo aparte (así no se ve un instante la página sin estilos, con el logo enorme).
+const MAIN_CSS: &str = include_str!("../assets/main.css");
 /// Logo del encabezado. Para cambiarlo, reemplaza `app/assets/logo.svg`
 /// por el logo en SVG con el mismo nombre. Va en línea para que funcione
 /// igual en web, en Android y en la página publicada.
@@ -154,7 +156,7 @@ pub fn App() -> Element {
     rsx! {
         document::Title { "{t.page_title}" }
         document::Meta { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" }
-        document::Link { rel: "stylesheet", href: MAIN_CSS }
+        document::Style { "{MAIN_CSS}" }
         if help_open() {
             HelpScreen { lang, theme }
         }
