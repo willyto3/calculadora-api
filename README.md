@@ -102,6 +102,19 @@ dx 0.7 no permite configurar el ícono de la app, así que el job de Android de 
 proyecto Gradle que genera dx y vuelve a armar el APK con `./gradlew assembleDebug`.
 Si compilas a mano, haz el mismo paso después de `dx bundle`.
 
+## Paquete para Google Play (AAB)
+
+El job "Google Play (AAB)" de CI arma `calculadora-api.aab` con `scripts/android-release.sh`:
+toma el proyecto Gradle de dx, pone `versionCode` = 100 + número de ejecución, firma con la
+llave de subida y desactiva la minificación (dx no trae reglas de ProGuard para wry). El AAB
+queda como artefacto `calculadora-api-play` y en la rama `play-build`; `firma.txt` dice con
+qué llave se firmó.
+
+La llave de subida va en cuatro secretos del repositorio (Settings → Secrets and variables →
+Actions): `ANDROID_KEYSTORE_BASE64` (el `.jks` en base64), `ANDROID_KEYSTORE_PASSWORD`,
+`ANDROID_KEY_ALIAS` y `ANDROID_KEY_PASSWORD`. Sin ellos, CI firma con una llave de prueba
+de un solo uso: el AAB sirve para comprobar que se arma, no para subirlo a Play.
+
 ## Pantalla de carga (Android)
 
 La app de Android abre con una pantalla de carga: el logo, el nombre y una barra animada.
