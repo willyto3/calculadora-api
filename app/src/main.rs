@@ -85,7 +85,12 @@ pub fn App() -> Element {
                     aria_expanded: help_open(),
                     onclick: move |_| {
                         help_open.set(true);
-                        document::eval("setTimeout(() => document.getElementById('ayuda')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }), 0);");
+                        document::eval(
+                            "setTimeout(() => { try { \
+                             const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; \
+                             document.getElementById('ayuda')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); \
+                             } catch (e) {} }, 0);",
+                        );
                     },
                     "{t.help}"
                 }
