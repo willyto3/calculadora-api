@@ -31,6 +31,11 @@ adb shell am force-stop "$pkg"
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 > /dev/null
 sleep 12; adb exec-out screencap -p > "$out/6-letra-130.png"
 adb shell settings put system font_scale 1.0
+# Teléfono en horizontal: la app se reorganiza y no se cierra.
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1; sleep 4
+adb exec-out screencap -p > "$out/6b-horizontal.png"
+adb shell settings put system user_rotation 0; sleep 2
 # Botón Ayuda del encabezado: abre la sección con el selector de idioma.
 adb shell am force-stop "$pkg"
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 > /dev/null

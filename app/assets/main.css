@@ -92,7 +92,7 @@ p { text-wrap: pretty; }
 .help-btn {
   flex: none; align-self: flex-start; min-height: var(--target); min-width: var(--target);
   padding: 0 var(--space-3); font: inherit; font-size: 1rem; font-weight: 500;
-  color: var(--accent); background: transparent; border: 1px solid var(--border);
+  color: var(--text); background: transparent; border: 1px solid var(--control-border);
   border-radius: var(--radius-control); cursor: pointer;
   transition: background-color 150ms var(--ease-out);
 }
@@ -200,7 +200,8 @@ p.error {
 /* Ayuda al pie: idioma, supuestos y alcance. */
 .help { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--border); }
 .help details { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + var(--space-4)); }
-.help summary { font-size: 1.125rem; padding-inline: var(--space-2); }
+/* Sobre el fondo de la app el acento claro da 4,4:1; el título de la ayuda va en color de texto. */
+.help summary { font-size: 1.125rem; padding-inline: var(--space-2); color: var(--text); }
 .help label { max-width: 320px; }
 .notes { font-size: 0.875rem; color: var(--muted); max-width: 72ch; }
 
@@ -216,7 +217,6 @@ p.error {
   .g-unit-label { flex: none; min-width: 4.5rem; }
   .top { gap: var(--space-2); }
   .top .logo { width: 40px; height: 40px; }
-  .top h1 { font-size: 1.25rem; }
 }
 
 /* Tablet y escritorio: dos columnas, datos a la izquierda y resultados a la derecha. */
