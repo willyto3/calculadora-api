@@ -20,6 +20,8 @@ const MAIN_CSS: Asset = asset!("/assets/main.css");
 const LOGO_SVG: &str = include_str!("../assets/logo.svg");
 /// Ícono de ayuda (signo de pregunta en un círculo), trazo de 2 px en el color del texto.
 const HELP_ICON: &str = r#"<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>"#;
+/// Chevron de las secciones desplegables; gira al abrirse.
+const CHEVRON_ICON: &str = r#"<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>"#;
 /// Flecha para volver, mismo trazo que el ícono de ayuda.
 const BACK_ICON: &str = r#"<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>"#;
 /// Avisa a Rust cada vez que cambia el historial: true si la entrada actual es la ayuda.
@@ -35,6 +37,24 @@ const JS_CLOSE_HELP: &str = "if (history.state && history.state.ayuda) { history
 const JS_FOCUS_HELP_BTN: &str =
     "setTimeout(() => document.querySelector('.help-btn')?.focus(), 0);";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// Tema guardado: "light", "dark" o "system" (por defecto).
+const JS_GET_THEME: &str = "let t = null; try { t = localStorage.getItem('theme'); } catch (e) {} \
+     return t || 'system';";
+
+/// Pone el tema en <html> (data-theme) y lo guarda. "system" quita el atributo y deja que
+/// mande el modo del equipo.
+fn apply_theme(theme: &str, save: bool) {
+    let attr = match theme {
+        "light" | "dark" => format!("document.documentElement.dataset.theme = '{theme}';"),
+        _ => "delete document.documentElement.dataset.theme;".to_string(),
+    };
+    let store = if save {
+        format!("try {{ localStorage.setItem('theme', '{theme}'); }} catch (e) {{}}")
+    } else {
+        String::new()
+    };
+    document::eval(&format!("{attr} {store}"));
+}
 
 /// Lee el idioma guardado o, si no hay, el del equipo. Si `localStorage` no está
 /// disponible (por ejemplo en una página incrustada), usa solo el del equipo.
@@ -54,6 +74,18 @@ pub fn App() -> Element {
     let group = form::group_from_key(&obs.read().group);
     let mut lang = use_signal(|| Lang::Es);
     let mut help_open = use_signal(|| false);
+    let mut theme = use_signal(|| "system".to_string());
+    // Tema guardado (claro, oscuro o según el dispositivo).
+    use_future(move || async move {
+        if let Ok(t) = document::eval(JS_GET_THEME).join::<String>().await {
+            let t = match t.as_str() {
+                "light" | "dark" => t,
+                _ => "system".to_string(),
+            };
+            apply_theme(&t, false);
+            theme.set(t);
+        }
+    });
     // La pantalla de ayuda se cierra con «Volver», con el botón Atrás de Android o del
     // navegador: todas pasan por el historial, que avisa con popstate.
     use_future(move || async move {
@@ -93,7 +125,7 @@ pub fn App() -> Element {
         document::Meta { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" }
         document::Link { rel: "stylesheet", href: MAIN_CSS }
         if help_open() {
-            HelpScreen { lang }
+            HelpScreen { lang, theme }
         }
         main { class: "app", hidden: help_open(),
             header { class: "top",
@@ -154,6 +186,11 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
         ReadingKind::Density15 | ReadingKind::Density20 => "kg/m³",
     };
     let t_hint = if f.t_unit == "C" { "°C" } else { "°F" };
+    // Correcciones con valor distinto de cero: se cuentan aunque la sección esté cerrada.
+    let applied = [&f.meniscus, &f.cert, &f.therm]
+        .iter()
+        .filter(|v| form::parse_num(v).is_some_and(|x| x != 0.0))
+        .count();
     rsx! {
         section { class: "card",
             h2 { "{t.sec1}" }
@@ -226,7 +263,17 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                 "{t.glass}"
             }
             details {
-                summary { "{t.corrections}" }
+                summary {
+                    span { class: "disc-text",
+                        span { class: "disc-title", "{t.corrections}" }
+                        if applied > 0 {
+                            span { class: "disc-meta on", "{i18n::applied(lang, applied)}" }
+                        } else {
+                            span { class: "disc-meta", "{t.optional}" }
+                        }
+                    }
+                    span { class: "chevron", aria_hidden: "true", dangerous_inner_html: CHEVRON_ICON }
+                }
                 div { class: "row",
                     label { "{t.meniscus} ({unit_hint})"
                         input {
@@ -299,7 +346,13 @@ fn BaseResults(r: BaseDensities, lang: Lang) -> Element {
             p { class: "cite", "{t.calc}: {route}. {t.report_rounding}" }
             if let Some(s) = &r.d1298 {
                 details {
-                    summary { "{t.steps_summary}" }
+                    summary {
+                        span { class: "disc-text",
+                            span { class: "disc-title", "{t.steps_summary}" }
+                            span { class: "disc-meta", "{t.steps_meta}" }
+                        }
+                        span { class: "chevron", aria_hidden: "true", dangerous_inner_html: CHEVRON_ICON }
+                    }
                     dl { class: "steps",
                         dt { "{t.corrected_reading}" } dd { "{n(lang, form::fmt_raw(s.corrected_reading))}" }
                         dt { "{t.step1}" } dd { "{n(lang, form::fmt_raw(s.step1_kgm3))}" }
@@ -412,9 +465,10 @@ fn open_help(mut help_open: Signal<bool>) {
 /// Pantalla de ayuda: idioma, notas del cálculo y versión. Ocupa toda la pantalla y se
 /// cierra con «Volver» o con el botón Atrás del sistema.
 #[component]
-fn HelpScreen(lang: Signal<Lang>) -> Element {
+fn HelpScreen(lang: Signal<Lang>, theme: Signal<String>) -> Element {
     let l = lang();
     let t = l.tr();
+    let current = theme();
     rsx! {
         div { class: "help-screen", id: "ayuda", role: "region", aria_labelledby: "ayuda-titulo",
             header { class: "help-top",
@@ -448,6 +502,24 @@ fn HelpScreen(lang: Signal<Lang>) -> Element {
                     }
                     p { class: "hint", "{t.language_hint}" }
                 }
+                section { class: "card",
+                    h2 { id: "tema-titulo", "{t.theme}" }
+                    div { class: "seg", role: "group", aria_labelledby: "tema-titulo",
+                        for (key , label) in [("system", t.theme_system), ("light", t.theme_light), ("dark", t.theme_dark)] {
+                            button {
+                                r#type: "button",
+                                class: if current == key { "unit-btn on" } else { "unit-btn" },
+                                aria_pressed: current == key,
+                                onclick: move |_| {
+                                    theme.set(key.to_string());
+                                    apply_theme(key, true);
+                                },
+                                "{label}"
+                            }
+                        }
+                    }
+                    p { class: "hint", "{t.theme_hint}" }
+                }
                 section { class: "card notes",
                     h2 { "{t.about}" }
                     p { "{t.notes_assumptions}" }
@@ -472,11 +544,12 @@ mod tests {
             let vcf = use_signal(VcfForm::default);
             let r = obs.read().compute().unwrap();
             let lang_sig = use_signal(|| lang);
+            let theme = use_signal(|| "system".to_string());
             rsx! {
                 ObservedSection { obs, lang }
                 BaseResults { r: r.clone(), lang }
                 VcfSection { vcf, rho60: r.rho60, group: Group::Crude, lang }
-                HelpScreen { lang: lang_sig }
+                HelpScreen { lang: lang_sig, theme }
             }
         }
         let mut dom = VirtualDom::new_with_props(In, InProps { lang });
@@ -537,7 +610,8 @@ mod tests {
         #[component]
         fn H() -> Element {
             let lang = use_signal(|| Lang::Es);
-            rsx! { HelpScreen { lang } }
+            let theme = use_signal(|| "system".to_string());
+            rsx! { HelpScreen { lang, theme } }
         }
         let mut dom = VirtualDom::new(H);
         dom.rebuild_in_place();

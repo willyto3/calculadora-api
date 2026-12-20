@@ -38,8 +38,10 @@
   /* Claro u oscuro según el equipo; los controles del formulario siguen el mismo modo. */
   color-scheme: light dark;
 }
+/* Tema oscuro: con «Según el dispositivo» sigue al equipo; «Claro» y «Oscuro» lo fijan
+   (atributo data-theme en <html>, elegido en Ayuda y guardado). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #15171a;
     --card: #1f2226;
     --text: #eceef1;          /* 13,7:1 */
@@ -58,6 +60,30 @@
     --hover: rgba(236, 238, 241, 0.08);
   }
 }
+:root[data-theme="dark"] {
+  --bg: #15171a;
+  --card: #1f2226;
+  --text: #eceef1;          /* 13,7:1 */
+  --muted: #a2a9b3;         /* 6,7:1 */
+  --accent: #e88a4a;        /* 6,2:1 */
+  --on-accent: #15171a;     /* 7,0:1 sobre el acento */
+  --border: #343941;
+  --control-border: #737b88; /* 3,7:1 */
+  --focus: #8ab4f8;         /* 7,6:1 */
+  --error: #f2847a;         /* 6,4:1 */
+  --error-bg: #2d1f1f;
+  --warning: #f0c050;       /* 9,4:1; 8,9:1 sobre su fondo */
+  --warning-bg: #2c2616;
+  --success: #7dd89a;       /* 9,3:1 */
+  --info: #8ab4f8;          /* 7,6:1 */
+  --hover: rgba(236, 238, 241, 0.08);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+/* Franjas de las barras del sistema: siguen el modo del equipo y no el elegido, porque el
+   color de los iconos de Android lo fija el sistema; así siempre se leen. */
+:root { --bar-bg: #f4f5f7; }
+@media (prefers-color-scheme: dark) { :root { --bar-bg: #15171a; } }
 
 * { box-sizing: border-box; }
 body {
@@ -70,7 +96,11 @@ body {
    desplaza no quede debajo de los iconos del sistema. */
 body::before {
   content: ""; position: fixed; inset-inline: 0; top: 0; z-index: 50;
-  height: env(safe-area-inset-top, 0px); background: var(--bg);
+  height: env(safe-area-inset-top, 0px); background: var(--bar-bg);
+}
+body::after {
+  content: ""; position: fixed; inset-inline: 0; bottom: 0; z-index: 50;
+  height: env(safe-area-inset-bottom, 0px); background: var(--bar-bg);
 }
 h1, h2 { text-wrap: balance; }
 p { text-wrap: pretty; }
@@ -163,11 +193,25 @@ label.check {
 label.check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 
 /* Revelado progresivo */
+/* Secciones desplegables: fila completa de 48 px, título en color de texto, «opcional» o
+   cuántas hay aplicadas en gris, y un chevron a la derecha que gira al abrirse. */
+details { margin-top: var(--space-3); border-top: 1px solid var(--border); }
 details summary {
-  display: flex; align-items: center; min-height: var(--target); cursor: pointer;
-  color: var(--accent); font-weight: 500; border-radius: var(--radius-control);
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  min-height: var(--target); padding: var(--space-2) var(--space-2); margin-inline: calc(-1 * var(--space-2));
+  cursor: pointer; list-style: none; color: var(--text); border-radius: var(--radius-control);
+  transition: background-color 150ms var(--ease-out);
 }
+details summary::-webkit-details-marker { display: none; }
 details summary:hover { background: var(--hover); }
+details summary:active { background: var(--border); }
+.disc-text { display: flex; flex-direction: column; min-width: 0; }
+.disc-title { font-weight: 500; }
+.disc-meta { font-size: 0.875rem; color: var(--muted); }
+.disc-meta.on { color: var(--text); font-weight: 500; }
+.chevron { flex: none; display: inline-flex; color: var(--muted); transition: transform 200ms var(--ease-out); }
+.chevron svg { display: block; }
+details[open] > summary .chevron { transform: rotate(180deg); }
 details[open] > summary { margin-bottom: var(--space-2); }
 
 /* Texto secundario: 14 px como mínimo */
@@ -211,6 +255,8 @@ p.error {
 .help-body h1 { margin: 0 0 var(--space-4); font-size: 1.375rem; font-weight: 700; line-height: 1.2; }
 .help-body h1:focus { outline: none; }
 .help-body select { max-width: 320px; }
+.seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); max-width: 480px; }
+.seg .unit-btn { padding: 0 var(--space-2); font-size: 1rem; line-height: 1.2; }
 .notes p { margin: 0 0 var(--space-3); }
 .notes .version { margin: 0; }
 .sr-only {

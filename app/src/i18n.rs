@@ -78,6 +78,11 @@ pub struct Tr {
     pub back: &'static str,
     pub about: &'static str,
     pub language_hint: &'static str,
+    pub theme: &'static str,
+    pub theme_system: &'static str,
+    pub theme_light: &'static str,
+    pub theme_dark: &'static str,
+    pub theme_hint: &'static str,
     pub sec1: &'static str,
     pub kind: &'static str,
     pub group: &'static str,
@@ -90,6 +95,7 @@ pub struct Tr {
     pub temps_hint: &'static str,
     pub glass: &'static str,
     pub corrections: &'static str,
+    pub optional: &'static str,
     pub meniscus: &'static str,
     pub hyd_cert: &'static str,
     pub therm_cert: &'static str,
@@ -108,6 +114,7 @@ pub struct Tr {
     pub type_word: &'static str,
     pub without_hyc: &'static str,
     pub steps_summary: &'static str,
+    pub steps_meta: &'static str,
     pub corrected_reading: &'static str,
     pub step1: &'static str,
     pub step2: &'static str,
@@ -136,6 +143,11 @@ pub static ES: Tr = Tr {
     with_mpms: " · API MPMS 11.1",
     language: "Idioma",
     help: "Ayuda",
+    theme: "Tema",
+    theme_system: "Según el dispositivo",
+    theme_light: "Claro",
+    theme_dark: "Oscuro",
+    theme_hint: "Con «Según el dispositivo», la app sigue el modo claro u oscuro del teléfono. Tu elección queda guardada.",
     back: "Volver",
     about: "Notas del cálculo",
     language_hint: "Al abrir, la app usa el idioma del dispositivo. Si lo cambias aquí, la app lo recuerda.",
@@ -150,7 +162,8 @@ pub static ES: Tr = Tr {
     unit_aria: "Unidad de temperatura",
     temps_hint: "Si escribes la temperatura final, se usa el promedio de las dos (D1298 §10).",
     glass: "Hidrómetro de vidrio (corrección HYC, D1298 §10)",
-    corrections: "Correcciones de menisco y/o certificados (opcional)",
+    corrections: "Correcciones de menisco y/o certificados",
+    optional: "opcional",
     meniscus: "Menisco",
     hyd_cert: "Certificado del hidrómetro",
     therm_cert: "Certificado del termómetro",
@@ -168,7 +181,8 @@ pub static ES: Tr = Tr {
     steps_word: "pasos",
     type_word: "Tipo",
     without_hyc: "sin HYC",
-    steps_summary: "Pasos de D1298 §10 (sin redondear)",
+    steps_summary: "Pasos de D1298 §10",
+    steps_meta: "sin redondear",
     corrected_reading: "Lectura corregida",
     step1: "Paso 1: kg/m³ (Ec. 2 o 3)",
     step2: "Paso 2: HYC (Ec. 4, 5 o 6)",
@@ -196,6 +210,11 @@ pub static EN: Tr = Tr {
     with_mpms: " · API MPMS 11.1",
     language: "Language",
     help: "Help",
+    theme: "Theme",
+    theme_system: "Same as device",
+    theme_light: "Light",
+    theme_dark: "Dark",
+    theme_hint: "With «Same as device», the app follows the phone's light or dark mode. Your choice is saved.",
     back: "Back",
     about: "Calculation notes",
     language_hint: "On launch the app uses the device language. If you change it here, the app remembers it.",
@@ -210,7 +229,8 @@ pub static EN: Tr = Tr {
     unit_aria: "Temperature unit",
     temps_hint: "If you enter the final temperature, the average of both is used (D1298 §10).",
     glass: "Glass hydrometer (HYC correction, D1298 §10)",
-    corrections: "Meniscus and/or certificate corrections (optional)",
+    corrections: "Meniscus and/or certificate corrections",
+    optional: "optional",
     meniscus: "Meniscus",
     hyd_cert: "Hydrometer certificate",
     therm_cert: "Thermometer certificate",
@@ -228,7 +248,8 @@ pub static EN: Tr = Tr {
     steps_word: "steps",
     type_word: "Type",
     without_hyc: "without HYC",
-    steps_summary: "D1298 §10 steps (unrounded)",
+    steps_summary: "D1298 §10 steps",
+    steps_meta: "unrounded",
     corrected_reading: "Corrected reading",
     step1: "Step 1: kg/m³ (Eq. 2 or 3)",
     step2: "Step 2: HYC (Eq. 4, 5 or 6)",
@@ -256,6 +277,11 @@ pub static PT: Tr = Tr {
     with_mpms: " · API MPMS 11.1",
     language: "Idioma",
     help: "Ajuda",
+    theme: "Tema",
+    theme_system: "Igual ao dispositivo",
+    theme_light: "Claro",
+    theme_dark: "Escuro",
+    theme_hint: "Com «Igual ao dispositivo», o app segue o modo claro ou escuro do telefone. Sua escolha fica salva.",
     back: "Voltar",
     about: "Notas do cálculo",
     language_hint: "Ao abrir, o app usa o idioma do dispositivo. Se você mudar aqui, o app lembra.",
@@ -270,7 +296,8 @@ pub static PT: Tr = Tr {
     unit_aria: "Unidade de temperatura",
     temps_hint: "Se informar a temperatura final, usa-se a média das duas (D1298 §10).",
     glass: "Densímetro de vidro (correção HYC, D1298 §10)",
-    corrections: "Correções de menisco e/ou certificados (opcional)",
+    corrections: "Correções de menisco e/ou certificados",
+    optional: "opcional",
     meniscus: "Menisco",
     hyd_cert: "Certificado do densímetro",
     therm_cert: "Certificado do termômetro",
@@ -288,7 +315,8 @@ pub static PT: Tr = Tr {
     steps_word: "passos",
     type_word: "Tipo",
     without_hyc: "sem HYC",
-    steps_summary: "Passos da D1298 §10 (sem arredondar)",
+    steps_summary: "Passos da D1298 §10",
+    steps_meta: "sem arredondar",
     corrected_reading: "Leitura corrigida",
     step1: "Passo 1: kg/m³ (Eq. 2 ou 3)",
     step2: "Passo 2: HYC (Eq. 4, 5 ou 6)",
@@ -353,6 +381,17 @@ pub fn subgroup_label(lang: Lang, s: Subgroup) -> &'static str {
         (Lang::Pt, Subgroup::FuelOil) => "óleo combustível / diesel",
         (Lang::Pt, Subgroup::Lubricant) => "lubrificantes",
         (Lang::Pt, Subgroup::Special) => "aplicação especial (α60 dado)",
+    }
+}
+
+/// Cuántas correcciones hay cargadas, como frase completa en el idioma («2 aplicadas»).
+pub fn applied(lang: Lang, count: usize) -> String {
+    match (lang, count) {
+        (Lang::Es, 1) => "1 aplicada".to_string(),
+        (Lang::Es, c) => format!("{c} aplicadas"),
+        (Lang::En, c) => format!("{c} applied"),
+        (Lang::Pt, 1) => "1 aplicada".to_string(),
+        (Lang::Pt, c) => format!("{c} aplicadas"),
     }
 }
 
@@ -563,6 +602,14 @@ mod tests {
             error_text(Lang::En, &FormError::NotANumber("x".into())),
             "“x” is not a number. Use digits only, with a decimal point or comma."
         );
+    }
+
+    #[test]
+    fn applied_corrections_count() {
+        assert_eq!(applied(Lang::Es, 1), "1 aplicada");
+        assert_eq!(applied(Lang::Es, 2), "2 aplicadas");
+        assert_eq!(applied(Lang::En, 3), "3 applied");
+        assert_eq!(applied(Lang::Pt, 2), "2 aplicadas");
     }
 
     #[test]
