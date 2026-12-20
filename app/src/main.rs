@@ -33,6 +33,28 @@ const JS_OPEN_HELP: &str = "try { history.pushState({ ayuda: true }, ''); } catc
 /// «Volver» hace lo mismo que Atrás; si no hay historial, avisa igual.
 const JS_CLOSE_HELP: &str = "if (history.state && history.state.ayuda) { history.back(); } \
     else { window.dispatchEvent(new PopStateEvent('popstate', { state: null })); }";
+/// Avisa a Rust si la cifra del resultado quedó fuera de la pantalla, o si hay un campo
+/// con foco (teclado abierto): en los dos casos la barra fija se oculta o se muestra.
+const JS_WATCH_RESULT: &str = "let last = null; \
+    const check = () => { \
+      const el = document.querySelector('#resultado .big'); \
+      const a = document.activeElement; \
+      const typing = a && (a.tagName === 'INPUT' || a.tagName === 'SELECT' || a.tagName === 'TEXTAREA'); \
+      let off = false; \
+      if (el) { const r = el.getBoundingClientRect(); off = r.bottom <= 0 || r.top >= window.innerHeight; } \
+      const hide = off && !typing; \
+      if (hide !== last) { last = hide; dioxus.send(hide); } }; \
+    let queued = false; \
+    const soon = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; check(); }); } }; \
+    window.addEventListener('scroll', soon, { passive: true }); \
+    window.addEventListener('resize', soon); \
+    document.addEventListener('focusin', soon); document.addEventListener('focusout', soon); \
+    setInterval(check, 700); check();";
+/// Lleva al resultado completo y le pasa el foco (lector de pantalla).
+const JS_GO_RESULT: &str = "const el = document.getElementById('resultado'); \
+    if (el) { const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; \
+      el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); \
+      el.focus({ preventScroll: true }); }";
 /// Al cerrar la ayuda, el foco vuelve al botón que la abrió.
 const JS_FOCUS_HELP_BTN: &str =
     "setTimeout(() => document.querySelector('.help-btn')?.focus(), 0);";
@@ -75,6 +97,15 @@ pub fn App() -> Element {
     let mut lang = use_signal(|| Lang::Es);
     let mut help_open = use_signal(|| false);
     let mut theme = use_signal(|| "system".to_string());
+    // La barra fija aparece solo cuando la cifra del resultado no se ve en pantalla y no
+    // hay un campo con el teclado abierto.
+    let mut result_hidden = use_signal(|| false);
+    use_future(move || async move {
+        let mut ev = document::eval(JS_WATCH_RESULT);
+        while let Ok(hidden) = ev.recv::<bool>().await {
+            result_hidden.set(hidden);
+        }
+    });
     // Tema guardado (claro, oscuro o según el dispositivo).
     use_future(move || async move {
         if let Ok(t) = document::eval(JS_GET_THEME).join::<String>().await {
@@ -128,6 +159,21 @@ pub fn App() -> Element {
             HelpScreen { lang, theme }
         }
         main { class: "app", hidden: help_open(),
+            if let (false, true, Ok(r)) = (incomplete, result_hidden(), &result) {
+                button {
+                    r#type: "button",
+                    class: "result-bar",
+                    aria_label: "{t.see_result}: {n(l, form::fmt_api(r.api60))} °API",
+                    onclick: move |_| {
+                        document::eval(JS_GO_RESULT);
+                    },
+                    span { class: "rb-text",
+                        span { class: "rb-label", "{t.result_bar}" }
+                        span { class: "rb-value", "{n(l, form::fmt_api(r.api60))}" span { class: "rb-unit", " °API" } }
+                    }
+                    span { class: "chevron", aria_hidden: "true", dangerous_inner_html: CHEVRON_ICON }
+                }
+            }
             header { class: "top",
                 div { class: "logo", dangerous_inner_html: LOGO_SVG }
                 div { class: "titles",
@@ -322,7 +368,7 @@ fn BaseResults(r: BaseDensities, lang: Lang) -> Element {
         (false, _) => format!("MPMS 11.1-2004 §11.1.7.2 ({typ} 2M), {no_hyc}"),
     };
     rsx! {
-        section { class: "card results",
+        section { class: "card results", id: "resultado", tabindex: "-1",
             h2 { "{t.results_title}" }
             div { class: "big",
                 span { class: "value", "{n(lang, form::fmt_api(r.api60))}" }

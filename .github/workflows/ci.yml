@@ -117,6 +117,14 @@ jobs:
           echo "NDK_HOME=${ANDROID_NDK_LATEST_HOME}" >> "$GITHUB_ENV"
       # Sin [bundle.android] en Dioxus.toml, dx genera un APK firmado con la
       # llave de depuración: sirve para instalar y probar, no para la tienda.
+      # Llave de depuración fija entre corridas (si no, cada APK sale con otra firma y
+      # Android pide desinstalar antes de instalar el nuevo). Si existen los secretos de
+      # la llave de subida, android-icon.sh firma con esa en su lugar.
+      - name: Llave de depuración guardada
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
       - name: Compilar APK (arm64)
         working-directory: app
         run: >
@@ -127,6 +135,11 @@ jobs:
       # dx 0.7 no deja configurar el ícono de Android (ver scripts/android-icon.sh).
       - name: Poner el ícono del logo y rearmar el APK
         run: scripts/android-icon.sh dist/android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       - uses: actions/upload-artifact@v4
         with:
           name: calculadora-api-android
@@ -174,6 +187,14 @@ jobs:
         run: |
           echo "ANDROID_NDK_HOME=${ANDROID_NDK_LATEST_HOME}" >> "$GITHUB_ENV"
           echo "NDK_HOME=${ANDROID_NDK_LATEST_HOME}" >> "$GITHUB_ENV"
+      # Llave de depuración fija entre corridas (si no, cada APK sale con otra firma y
+      # Android pide desinstalar antes de instalar el nuevo). Si existen los secretos de
+      # la llave de subida, android-icon.sh firma con esa en su lugar.
+      - name: Llave de depuración guardada
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
       - name: Compilar APK (x86_64, para el emulador)
         working-directory: app
         run: >
@@ -183,6 +204,11 @@ jobs:
           --out-dir ../dist/android-x86_64
       - name: Poner el ícono del logo y rearmar el APK
         run: scripts/android-icon.sh dist/android-x86_64
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       # El emulador necesita varios GB libres; se borran herramientas del runner
       # que este proyecto no usa.
       - name: Liberar espacio en disco

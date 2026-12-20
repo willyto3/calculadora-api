@@ -33,6 +33,36 @@ assert m == 1, "no pude poner versionName"
 open(p, "w").write(s)
 PY
 echo "Versión $app_version (código $code)"
+# Firma fija para los APK de prueba: Android solo instala una versión encima de otra si
+# las dos llevan la misma firma. Con los secretos de la llave de subida se usa esa llave;
+# sin ellos, la llave de depuración que CI guarda en caché (ver ci.yml).
+if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+  ks="${RUNNER_TEMP:-/tmp}/upload-apk.jks"
+  printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ks"
+  python3 - "$gradle_file" "$ks" <<'PY'
+import sys
+p, ks = sys.argv[1], sys.argv[2]
+s = open(p).read()
+signing = f'''    signingConfigs {{
+        create("apk") {{
+            storeFile = file("{ks}")
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+        }}
+    }}
+    buildTypes {{
+        getByName("debug") {{
+            signingConfig = signingConfigs.getByName("apk")
+        }}'''
+assert s.count("    buildTypes {") == 1, "no encontré buildTypes"
+s = s.replace("    buildTypes {", signing, 1)
+open(p, "w").write(s)
+PY
+  echo "APK firmado con la llave de subida"
+else
+  echo "APK firmado con la llave de depuración en caché"
+fi
 (cd "$gradle_root" && ./gradlew --no-daemon -q assembleDebug)
 rm -f "$out"/*.apk
 cp "$gradle_root"/app/build/outputs/apk/debug/*.apk "$out"/
