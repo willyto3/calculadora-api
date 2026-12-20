@@ -23,6 +23,13 @@ adb shell am force-stop "$pkg"
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 > /dev/null
 sleep 12; adb exec-out screencap -p > "$out/5-oscuro.png"
 adb shell cmd uimode night no
+# Letra del sistema al 130 %: ninguna etiqueta debe recortarse
+adb shell settings put system font_scale 1.3
+adb shell am force-stop "$pkg"
+adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 > /dev/null
+sleep 12; adb exec-out screencap -p > "$out/6-letra-130.png"
+adb shell settings put system font_scale 1.0
+sleep 3
 adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb pull /sdcard/ui.xml "$out/ui.xml" > /dev/null 2>&1
 adb logcat -d > "$out/logcat.txt"
 status=0

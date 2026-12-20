@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Reemplaza el tema claro fijo que genera dx: con DayNight la app (y el WebView, vía
-     prefers-color-scheme) sigue el modo claro u oscuro del equipo. -->
+     prefers-color-scheme) sigue el modo claro u oscuro del equipo. En modo claro los
+     iconos de la barra de estado van oscuros para que se lean sobre el fondo claro. -->
 <resources>
     <style name="AppTheme" parent="@style/Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

@@ -58,6 +58,16 @@ impl Lang {
     }
 }
 
+/// Escribe un número ya formateado con el separador decimal del idioma: coma en español
+/// y portugués, punto en inglés. Recibe solo el número, nunca un texto con secciones de
+/// norma (como §11.1.6.2), que llevan punto en los tres idiomas.
+pub fn n(lang: Lang, s: impl AsRef<str>) -> String {
+    match lang {
+        Lang::En => s.as_ref().to_string(),
+        Lang::Es | Lang::Pt => s.as_ref().replace('.', ","),
+    }
+}
+
 /// Textos fijos de la interfaz.
 pub struct Tr {
     pub page_title: &'static str,
@@ -132,7 +142,7 @@ pub static ES: Tr = Tr {
     same_as_initial: "igual a la inicial",
     unit: "Unidad",
     unit_aria: "Unidad de temperatura",
-    temps_hint: "Temperatura antes y después de leer el hidrómetro. Se corrigen con el certificado del termómetro y se usa su promedio (D1298 §10). Si difieren más de 0.05 °C, la norma pide repetir la medición (§9).",
+    temps_hint: "Temperatura antes y después de leer el hidrómetro. Se corrigen con el certificado del termómetro y se usa su promedio (D1298 §10). Si difieren más de 0,05 °C, la norma pide repetir la medición (§9).",
     glass: "Hidrómetro de vidrio: aplicar corrección del vidrio (HYC, D1298 §10)",
     corrections: "Correcciones de menisco y/o certificados (opcional)",
     meniscus: "Menisco",
@@ -148,7 +158,7 @@ pub static ES: Tr = Tr {
     subgroup_mpms: "Subgrupo MPMS 11.1",
     not_converged: "La iteración de §11.1.6.2 no convergió en 15 pasos: revisa los datos.",
     calc: "Cálculo",
-    report_rounding: "Redondeo de reporte: 0.1 °API, 0.0001 DR, 0.1 kg/m³ (D1298 §11).",
+    report_rounding: "Redondeo de reporte: 0,1 °API, 0,0001 DR, 0,1 kg/m³ (D1298 §11).",
     steps_word: "pasos",
     type_word: "Tipo",
     without_hyc: "sin HYC",
@@ -169,7 +179,7 @@ pub static ES: Tr = Tr {
     vcf_hint: "Ingresa la temperatura del líquido para ver los factores.",
     subgroup_word: "subgrupo",
     vcf_rounding: "Solo el CTPL se redondea a 5 decimales (§11.1.5.4); CTL y CPL se muestran a 5 decimales como referencia.",
-    notes_assumptions: "Supuestos: la lectura de hidrómetro se toma a presión atmosférica (D1298 §10). Las temperaturas en °C se pasan a °F (°F = 1.8·°C + 32) cuando la escala es °API o DR 60/60 °F.",
+    notes_assumptions: "Supuestos: la lectura de hidrómetro se toma a presión atmosférica (D1298 §10). Las temperaturas en °C se pasan a °F (°F = 1,8·°C + 32) cuando la escala es °API o DR 60/60 °F.",
     notes_scope: "Fuera de alcance: GLP y LGN (MPMS 11.2.4) y los tipos 3 y 3M de MPMS 11.1. Los rangos de MPMS 11.1 son −50 a 150 °C, 0 a 1500 psig y −10 a 100 °API (crudo).",
     rd: "DR",
 };
@@ -246,7 +256,7 @@ pub static PT: Tr = Tr {
     same_as_initial: "igual à inicial",
     unit: "Unidade",
     unit_aria: "Unidade de temperatura",
-    temps_hint: "Temperatura antes e depois da leitura do densímetro. As duas são corrigidas com o certificado do termômetro e se usa a média (D1298 §10). Se diferirem mais de 0.05 °C, a norma pede repetir a medição (§9).",
+    temps_hint: "Temperatura antes e depois da leitura do densímetro. As duas são corrigidas com o certificado do termômetro e se usa a média (D1298 §10). Se diferirem mais de 0,05 °C, a norma pede repetir a medição (§9).",
     glass: "Densímetro de vidro: aplicar a correção do vidro (HYC, D1298 §10)",
     corrections: "Correções de menisco e/ou certificados (opcional)",
     meniscus: "Menisco",
@@ -262,7 +272,7 @@ pub static PT: Tr = Tr {
     subgroup_mpms: "Subgrupo MPMS 11.1",
     not_converged: "A iteração do §11.1.6.2 não convergiu em 15 passos: revise os dados.",
     calc: "Cálculo",
-    report_rounding: "Arredondamento do relatório: 0.1 °API, 0.0001 DR, 0.1 kg/m³ (D1298 §11).",
+    report_rounding: "Arredondamento do relatório: 0,1 °API, 0,0001 DR, 0,1 kg/m³ (D1298 §11).",
     steps_word: "passos",
     type_word: "Tipo",
     without_hyc: "sem HYC",
@@ -283,7 +293,7 @@ pub static PT: Tr = Tr {
     vcf_hint: "Informe a temperatura do líquido para ver os fatores.",
     subgroup_word: "subgrupo",
     vcf_rounding: "Apenas o CTPL é arredondado a 5 casas decimais (§11.1.5.4); CTL e CPL são mostrados com 5 casas como referência.",
-    notes_assumptions: "Premissas: a leitura do densímetro é feita à pressão atmosférica (D1298 §10). As temperaturas em °C são convertidas para °F (°F = 1.8·°C + 32) quando a escala é °API ou DR 60/60 °F.",
+    notes_assumptions: "Premissas: a leitura do densímetro é feita à pressão atmosférica (D1298 §10). As temperaturas em °C são convertidas para °F (°F = 1,8·°C + 32) quando a escala é °API ou DR 60/60 °F.",
     notes_scope: "Fora do escopo: GLP e LGN (MPMS 11.2.4) e os tipos 3 e 3M da MPMS 11.1. As faixas da MPMS 11.1 são −50 a 150 °C, 0 a 1500 psig e −10 a 100 °API (petróleo bruto).",
     rd: "DR",
 };
@@ -334,17 +344,18 @@ pub fn subgroup_label(lang: Lang, s: Subgroup) -> &'static str {
     }
 }
 
-/// Aviso cuando la temperatura inicial y la final difieren más de 0.05 °C.
+/// Aviso cuando la temperatura inicial y la final difieren más de 0,05 °C.
 pub fn spread_warning(lang: Lang, d: f64) -> String {
+    let d = n(lang, format!("{d:.2}"));
     match lang {
         Lang::Es => format!(
-            "La temperatura inicial y la final difieren {d:.2} °C, más de 0.05 °C: D1298 §9 pide repetir la medición hasta que sea estable."
+            "La temperatura inicial y la final difieren {d} °C, más de 0,05 °C. D1298 §9 pide repetir la medición: vuelve a leer las dos temperaturas cuando la muestra esté estable."
         ),
         Lang::En => format!(
-            "The initial and final temperatures differ by {d:.2} °C, more than 0.05 °C: D1298 §9 calls for repeating the measurement until it is stable."
+            "The initial and final temperatures differ by {d} °C, more than 0.05 °C. D1298 §9 calls for repeating the measurement: read both temperatures again once the sample is stable."
         ),
         Lang::Pt => format!(
-            "As temperaturas inicial e final diferem {d:.2} °C, mais de 0.05 °C: a D1298 §9 pede repetir a medição até que se estabilize."
+            "As temperaturas inicial e final diferem {d} °C, mais de 0,05 °C. A D1298 §9 pede repetir a medição: leia as duas temperaturas de novo quando a amostra estiver estável."
         ),
     }
 }
@@ -361,57 +372,154 @@ pub fn error_text(lang: Lang, e: &FormError) -> String {
         (Lang::Es, FormError::MissingLiquidTemp) => "Escribe la temperatura del líquido.".into(),
         (Lang::En, FormError::MissingLiquidTemp) => "Enter the liquid temperature.".into(),
         (Lang::Pt, FormError::MissingLiquidTemp) => "Informe a temperatura do líquido.".into(),
-        (Lang::Es, FormError::NotANumber(s)) => format!("«{s}» no es un número."),
-        (Lang::En, FormError::NotANumber(s)) => format!("“{s}” is not a number."),
-        (Lang::Pt, FormError::NotANumber(s)) => format!("“{s}” não é um número."),
+        (Lang::Es, FormError::NotANumber(s)) => {
+            format!("«{s}» no es un número. Escríbelo solo con cifras, con coma o punto decimal.")
+        }
+        (Lang::En, FormError::NotANumber(s)) => {
+            format!("“{s}” is not a number. Use digits only, with a decimal point or comma.")
+        }
+        (Lang::Pt, FormError::NotANumber(s)) => {
+            format!("“{s}” não é um número. Use só algarismos, com vírgula ou ponto decimal.")
+        }
         (_, FormError::Range(r)) => range_text(lang, &r.0),
     }
 }
 
 fn range_text(lang: Lang, e: &RangeError) -> String {
-    let prefix = match lang {
-        Lang::Es => "Fuera de rango de MPMS 11.1-2004",
-        Lang::En => "Out of MPMS 11.1-2004 range",
-        Lang::Pt => "Fora da faixa da MPMS 11.1-2004",
+    let num = |x: f64| n(lang, x.to_string());
+    let (prefix, step) = match lang {
+        Lang::Es => ("Fuera de rango de MPMS 11.1-2004", "paso"),
+        Lang::En => ("Out of MPMS 11.1-2004 range", "step"),
+        Lang::Pt => ("Fora da faixa da MPMS 11.1-2004", "passo"),
     };
-    let detail = match (lang, e) {
-        (Lang::Es, _) => e.to_string(),
-        (Lang::En, RangeError::MissingValue) => "a numeric value is missing".into(),
-        (Lang::Pt, RangeError::MissingValue) => "falta um valor numérico".into(),
-        (Lang::En, RangeError::InvalidReading) => "invalid reading".into(),
-        (Lang::Pt, RangeError::InvalidReading) => "leitura inválida".into(),
-        (Lang::En, RangeError::Rho60Group { rho60, group }) => format!(
-            "ρ60 {rho60:.4} kg/m³ outside the range of group {}",
-            group_label(lang, *group)
+    // Qué falló (con el valor) y qué revisar para seguir.
+    let (detail, check) = match e {
+        RangeError::MissingValue => (
+            match lang {
+                Lang::Es => "falta un valor numérico".to_string(),
+                Lang::En => "a numeric value is missing".to_string(),
+                Lang::Pt => "falta um valor numérico".to_string(),
+            },
+            Check::AllFields,
         ),
-        (Lang::Pt, RangeError::Rho60Group { rho60, group }) => format!(
-            "ρ60 {rho60:.4} kg/m³ fora da faixa do grupo {}",
-            group_label(lang, *group)
+        RangeError::InvalidReading => (
+            match lang {
+                Lang::Es => "lectura no válida".to_string(),
+                Lang::En => "invalid reading".to_string(),
+                Lang::Pt => "leitura inválida".to_string(),
+            },
+            Check::Reading,
         ),
-        (Lang::En, RangeError::Temperature { t_f }) => {
-            format!("t = {t_f} °F outside −58 to 302 °F (−50 to 150 °C), §11.1.6.1 step 1")
+        RangeError::Rho60Group { rho60, group } => {
+            let r = n(lang, format!("{rho60:.4}"));
+            let g = group_label(lang, *group);
+            (
+                match lang {
+                    Lang::Es => format!("ρ60 {r} kg/m³ fuera del rango del grupo {g}"),
+                    Lang::En => format!("ρ60 {r} kg/m³ outside the range of group {g}"),
+                    Lang::Pt => format!("ρ60 {r} kg/m³ fora da faixa do grupo {g}"),
+                },
+                Check::ReadingAndGroup,
+            )
         }
-        (Lang::Pt, RangeError::Temperature { t_f }) => {
-            format!("t = {t_f} °F fora de −58 a 302 °F (−50 a 150 °C), §11.1.6.1 passo 1")
+        RangeError::Temperature { t_f } => {
+            let t = num(*t_f);
+            (
+                match lang {
+                    Lang::Es => format!(
+                        "t = {t} °F fuera de −58 a 302 °F (−50 a 150 °C), §11.1.6.1 {step} 1"
+                    ),
+                    Lang::En => format!(
+                        "t = {t} °F outside −58 to 302 °F (−50 to 150 °C), §11.1.6.1 {step} 1"
+                    ),
+                    Lang::Pt => format!(
+                        "t = {t} °F fora de −58 a 302 °F (−50 a 150 °C), §11.1.6.1 {step} 1"
+                    ),
+                },
+                Check::Temperature,
+            )
         }
-        (Lang::En, RangeError::Pressure { p_psig }) => {
-            format!("P = {p_psig:.1} psig above 1500 psig, §11.1.6.1 step 1")
+        RangeError::Pressure { p_psig } => {
+            let p = n(lang, format!("{p_psig:.1}"));
+            (
+                match lang {
+                    Lang::Es => format!("P = {p} psig mayor que 1500 psig, §11.1.6.1 {step} 1"),
+                    Lang::En => format!("P = {p} psig above 1500 psig, §11.1.6.1 {step} 1"),
+                    Lang::Pt => format!("P = {p} psig acima de 1500 psig, §11.1.6.1 {step} 1"),
+                },
+                Check::Pressure,
+            )
         }
-        (Lang::Pt, RangeError::Pressure { p_psig }) => {
-            format!("P = {p_psig:.1} psig acima de 1500 psig, §11.1.6.1 passo 1")
+        RangeError::ObservedDensity { rho, lo, hi } => {
+            let (r, lo, hi) = (num(*rho), num(*lo), num(*hi));
+            (
+                match lang {
+                    Lang::Es => format!(
+                        "densidad observada {r} kg/m³ fuera de {lo}–{hi} kg/m³ (§11.1.6.2 {step} 1)"
+                    ),
+                    Lang::En => format!(
+                        "observed density {r} kg/m³ outside {lo}–{hi} kg/m³ (§11.1.6.2 {step} 1)"
+                    ),
+                    Lang::Pt => format!(
+                        "densidade observada {r} kg/m³ fora de {lo}–{hi} kg/m³ (§11.1.6.2 {step} 1)"
+                    ),
+                },
+                Check::ReadingAndGroup,
+            )
         }
-        (Lang::En, RangeError::ObservedDensity { rho, lo, hi }) => {
-            format!("observed density {rho} kg/m³ outside {lo}–{hi} kg/m³ (§11.1.6.2 step 1)")
+        RangeError::Alpha60 => (
+            match lang {
+                Lang::Es => "α60 fuera de 230×10⁻⁶ a 930×10⁻⁶ 1/°F".to_string(),
+                Lang::En => "α60 outside 230×10⁻⁶ to 930×10⁻⁶ 1/°F".to_string(),
+                Lang::Pt => "α60 fora de 230×10⁻⁶ a 930×10⁻⁶ 1/°F".to_string(),
+            },
+            Check::Reading,
+        ),
+        RangeError::Rho60 { rho } => {
+            let r = num(*rho);
+            (
+                match lang {
+                    Lang::Es => format!("ρ60 = {r} kg/m³ fuera de rango"),
+                    Lang::En => format!("ρ60 = {r} kg/m³ out of range"),
+                    Lang::Pt => format!("ρ60 = {r} kg/m³ fora da faixa"),
+                },
+                Check::ReadingAndGroup,
+            )
         }
-        (Lang::Pt, RangeError::ObservedDensity { rho, lo, hi }) => {
-            format!("densidade observada {rho} kg/m³ fora de {lo}–{hi} kg/m³ (§11.1.6.2 passo 1)")
-        }
-        (Lang::En, RangeError::Alpha60) => "α60 outside 230×10⁻⁶ to 930×10⁻⁶ 1/°F".into(),
-        (Lang::Pt, RangeError::Alpha60) => "α60 fora de 230×10⁻⁶ a 930×10⁻⁶ 1/°F".into(),
-        (Lang::En, RangeError::Rho60 { rho }) => format!("ρ60 = {rho} kg/m³ out of range"),
-        (Lang::Pt, RangeError::Rho60 { rho }) => format!("ρ60 = {rho} kg/m³ fora da faixa"),
     };
-    format!("{prefix}: {detail}")
+    format!("{prefix}: {detail}. {}", check_text(lang, check))
+}
+
+/// Qué conviene revisar después de un error de rango.
+#[derive(Clone, Copy)]
+enum Check {
+    AllFields,
+    Reading,
+    ReadingAndGroup,
+    Temperature,
+    Pressure,
+}
+
+fn check_text(lang: Lang, c: Check) -> &'static str {
+    match (lang, c) {
+        (Lang::Es, Check::AllFields) => "Revisa que cada campo tenga un número.",
+        (Lang::Es, Check::Reading) => "Revisa la lectura y sus correcciones.",
+        (Lang::Es, Check::ReadingAndGroup) => {
+            "Revisa la lectura, la unidad y el grupo de producto."
+        }
+        (Lang::Es, Check::Temperature) => "Revisa la temperatura y su unidad.",
+        (Lang::Es, Check::Pressure) => "Revisa la presión y su unidad.",
+        (Lang::En, Check::AllFields) => "Check that every field has a number.",
+        (Lang::En, Check::Reading) => "Check the reading and its corrections.",
+        (Lang::En, Check::ReadingAndGroup) => "Check the reading, its unit and the product group.",
+        (Lang::En, Check::Temperature) => "Check the temperature and its unit.",
+        (Lang::En, Check::Pressure) => "Check the pressure and its unit.",
+        (Lang::Pt, Check::AllFields) => "Confira se cada campo tem um número.",
+        (Lang::Pt, Check::Reading) => "Confira a leitura e as suas correções.",
+        (Lang::Pt, Check::ReadingAndGroup) => "Confira a leitura, a unidade e o grupo de produto.",
+        (Lang::Pt, Check::Temperature) => "Confira a temperatura e a sua unidade.",
+        (Lang::Pt, Check::Pressure) => "Confira a pressão e a sua unidade.",
+    }
 }
 
 #[cfg(test)]
@@ -429,22 +537,30 @@ mod tests {
     }
 
     #[test]
-    fn spanish_range_error_matches_core() {
-        let e = OutOfRange(RangeError::Pressure { p_psig: 2000.0 });
+    fn range_errors_say_what_failed_and_what_to_check() {
+        let e = FormError::Range(OutOfRange(RangeError::Pressure { p_psig: 2000.0 }));
         assert_eq!(
-            error_text(Lang::Es, &FormError::Range(e.clone())),
-            e.to_string()
+            error_text(Lang::Es, &e),
+            "Fuera de rango de MPMS 11.1-2004: P = 2000,0 psig mayor que 1500 psig, §11.1.6.1 paso 1. Revisa la presión y su unidad."
+        );
+        let t = FormError::Range(OutOfRange(RangeError::Temperature { t_f: 400.5 }));
+        assert!(error_text(Lang::En, &t).starts_with("Out of MPMS 11.1-2004 range: t = 400.5 °F"));
+        assert!(error_text(Lang::Pt, &t).contains("t = 400,5 °F"));
+        assert!(error_text(Lang::Pt, &t).contains("§11.1.6.1 passo 1"));
+        assert_eq!(
+            error_text(Lang::En, &FormError::NotANumber("x".into())),
+            "“x” is not a number. Use digits only, with a decimal point or comma."
         );
     }
 
     #[test]
-    fn errors_in_three_languages() {
-        let e = FormError::Range(OutOfRange(RangeError::Temperature { t_f: 400.0 }));
-        assert!(error_text(Lang::En, &e).starts_with("Out of MPMS 11.1-2004 range: t = 400 °F"));
-        assert!(error_text(Lang::Pt, &e).contains("passo 1"));
+    fn decimal_separator_by_language() {
+        assert_eq!(n(Lang::Es, "865.2"), "865,2");
+        assert_eq!(n(Lang::Pt, "0.8657"), "0,8657");
+        assert_eq!(n(Lang::En, "32.0"), "32.0");
         assert_eq!(
-            error_text(Lang::En, &FormError::NotANumber("x".into())),
-            "“x” is not a number."
+            spread_warning(Lang::Es, 0.2).split(" °C").next().unwrap(),
+            "La temperatura inicial y la final difieren 0,20"
         );
     }
 }

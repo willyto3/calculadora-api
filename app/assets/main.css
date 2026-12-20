@@ -1,40 +1,128 @@
-/* Estilos de la calculadora: una columna, pensada primero para el teléfono. */
+/* Estilos de la calculadora, según la Guía de diseño de Black Dog Solutions (modo Operar):
+   primero el teléfono, color restringido, tokens con rol para claro y oscuro. */
 :root {
+  /* Superficies y texto */
   --bg: #f4f5f7;
   --card: #ffffff;
-  --text: #1c1f24;
-  --muted: #5c6470;
-  --accent: #b5581b;
+  --text: #1c1f24;            /* 16,5:1 sobre la tarjeta */
+  --muted: #5c6470;           /* 6,0:1 */
+  /* Acento de la marca (decisión pendiente: se conserva el naranja óxido actual) */
+  --accent: #b5581b;          /* 4,8:1 */
+  --on-accent: #ffffff;       /* 4,8:1 sobre el acento */
+  /* Bordes: decorativo para tarjetas, de control con 3:1 o más para campos y botones */
   --border: #d9dde3;
-  --error: #b3261e;
+  --control-border: #848b96;  /* 3,4:1 sobre la tarjeta, 3,2:1 sobre el fondo */
+  /* Estados */
+  --focus: #1f5fbf;           /* 6,1:1 */
+  --error: #b3261e;           /* 6,5:1 */
+  --error-bg: #fdecea;
+  --warning: #7a4f00;         /* 7,1:1; 6,5:1 sobre su fondo */
+  --warning-bg: #fdf3dc;
+  --success: #18753a;         /* 5,8:1 */
+  --info: #1f5fbf;            /* 6,1:1 */
+  --hover: rgba(28, 31, 36, 0.06);
+  /* Escala de espacios, base 4 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  /* Radios y objetivos táctiles */
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --target: 48px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   /* Claro u oscuro según el equipo; los controles del formulario siguen el mismo modo. */
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #15171a; --card: #1f2226; --text: #eceef1; --muted: #a2a9b3; --border: #343941; --accent: #e88a4a; --error: #f2847a; }
+  :root {
+    --bg: #15171a;
+    --card: #1f2226;
+    --text: #eceef1;          /* 13,7:1 */
+    --muted: #a2a9b3;         /* 6,7:1 */
+    --accent: #e88a4a;        /* 6,2:1 */
+    --on-accent: #15171a;     /* 7,0:1 sobre el acento */
+    --border: #343941;
+    --control-border: #737b88; /* 3,7:1 */
+    --focus: #8ab4f8;         /* 7,6:1 */
+    --error: #f2847a;         /* 6,4:1 */
+    --error-bg: #2d1f1f;
+    --warning: #f0c050;       /* 9,4:1; 8,9:1 sobre su fondo */
+    --warning-bg: #2c2616;
+    --success: #7dd89a;       /* 9,3:1 */
+    --info: #8ab4f8;          /* 7,6:1 */
+    --hover: rgba(236, 238, 241, 0.08);
+  }
 }
+
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); }
-.app { max-width: 640px; margin: 0 auto; padding: 16px 14px 40px; }
-.top { display: flex; align-items: center; gap: 12px; margin: 8px 0 14px; }
-.top .logo { flex: none; width: 72px; height: 72px; color: var(--muted); }
-.top .logo svg { display: block; width: 100%; height: 100%; }
-.top h1 { margin: 0 0 2px; font-size: 1.6rem; }
-.sub { margin: 0; color: var(--muted); font-size: 0.9rem; }
-.sub strong { color: var(--text); font-weight: 600; }
-.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
-.card h2 { font-size: 1.05rem; margin: 0 0 10px; }
-label { display: block; font-size: 0.88rem; color: var(--muted); margin-bottom: 10px; }
-input[type=text], select {
-  display: block; width: 100%; margin-top: 4px; padding: 10px; font-size: 1rem;
-  border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text);
+body {
+  margin: 0; background: var(--bg); color: var(--text); line-height: 1.5;
+  /* En Android la app dibuja de borde a borde: nada queda bajo las barras del sistema. */
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
-.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.unit { display: grid; grid-template-columns: 1fr 76px; gap: 6px; }
+/* Franja con el color de fondo detrás de la barra de estado, para que el contenido que se
+   desplaza no quede debajo de los iconos del sistema. */
+body::before {
+  content: ""; position: fixed; inset-inline: 0; top: 0; z-index: 50;
+  height: env(safe-area-inset-top, 0px); background: var(--bg);
+}
+h1, h2 { text-wrap: balance; }
+p { text-wrap: pretty; }
+
+.app {
+  max-width: 640px; margin: 0 auto;
+  padding: var(--space-4) var(--space-4) var(--space-12);
+}
+
+/* Encabezado */
+.top { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-2) 0 var(--space-4); }
+.top .logo { flex: none; width: 72px; height: 72px; }
+.top .logo svg { display: block; width: 100%; height: 100%; }
+.titles { min-width: 0; }
+.top h1 { margin: 0 0 var(--space-1); font-size: 1.6rem; font-weight: 700; line-height: 1.2; }
+.sub { margin: 0; color: var(--muted); font-size: 0.875rem; }
+.sub strong { color: var(--text); font-weight: 600; }
+.top .lang {
+  display: inline-block; width: auto; min-height: var(--target);
+  margin: 0; margin-inline-start: auto; align-self: flex-start;
+  padding: 0 var(--space-2); font-size: 1rem;
+}
+
+/* Tarjetas: elevación con borde, sin sombra */
+.card {
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-card);
+  padding: var(--space-4); margin-bottom: var(--space-4);
+}
+.card h2 { font-size: 1.25rem; font-weight: 600; line-height: 1.3; margin: 0 0 var(--space-3); }
+
+/* Campos */
+label { display: block; font-size: 0.875rem; color: var(--muted); margin-bottom: var(--space-3); }
+input[type=text], select {
+  display: block; width: 100%; min-height: var(--target); margin-top: var(--space-1);
+  padding: 0 var(--space-3); font: inherit; font-size: 1rem; line-height: 1.3;
+  border: 1px solid var(--control-border); border-radius: var(--radius-control);
+  background: var(--bg); color: var(--text);
+  transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+input[type=text]::placeholder { color: var(--muted); opacity: 1; }
+input[type=text]:hover, select:hover { border-color: var(--text); }
+select { cursor: pointer; }
+
+/* Foco visible en teclado y lector de pantalla (3:1 o más) */
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+input[type=text]:focus-visible, select:focus-visible { border-color: var(--focus); }
+
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+
 /* Lectura observada: lectura (2 filas) | temperatura inicial y final | unidad (2 filas). */
 .obs-grid {
-  display: grid; gap: 10px; margin-bottom: 4px;
+  display: grid; gap: var(--space-3); margin-bottom: var(--space-2);
   grid-template-columns: 1.1fr 1fr 64px;
   grid-template-areas: "read t1 unit" "read t2 unit";
 }
@@ -42,53 +130,98 @@ input[type=text], select {
 .g-read { grid-area: read; display: flex; flex-direction: column; }
 .g-t1 { grid-area: t1; }
 .g-t2 { grid-area: t2; }
-.g-read .big-input { flex: 1; font-size: 2rem; font-weight: 600; text-align: center; }
-.g-unit { grid-area: unit; display: flex; flex-direction: column; gap: 6px; font-size: 0.88rem; color: var(--muted); }
-.unit-btn {
-  flex: 1; font-size: 1.05rem; border: 1px solid var(--border); border-radius: 8px;
-  background: var(--bg); color: var(--text); cursor: pointer;
+.g-read .big-input {
+  flex: 1; font-size: 2rem; font-weight: 600; text-align: center;
+  font-variant-numeric: tabular-nums;
 }
-.unit-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-label.check { display: flex; gap: 8px; align-items: flex-start; color: var(--text); }
-label.check input { margin-top: 3px; width: 18px; height: 18px; }
-details summary { cursor: pointer; color: var(--accent); margin: 6px 0; }
-.hint, .cite { font-size: 0.8rem; color: var(--muted); margin: 6px 0 0; }
-.big { margin: 4px 0 10px; }
-.big .value { font-size: 2.6rem; font-weight: 700; color: var(--accent); }
-.big .unit-label { font-size: 1.2rem; color: var(--muted); }
-dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 0; }
-dt { color: var(--muted); font-size: 0.9rem; }
-dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.g-unit { grid-area: unit; display: flex; flex-direction: column; gap: var(--space-2); font-size: 0.875rem; color: var(--muted); }
+.unit-btn {
+  flex: 1; min-height: var(--target); font: inherit; font-size: 1.05rem;
+  border: 1px solid var(--control-border); border-radius: var(--radius-control);
+  background: var(--bg); color: var(--text); cursor: pointer;
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
+}
+.unit-btn:hover { background: var(--hover); border-color: var(--text); }
+.unit-btn:active { background: var(--border); }
+.unit-btn.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.unit-btn.on:hover { background: var(--accent); }
+
+/* Casilla: toda la fila es el objetivo táctil */
+label.check {
+  display: flex; gap: var(--space-3); align-items: center; min-height: var(--target);
+  color: var(--text); font-size: 1rem; cursor: pointer; margin-bottom: var(--space-2);
+}
+label.check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+
+/* Revelado progresivo */
+details summary {
+  display: flex; align-items: center; min-height: var(--target); cursor: pointer;
+  color: var(--accent); font-weight: 500; border-radius: var(--radius-control);
+}
+details summary:hover { background: var(--hover); }
+details[open] > summary { margin-bottom: var(--space-2); }
+
+/* Texto secundario: 14 px como mínimo */
+.hint, .cite { font-size: 0.875rem; color: var(--muted); margin: var(--space-2) 0 0; }
+.card.empty .hint { font-size: 1rem; margin-top: var(--space-2); }
+
+/* Resultado */
+.big { margin: var(--space-1) 0 var(--space-3); font-variant-numeric: tabular-nums; }
+.big .value { font-size: 2.5rem; font-weight: 700; line-height: 1.1; color: var(--accent); }
+.big .unit-label { font-size: 1.25rem; color: var(--muted); }
+dl { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2) var(--space-3); margin: 0; }
+dt { color: var(--muted); font-size: 0.875rem; }
+dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
 dd.strong { font-weight: 700; color: var(--accent); }
-dl.steps dd { font-family: ui-monospace, monospace; font-size: 0.85rem; }
+dl.steps dd { font-family: ui-monospace, monospace; font-size: 0.875rem; }
+
+/* Estados: el color nunca va solo, siempre con texto y con su caja */
 .error { color: var(--error); }
-.card.error { border-color: var(--error); }
-.warn { color: var(--error); font-size: 0.85rem; }
-.notes { font-size: 0.78rem; color: var(--muted); }
+.card.error { border-color: var(--error); background: var(--error-bg); }
+p.error {
+  margin: var(--space-2) 0 0; padding: var(--space-3); border: 1px solid var(--error);
+  border-radius: var(--radius-control); background: var(--error-bg);
+}
+.warn {
+  color: var(--warning); background: var(--warning-bg); border: 1px solid var(--warning);
+  border-radius: var(--radius-control); padding: var(--space-3); font-size: 0.875rem;
+  margin: var(--space-3) 0 0;
+}
+
+.notes { font-size: 0.875rem; color: var(--muted); max-width: 72ch; }
+
+/* Teléfonos angostos */
 @media (max-width: 420px) {
+  .app { padding-inline: var(--space-3); }
   .row { grid-template-columns: 1fr; }
   .obs-grid { grid-template-columns: 1fr 1fr 56px; grid-template-areas: "read read unit" "t1 t2 unit"; }
   .g-read .big-input { font-size: 1.6rem; }
 }
-.card.empty .hint { font-size: 0.95rem; margin-top: 8px; }
 
-/* Pantalla de carga (solo app móvil): se ve 1.4 s y se desvanece en 0.4 s. */
+/* Tablet y escritorio: dos columnas, datos a la izquierda y resultados a la derecha. */
+@media (min-width: 900px) {
+  .app { max-width: 1120px; padding-inline: var(--space-8); }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+}
+
+/* Pantalla de carga (solo app móvil, pedida para Android): se ve 1,4 s y se desvanece. */
 .splash {
   position: fixed; inset: 0; z-index: 100;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
-  background: var(--bg); animation: splash-out 0.4s ease 1.4s forwards;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2);
+  background: var(--bg); animation: splash-out 300ms var(--ease-out) 1.4s forwards;
 }
-.splash-logo { width: 160px; height: 160px; margin-bottom: 10px; }
+.splash-logo { width: 160px; height: 160px; margin-bottom: var(--space-3); }
 .splash-logo svg { display: block; width: 100%; height: 100%; }
-.splash-title { margin: 0; font-size: 1.4rem; font-weight: 700; color: var(--text); }
-.splash-sub { margin: 0; font-size: 0.9rem; color: var(--muted); }
-.splash-bar { width: 120px; height: 4px; margin-top: 18px; border-radius: 2px; background: var(--border); overflow: hidden; }
-.splash-bar div { width: 40%; height: 100%; border-radius: 2px; background: var(--accent); animation: splash-bar 1s ease-in-out infinite; }
+.splash-title { margin: 0; font-size: 1.5rem; font-weight: 700; color: var(--text); }
+.splash-sub { margin: 0; font-size: 0.875rem; color: var(--muted); }
+.splash-bar { width: 120px; height: 4px; margin-top: var(--space-4); border-radius: 2px; background: var(--border); overflow: hidden; }
+/* La barra corre dos veces y se detiene: no sigue animando cuando la pantalla ya se fue. */
+.splash-bar div { width: 40%; height: 100%; border-radius: 2px; background: var(--accent); animation: splash-bar 800ms var(--ease-out) 2; }
 @keyframes splash-bar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 @keyframes splash-out { to { opacity: 0; visibility: hidden; } }
 
-/* Selector de idioma en el encabezado. */
-.top .lang {
-  display: inline-block; width: auto; margin: 0 0 0 auto; align-self: flex-start;
-  padding: 6px 8px; font-size: 0.85rem;
+/* Movimiento reducido: sin desplazamientos; se conserva el cambio de opacidad. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; }
+  .splash-bar div { animation: none; transform: none; width: 100%; }
 }

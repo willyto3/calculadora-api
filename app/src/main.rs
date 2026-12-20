@@ -11,7 +11,7 @@ use api_core::calculator::{BaseDensities, ReadingKind, T_SPREAD_LIMIT_C};
 use api_core::d1298::Base;
 use dioxus::prelude::*;
 use form::{ObservedForm, VcfForm};
-use i18n::Lang;
+use i18n::{Lang, n};
 
 const MAIN_CSS: Asset = asset!("/assets/main.css");
 /// Logo del encabezado. Para cambiarlo, reemplaza `app/assets/logo.svg`
@@ -45,6 +45,15 @@ pub fn App() -> Element {
     });
     let l = lang();
     let t = l.tr();
+    // El valor de ejemplo se muestra con el separador decimal del idioma.
+    let mut obs_w = obs;
+    use_effect(move || {
+        let l = lang();
+        let v = obs_w.peek().value.clone();
+        if v == "33.2" || v == "33,2" {
+            obs_w.write().value = n(l, "33.2");
+        }
+    });
     // Marca el idioma del documento (lectores de pantalla y traducción del navegador).
     use_effect(move || {
         let key = lang().key();
@@ -53,7 +62,7 @@ pub fn App() -> Element {
 
     rsx! {
         document::Title { "{t.page_title}" }
-        document::Meta { name: "viewport", content: "width=device-width, initial-scale=1" }
+        document::Meta { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" }
         document::Link { rel: "stylesheet", href: MAIN_CSS }
         if cfg!(feature = "mobile") {
             Splash { lang: l }
@@ -83,21 +92,28 @@ pub fn App() -> Element {
                     }
                 }
             }
-            ObservedSection { obs, lang: l }
-            if incomplete {
-                section { class: "card results empty",
-                    h2 { "{t.results_title}" }
-                    p { class: "hint", "{t.empty_hint}" }
+            div { class: "cols",
+                div { class: "col",
+                    ObservedSection { obs, lang: l }
                 }
-            } else {
-                match &result {
-                Ok(r) => rsx! {
-                    BaseResults { r: r.clone(), lang: l }
-                    VcfSection { vcf, rho60: r.rho60, group, lang: l }
-                },
-                Err(e) => rsx! {
-                    section { class: "card error", role: "alert", "{i18n::error_text(l, e)}" }
-                },
+                // Región viva: el lector de pantalla anuncia el resultado y los errores.
+                div { class: "col", aria_live: "polite",
+                    if incomplete {
+                        section { class: "card results empty",
+                            h2 { "{t.results_title}" }
+                            p { class: "hint", "{t.empty_hint}" }
+                        }
+                    } else {
+                        match &result {
+                        Ok(r) => rsx! {
+                            BaseResults { r: r.clone(), lang: l }
+                            VcfSection { vcf, rho60: r.rho60, group, lang: l }
+                        },
+                        Err(e) => rsx! {
+                            section { class: "card error", "{i18n::error_text(l, e)}" }
+                        },
+                        }
+                    }
                 }
             }
             Notes { lang: l }
@@ -229,6 +245,7 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
 #[component]
 fn BaseResults(r: BaseDensities, lang: Lang) -> Element {
     let t = lang.tr();
+    let t_used = n(lang, format!("{:.2}", r.t_used));
     let (steps, typ, no_hyc) = (t.steps_word, t.type_word, t.without_hyc);
     let route = match (r.d1298.is_some(), r.base) {
         (true, Base::F60) => format!("D1298-24 §10.4 ({steps} 1–4) + MPMS 11.1-2004 §11.1.6.2"),
@@ -240,16 +257,16 @@ fn BaseResults(r: BaseDensities, lang: Lang) -> Element {
         section { class: "card results",
             h2 { "{t.results_title}" }
             div { class: "big",
-                span { class: "value", "{form::fmt_api(r.api60)}" }
+                span { class: "value", "{n(lang, form::fmt_api(r.api60))}" }
                 span { class: "unit-label", " °API" }
             }
             dl {
-                dt { "{t.t_used}" } dd { "{r.t_used:.2} {form::base_temp_unit(r.base)}" }
-                dt { "{t.dr60}" } dd { "{form::fmt_dr(r.dr60)}" }
-                dt { "{t.density_at} 15 °C" } dd { "{form::fmt_kgm3(r.rho15)} kg/m³" }
-                dt { "{t.density_at} 20 °C" } dd { "{form::fmt_kgm3(r.rho20)} kg/m³" }
-                dt { "{t.density_at} 60 °F" } dd { "{form::fmt_kgm3(r.rho60)} kg/m³" }
-                dt { "{t.vcf_observed} {r.base.label()}" } dd { "{form::fmt_factor(r.vcf_observed_rounded)}" }
+                dt { "{t.t_used}" } dd { "{t_used} {form::base_temp_unit(r.base)}" }
+                dt { "{t.dr60}" } dd { "{n(lang, form::fmt_dr(r.dr60))}" }
+                dt { "{t.density_at} 15 °C" } dd { "{n(lang, form::fmt_kgm3(r.rho15))} kg/m³" }
+                dt { "{t.density_at} 20 °C" } dd { "{n(lang, form::fmt_kgm3(r.rho20))} kg/m³" }
+                dt { "{t.density_at} 60 °F" } dd { "{n(lang, form::fmt_kgm3(r.rho60))} kg/m³" }
+                dt { "{t.vcf_observed} {r.base.label()}" } dd { "{n(lang, form::fmt_factor(r.vcf_observed_rounded))}" }
                 dt { "{t.subgroup_mpms}" } dd { "{i18n::subgroup_label(lang, r.subgroup)}" }
             }
             if let Some(d) = r.t_spread_c.filter(|d| *d > T_SPREAD_LIMIT_C + 1e-9) {
@@ -263,21 +280,21 @@ fn BaseResults(r: BaseDensities, lang: Lang) -> Element {
                 details {
                     summary { "{t.steps_summary}" }
                     dl { class: "steps",
-                        dt { "{t.corrected_reading}" } dd { "{form::fmt_raw(s.corrected_reading)}" }
-                        dt { "{t.step1}" } dd { "{form::fmt_raw(s.step1_kgm3)}" }
-                        dt { "{t.step2}" } dd { "{form::fmt_raw(s.step2_hyc)}" }
-                        dt { "{t.step3}" } dd { "{form::fmt_raw(s.step3_kgm3_hyc)}" }
+                        dt { "{t.corrected_reading}" } dd { "{n(lang, form::fmt_raw(s.corrected_reading))}" }
+                        dt { "{t.step1}" } dd { "{n(lang, form::fmt_raw(s.step1_kgm3))}" }
+                        dt { "{t.step2}" } dd { "{n(lang, form::fmt_raw(s.step2_hyc))}" }
+                        dt { "{t.step3}" } dd { "{n(lang, form::fmt_raw(s.step3_kgm3_hyc))}" }
                         if let Some(v) = s.step4a_dr {
-                            dt { "{t.step4a}" } dd { "{form::fmt_raw(v)}" }
+                            dt { "{t.step4a}" } dd { "{n(lang, form::fmt_raw(v))}" }
                         }
                         if let Some(v) = s.step4b_dr60 {
-                            dt { "{t.step4b}" } dd { "{form::fmt_raw(v)}" }
+                            dt { "{t.step4b}" } dd { "{n(lang, form::fmt_raw(v))}" }
                         }
                         if let Some(v) = s.step4c_api60 {
-                            dt { "{t.step4c}" } dd { "{form::fmt_raw(v)}" }
+                            dt { "{t.step4c}" } dd { "{n(lang, form::fmt_raw(v))}" }
                         }
                         if let Some(v) = s.step5_kgm3_base {
-                            dt { "{t.step5}" } dd { "{form::fmt_raw(v)}" }
+                            dt { "{t.step5}" } dd { "{n(lang, form::fmt_raw(v))}" }
                         }
                     }
                 }
@@ -352,13 +369,13 @@ fn VcfSection(vcf: Signal<VcfForm>, rho60: f64, group: Group, lang: Lang) -> Ele
             match res {
                 Ok(v) => rsx! {
                     dl { class: "factors",
-                        dt { "CTL" } dd { "{form::fmt_factor(v.ctl)}" }
-                        dt { "CPL" } dd { "{form::fmt_factor(v.cpl)}" }
-                        dt { "CTPL (VCF)" } dd { class: "strong", "{form::fmt_factor(v.ctpl_rounded)}" }
+                        dt { "CTL" } dd { "{n(lang, form::fmt_factor(v.ctl))}" }
+                        dt { "CPL" } dd { "{n(lang, form::fmt_factor(v.cpl))}" }
+                        dt { "CTPL (VCF)" } dd { class: "strong", "{n(lang, form::fmt_factor(v.ctpl_rounded))}" }
                     }
                     p { class: "cite", "{t.calc}: {cite}, {t.subgroup_word} {i18n::subgroup_label(lang, v.subgroup)}. {t.vcf_rounding}" }
                 },
-                Err(e) => rsx! { p { class: "error", role: "alert", "{i18n::error_text(lang, &e)}" } },
+                Err(e) => rsx! { p { class: "error", "{i18n::error_text(lang, &e)}" } },
             }
             }
         }
@@ -456,7 +473,8 @@ mod tests {
             "Certificado do termômetro",
             "Petróleo bruto (tabelas A)",
             "Correção de volume",
-            "32.0",
+            "32,0",
+            "865,2 kg/m³",
         ] {
             assert!(pt.contains(s), "falta «{s}» en portugués");
         }
@@ -472,8 +490,8 @@ mod tests {
             println!("{html}");
         }
         assert!(html.contains("Calculadora API"));
-        assert!(html.contains("32.0"), "falta 32.0 °API en:\n{html}");
-        assert!(html.contains("0.8657"));
+        assert!(html.contains("32,0"), "falta 32,0 °API en:\n{html}");
+        assert!(html.contains("0,8657"));
         assert!(html.contains("CTPL (VCF)"));
         assert!(html.contains("Certificado del termómetro"));
         assert!(html.contains("Temperatura usada"));
