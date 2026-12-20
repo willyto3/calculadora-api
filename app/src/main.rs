@@ -37,6 +37,7 @@ pub fn App() -> Element {
     let result = obs.read().compute();
     let group = form::group_from_key(&obs.read().group);
     let mut lang = use_signal(|| Lang::Es);
+    let mut help_open = use_signal(|| false);
     // Al abrir: idioma guardado o el del equipo. No corre en las pruebas sin navegador.
     use_future(move || async move {
         if let Ok(tag) = document::eval(JS_GET_LANG).join::<String>().await {
@@ -73,23 +74,20 @@ pub fn App() -> Element {
                 div { class: "titles",
                     h1 { "{t.title}" }
                     p { class: "sub",
-                        strong { "ASTM D1298-24 (API MPMS 9.1) §10" }
+                        strong { "ASTM D1298" }
                         "{t.with_mpms}"
                     }
                 }
-                select {
-                    class: "lang",
-                    aria_label: "{t.language}",
-                    value: "{l.key()}",
-                    onchange: move |e| {
-                        let new = Lang::from_tag(&e.value());
-                        lang.set(new);
-                        let key = new.key();
-                        document::eval(&format!("try {{ localStorage.setItem('lang', '{key}'); }} catch (e) {{}}"));
+                button {
+                    r#type: "button",
+                    class: "help-btn",
+                    aria_controls: "ayuda",
+                    aria_expanded: help_open(),
+                    onclick: move |_| {
+                        help_open.set(true);
+                        document::eval("setTimeout(() => document.getElementById('ayuda')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }), 0);");
                     },
-                    for x in Lang::ALL {
-                        option { value: x.key(), selected: x == l, "{x.name()}" }
-                    }
+                    "{t.help}"
                 }
             }
             div { class: "cols",
@@ -116,7 +114,7 @@ pub fn App() -> Element {
                     }
                 }
             }
-            Notes { lang: l }
+            Help { lang, open: help_open }
         }
     }
 }
@@ -173,7 +171,7 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                         oninput: move |e| obs.write().t = e.value(),
                     }
                 }
-                label { class: "g-t2", "{t.t_final} ({t_hint}, {t.optional})"
+                label { class: "g-t2", "{t.t_final} ({t_hint})"
                     input {
                         r#type: "text",
                         inputmode: "decimal",
@@ -397,14 +395,43 @@ fn Splash(lang: Lang) -> Element {
     }
 }
 
+/// Ayuda al final de la pantalla: idioma, supuestos y alcance. Se abre desde el botón
+/// «Ayuda» del encabezado o tocando su título.
 #[component]
-fn Notes(lang: Lang) -> Element {
-    let t = lang.tr();
+fn Help(lang: Signal<Lang>, open: Signal<bool>) -> Element {
+    let l = lang();
+    let t = l.tr();
     rsx! {
-        footer { class: "notes",
-            p { "{t.notes_assumptions}" }
-            p { "{t.notes_scope}" }
-            p { "Black Dog Solutions · v{VERSION}" }
+        footer { class: "help",
+            details { id: "ayuda", open: open(),
+                summary {
+                    onclick: move |e| {
+                        e.prevent_default();
+                        open.toggle();
+                    },
+                    "{t.help}"
+                }
+                label { "{t.language}"
+                    select {
+                        value: "{l.key()}",
+                        onchange: move |e| {
+                            let new = Lang::from_tag(&e.value());
+                            lang.set(new);
+                            let key = new.key();
+                            document::eval(&format!("try {{ localStorage.setItem('lang', '{key}'); }} catch (e) {{}}"));
+                        },
+                        for x in Lang::ALL {
+                            option { value: x.key(), selected: x == l, "{x.name()}" }
+                        }
+                    }
+                }
+                p { class: "hint", "{t.language_hint}" }
+                div { class: "notes",
+                    p { "{t.notes_assumptions}" }
+                    p { "{t.notes_scope}" }
+                    p { "Black Dog Solutions · v{VERSION}" }
+                }
+            }
         }
     }
 }
@@ -430,11 +457,13 @@ mod tests {
             let obs = use_signal(ObservedForm::default);
             let vcf = use_signal(VcfForm::default);
             let r = obs.read().compute().unwrap();
+            let lang_sig = use_signal(|| lang);
+            let open = use_signal(|| true);
             rsx! {
                 ObservedSection { obs, lang }
                 BaseResults { r: r.clone(), lang }
                 VcfSection { vcf, rho60: r.rho60, group: Group::Crude, lang }
-                Notes { lang }
+                Help { lang: lang_sig, open }
             }
         }
         let mut dom = VirtualDom::new_with_props(In, InProps { lang });
@@ -447,7 +476,7 @@ mod tests {
         let en = render_in(Lang::En);
         for s in [
             "Observed reading",
-            "Initial temperature",
+            "Initial temp.",
             "Thermometer certificate",
             "Temperature used",
             "Volume correction",
@@ -504,10 +533,8 @@ mod tests {
             tipo < grupo && grupo < lectura,
             "orden: tipo, grupo, lectura"
         );
-        let d1298 = html
-            .find("ASTM D1298-24 (API MPMS 9.1)")
-            .expect("falta D1298");
-        let mpms = html.find("con API MPMS 11.1").expect("falta MPMS 11.1");
+        let d1298 = html.find("ASTM D1298").expect("falta D1298");
+        let mpms = html.find(" · API MPMS 11.1").expect("falta MPMS 11.1");
         assert!(d1298 < mpms, "D1298 debe ir antes que MPMS 11.1");
     }
 }

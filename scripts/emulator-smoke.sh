@@ -8,6 +8,8 @@ mkdir -p "$out"
 adb wait-for-device
 adb shell getprop ro.build.version.release > "$out/android-version.txt"
 adb install -r "$apk" | tee "$out/install.txt"
+# La app toma el idioma del teléfono: se prueba en español de Colombia.
+adb shell cmd locale set-app-locales "$pkg" --locales es-CO || true
 adb logcat -c
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 > /dev/null
 sleep 1;  adb exec-out screencap -p > "$out/1-carga.png"
@@ -29,12 +31,30 @@ adb shell am force-stop "$pkg"
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 > /dev/null
 sleep 12; adb exec-out screencap -p > "$out/6-letra-130.png"
 adb shell settings put system font_scale 1.0
-sleep 3
+# Botón Ayuda del encabezado: abre la sección con el selector de idioma.
+adb shell am force-stop "$pkg"
+adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 > /dev/null
+sleep 12
+adb shell uiautomator dump /sdcard/ui-ayuda.xml > /dev/null 2>&1 && adb pull /sdcard/ui-ayuda.xml "$out/ui-ayuda.xml" > /dev/null 2>&1
+if b=$(grep -o 'text="Ayuda"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$out/ui-ayuda.xml" | head -1 | grep -o '\[[0-9,]*\]\[[0-9,]*\]'); then
+  read -r x1 y1 x2 y2 <<< "$(echo "$b" | tr -c '0-9' ' ')"
+  adb shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 )); sleep 3
+  adb exec-out screencap -p > "$out/7-ayuda.png"
+else echo "No encontré el botón Ayuda" | tee -a "$out/resultado.txt"; fi
+# Teléfono en inglés: la app debe cambiar sola.
+adb shell cmd locale set-app-locales "$pkg" --locales en-US || true
+adb shell am force-stop "$pkg"
+adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 > /dev/null
+sleep 12; adb exec-out screencap -p > "$out/8-ingles.png"
+adb shell cmd locale set-app-locales "$pkg" --locales es-CO || true
+adb shell am force-stop "$pkg"
+adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 > /dev/null
+sleep 12
 adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb pull /sdcard/ui.xml "$out/ui.xml" > /dev/null 2>&1
 adb logcat -d > "$out/logcat.txt"
 status=0
 if adb shell pidof "$pkg" > /dev/null; then echo "La app sigue abierta" | tee "$out/resultado.txt"
 else echo "La app se cerró" | tee "$out/resultado.txt"; status=1; fi
 if grep -E "FATAL EXCEPTION|panicked at" "$out/logcat.txt" > "$out/errores.txt"; then status=1; fi
-if grep -q "32.0" "$out/ui.xml" 2>/dev/null; then echo "Muestra 32.0 °API" | tee -a "$out/resultado.txt"; fi
+if grep -qE "32[.,]0" "$out/ui.xml" 2>/dev/null; then echo "Muestra 32,0 °API" | tee -a "$out/resultado.txt"; fi
 exit $status

@@ -80,19 +80,24 @@ p { text-wrap: pretty; }
   padding: var(--space-4) var(--space-4) var(--space-12);
 }
 
-/* Encabezado */
+/* Encabezado compacto: logo, nombre y normas en una línea; Ayuda a la derecha. */
 .top { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-2) 0 var(--space-4); }
-.top .logo { flex: none; width: 72px; height: 72px; }
+.top .logo { flex: none; width: 48px; height: 48px; }
 .top .logo svg { display: block; width: 100%; height: 100%; }
-.titles { min-width: 0; }
-.top h1 { margin: 0 0 var(--space-1); font-size: 1.6rem; font-weight: 700; line-height: 1.2; }
-.sub { margin: 0; color: var(--muted); font-size: 0.875rem; }
+.titles { flex: 1; min-width: 0; }
+.top h1 { margin: 0; font-size: 1.375rem; font-weight: 700; line-height: 1.2; }
+.sub { margin: 0; color: var(--muted); font-size: 0.875rem; line-height: 1.4; }
 .sub strong { color: var(--text); font-weight: 600; }
-.top .lang {
-  display: inline-block; width: auto; min-height: var(--target);
-  margin: 0; margin-inline-start: auto; align-self: flex-start;
-  padding: 0 var(--space-2); font-size: 1rem;
+/* Botón discreto: lleva a la sección de ayuda, donde está el idioma. */
+.help-btn {
+  flex: none; align-self: flex-start; min-height: var(--target); min-width: var(--target);
+  padding: 0 var(--space-3); font: inherit; font-size: 1rem; font-weight: 500;
+  color: var(--accent); background: transparent; border: 1px solid var(--border);
+  border-radius: var(--radius-control); cursor: pointer;
+  transition: background-color 150ms var(--ease-out);
 }
+.help-btn:hover { background: var(--hover); }
+.help-btn:active { background: var(--border); }
 
 /* Tarjetas: elevación con borde, sin sombra */
 .card {
@@ -192,14 +197,26 @@ p.error {
   margin: var(--space-3) 0 0;
 }
 
+/* Ayuda al pie: idioma, supuestos y alcance. */
+.help { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--border); }
+.help details { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + var(--space-4)); }
+.help summary { font-size: 1.125rem; padding-inline: var(--space-2); }
+.help label { max-width: 320px; }
 .notes { font-size: 0.875rem; color: var(--muted); max-width: 72ch; }
 
 /* Teléfonos angostos */
 @media (max-width: 420px) {
   .app { padding-inline: var(--space-3); }
   .row { grid-template-columns: 1fr; }
-  .obs-grid { grid-template-columns: 1fr 1fr 56px; grid-template-areas: "read read unit" "t1 t2 unit"; }
-  .g-read .big-input { font-size: 1.6rem; }
+  /* Lectura a lo ancho, temperaturas en una fila y °F/°C como selector horizontal. */
+  .obs-grid { grid-template-columns: 1fr 1fr; grid-template-areas: "read read" "t1 t2" "unit unit"; }
+  .g-read .big-input { flex: none; min-height: 56px; font-size: 1.75rem; }
+  .g-unit { flex-direction: row; align-items: center; }
+  .g-unit .unit-btn { flex: 1; }
+  .g-unit-label { flex: none; min-width: 4.5rem; }
+  .top { gap: var(--space-2); }
+  .top .logo { width: 40px; height: 40px; }
+  .top h1 { font-size: 1.25rem; }
 }
 
 /* Tablet y escritorio: dos columnas, datos a la izquierda y resultados a la derecha. */
