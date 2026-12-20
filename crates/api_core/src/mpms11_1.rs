@@ -38,8 +38,60 @@ const TOL_TYPE2: f64 = 1e-6;
 const MAX_ITER: u32 = 15;
 
 /// Error de rango: la norma no define el cálculo fuera de sus límites (§11.1.2).
+///
+/// Lleva el motivo como [`RangeError`] para que la interfaz pueda mostrarlo en otros
+/// idiomas; `Display` lo da en español.
 #[derive(Debug, Clone, PartialEq)]
-pub struct OutOfRange(pub String);
+pub struct OutOfRange(pub RangeError);
+
+/// Motivo de un [`OutOfRange`], con los valores que lo causaron.
+#[derive(Debug, Clone, PartialEq)]
+pub enum RangeError {
+    /// Falta un valor numérico (vacío, NaN o infinito).
+    MissingValue,
+    /// Lectura de hidrómetro no válida.
+    InvalidReading,
+    /// ρ60 fuera de los tramos del grupo (§11.1.6.1 paso 3).
+    Rho60Group { rho60: f64, group: Group },
+    /// Temperatura fuera de −58 a 302 °F (§11.1.6.1 paso 1).
+    Temperature { t_f: f64 },
+    /// Presión mayor que 1500 psig (§11.1.6.1 paso 1).
+    Pressure { p_psig: f64 },
+    /// Densidad observada fuera de los límites del grupo (§11.1.6.2 paso 1).
+    ObservedDensity { rho: f64, lo: f64, hi: f64 },
+    /// α60 fuera de 230×10⁻⁶ a 930×10⁻⁶ 1/°F (aplicaciones especiales).
+    Alpha60,
+    /// ρ60 fuera de rango al terminar la iteración del Tipo 2.
+    Rho60 { rho: f64 },
+}
+
+impl fmt::Display for RangeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            RangeError::MissingValue => write!(f, "falta un valor numérico"),
+            RangeError::InvalidReading => write!(f, "lectura no válida"),
+            RangeError::Rho60Group { rho60, group } => write!(
+                f,
+                "ρ60 {rho60:.4} kg/m³ fuera del rango del grupo {}",
+                group.label()
+            ),
+            RangeError::Temperature { t_f } => write!(
+                f,
+                "t = {t_f} °F fuera de −58 a 302 °F (−50 a 150 °C), §11.1.6.1 paso 1"
+            ),
+            RangeError::Pressure { p_psig } => write!(
+                f,
+                "P = {p_psig:.1} psig mayor que 1500 psig, §11.1.6.1 paso 1"
+            ),
+            RangeError::ObservedDensity { rho, lo, hi } => write!(
+                f,
+                "densidad observada {rho} kg/m³ fuera de {lo}–{hi} kg/m³ (§11.1.6.2 paso 1)"
+            ),
+            RangeError::Alpha60 => write!(f, "α60 fuera de 230×10⁻⁶ a 930×10⁻⁶ 1/°F"),
+            RangeError::Rho60 { rho } => write!(f, "ρ60 = {rho} kg/m³ fuera de rango"),
+        }
+    }
+}
 
 impl fmt::Display for OutOfRange {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -273,10 +325,7 @@ fn subgroup_coefs(group: Group, rho60: f64) -> Result<(f64, f64, f64, Subgroup)>
     if rho60 == hi {
         return Ok((k0, k1, k2, sg));
     }
-    Err(OutOfRange(format!(
-        "ρ60 {rho60:.4} kg/m³ fuera del rango del grupo {}",
-        group.label()
-    )))
+    Err(OutOfRange(RangeError::Rho60Group { rho60, group }))
 }
 
 /// §11.1.6.1: ρ60 (kg/m³) → factores a `t_f` (°F ITS-90) y `p_psig`.
@@ -329,14 +378,10 @@ pub fn type1(
 /// Límites de temperatura y presión de §11.1.6.1 paso 1.
 pub fn check_t_p(t_f: f64, p_psig: f64) -> Result<()> {
     if !(-58.0..=302.0).contains(&t_f) {
-        return Err(OutOfRange(format!(
-            "t = {t_f} °F fuera de −58 a 302 °F (−50 a 150 °C), §11.1.6.1 paso 1"
-        )));
+        return Err(OutOfRange(RangeError::Temperature { t_f }));
     }
     if p_psig > 1500.0 {
-        return Err(OutOfRange(format!(
-            "P = {p_psig:.1} psig mayor que 1500 psig, §11.1.6.1 paso 1"
-        )));
+        return Err(OutOfRange(RangeError::Pressure { p_psig }));
     }
     Ok(())
 }
@@ -369,15 +414,17 @@ pub fn type2(
         None => {
             let (lo_o, hi_o) = group.observed_limits();
             if !(lo_o..=hi_o).contains(&rho_obs) {
-                return Err(OutOfRange(format!(
-                    "densidad observada {rho_obs} kg/m³ fuera de {lo_o}–{hi_o} kg/m³ (§11.1.6.2 paso 1)"
-                )));
+                return Err(OutOfRange(RangeError::ObservedDensity {
+                    rho: rho_obs,
+                    lo: lo_o,
+                    hi: hi_o,
+                }));
             }
             group.rho60_limits()
         }
         Some(a) => {
             if !(230e-6..=930e-6).contains(&a) {
-                return Err(OutOfRange("α60 fuera de 230×10⁻⁶ a 930×10⁻⁶ 1/°F".into()));
+                return Err(OutOfRange(RangeError::Alpha60));
             }
             (0.0, f64::INFINITY)
         }
@@ -404,7 +451,7 @@ pub fn type2(
         rho = (rho + err / deriv).clamp(lo, hi);
     }
     if !(lo..=hi).contains(&rho) {
-        return Err(OutOfRange(format!("ρ60 = {rho} kg/m³ fuera de rango")));
+        return Err(OutOfRange(RangeError::Rho60 { rho }));
     }
     Ok(Type2 {
         rho60: rho,

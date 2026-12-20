@@ -6,7 +6,7 @@
 //!    un volumen medido a t y P a la base (60 °F, 15 °C o 20 °C).
 
 use crate::d1298::{self, Base, ReadingUnit};
-use crate::mpms11_1::{self, Group, OutOfRange, PressureUnit, Result, Subgroup};
+use crate::mpms11_1::{self, Group, OutOfRange, PressureUnit, RangeError, Result, Subgroup};
 
 /// Unidad de temperatura de una entrada.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -131,12 +131,12 @@ pub struct BaseDensities {
 pub fn observed_to_base(input: &ObservedInput) -> Result<BaseDensities> {
     if !input.value.is_finite() || !input.t.is_finite() || !input.thermometer_correction.is_finite()
     {
-        return Err(OutOfRange("falta un valor numérico".into()));
+        return Err(OutOfRange(RangeError::MissingValue));
     }
     let (unit, base) = input.kind.unit_and_base();
     // La temperatura va en °F para base 60 °F y en °C para bases métricas (D1298 §10).
     if input.t_final.is_some_and(|x| !x.is_finite()) {
-        return Err(OutOfRange("falta un valor numérico".into()));
+        return Err(OutOfRange(RangeError::MissingValue));
     }
     // Primero la corrección del termómetro, en la unidad en que se leyó, y luego el
     // promedio de las dos temperaturas (D1298 §10, paso 1). Sin redondear.
@@ -242,7 +242,7 @@ pub struct Vcf {
 /// métrica es CTL(t)/CTL(base) como en el Tipo 1M (§11.1.7.1), partiendo de ρ60 ya conocida.
 pub fn volume_correction(input: &VcfInput) -> Result<Vcf> {
     if !input.t.is_finite() || !input.p.is_finite() || !input.rho60.is_finite() {
-        return Err(OutOfRange("falta un valor numérico".into()));
+        return Err(OutOfRange(RangeError::MissingValue));
     }
     let t_f = input.t_unit.to_f(input.t);
     let p_psig = input.p_unit.to_psig(input.p.max(0.0));

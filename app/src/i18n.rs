@@ -1,0 +1,450 @@
+//! Textos de la interfaz en español, inglés y portugués.
+//!
+//! El idioma sale del equipo (`navigator.language`) o de la última elección guardada, y se
+//! puede cambiar con el selector del encabezado. Las citas a las normas (secciones,
+//! ecuaciones y tablas) se dejan igual en los tres idiomas.
+
+use crate::form::FormError;
+use api_core::calculator::ReadingKind;
+use api_core::mpms11_1::Subgroup;
+use api_core::{Group, RangeError};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lang {
+    Es,
+    En,
+    Pt,
+}
+
+impl Lang {
+    pub const ALL: [Lang; 3] = [Lang::Es, Lang::En, Lang::Pt];
+
+    /// Idioma a partir de una etiqueta como "es-CO", "en-US" o "pt-BR". Cualquier otra
+    /// cosa queda en español.
+    pub fn from_tag(tag: &str) -> Lang {
+        let t = tag.trim().to_ascii_lowercase();
+        if t.starts_with("en") {
+            Lang::En
+        } else if t.starts_with("pt") {
+            Lang::Pt
+        } else {
+            Lang::Es
+        }
+    }
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Lang::Es => "es",
+            Lang::En => "en",
+            Lang::Pt => "pt",
+        }
+    }
+
+    /// Nombre del idioma en su propio idioma, para el selector.
+    pub fn name(self) -> &'static str {
+        match self {
+            Lang::Es => "Español",
+            Lang::En => "English",
+            Lang::Pt => "Português",
+        }
+    }
+
+    pub fn tr(self) -> &'static Tr {
+        match self {
+            Lang::Es => &ES,
+            Lang::En => &EN,
+            Lang::Pt => &PT,
+        }
+    }
+}
+
+/// Textos fijos de la interfaz.
+pub struct Tr {
+    pub page_title: &'static str,
+    pub title: &'static str,
+    pub with_mpms: &'static str,
+    pub language: &'static str,
+    pub sec1: &'static str,
+    pub kind: &'static str,
+    pub group: &'static str,
+    pub reading: &'static str,
+    pub t_initial: &'static str,
+    pub t_final: &'static str,
+    pub optional: &'static str,
+    pub same_as_initial: &'static str,
+    pub unit: &'static str,
+    pub unit_aria: &'static str,
+    pub temps_hint: &'static str,
+    pub glass: &'static str,
+    pub corrections: &'static str,
+    pub meniscus: &'static str,
+    pub hyd_cert: &'static str,
+    pub therm_cert: &'static str,
+    pub corr_hint: &'static str,
+    pub results_title: &'static str,
+    pub empty_hint: &'static str,
+    pub t_used: &'static str,
+    pub dr60: &'static str,
+    pub density_at: &'static str,
+    pub vcf_observed: &'static str,
+    pub subgroup_mpms: &'static str,
+    pub not_converged: &'static str,
+    pub calc: &'static str,
+    pub report_rounding: &'static str,
+    pub steps_word: &'static str,
+    pub type_word: &'static str,
+    pub without_hyc: &'static str,
+    pub steps_summary: &'static str,
+    pub corrected_reading: &'static str,
+    pub step1: &'static str,
+    pub step2: &'static str,
+    pub step3: &'static str,
+    pub step4a: &'static str,
+    pub step4b: &'static str,
+    pub step4c: &'static str,
+    pub step5: &'static str,
+    pub sec2: &'static str,
+    pub sec2_hint: &'static str,
+    pub liquid_t: &'static str,
+    pub pressure: &'static str,
+    pub to_base: &'static str,
+    pub vcf_hint: &'static str,
+    pub subgroup_word: &'static str,
+    pub vcf_rounding: &'static str,
+    pub notes_assumptions: &'static str,
+    pub notes_scope: &'static str,
+    /// Abreviatura de densidad relativa (DR en español y portugués, RD en inglés).
+    pub rd: &'static str,
+}
+
+pub static ES: Tr = Tr {
+    page_title: "Calculadora API · ASTM D1298 · Black Dog Solutions",
+    title: "Calculadora API",
+    with_mpms: " · con API MPMS 11.1-2004",
+    language: "Idioma",
+    sec1: "1. Lectura observada",
+    kind: "Tipo de lectura",
+    group: "Grupo de producto (MPMS 11.1 §11.1.2.4)",
+    reading: "Lectura",
+    t_initial: "Temperatura inicial",
+    t_final: "Temperatura final",
+    optional: "opcional",
+    same_as_initial: "igual a la inicial",
+    unit: "Unidad",
+    unit_aria: "Unidad de temperatura",
+    temps_hint: "Temperatura antes y después de leer el hidrómetro. Se corrigen con el certificado del termómetro y se usa su promedio (D1298 §10). Si difieren más de 0.05 °C, la norma pide repetir la medición (§9).",
+    glass: "Hidrómetro de vidrio: aplicar corrección del vidrio (HYC, D1298 §10)",
+    corrections: "Correcciones de menisco y/o certificados (opcional)",
+    meniscus: "Menisco",
+    hyd_cert: "Certificado del hidrómetro",
+    therm_cert: "Certificado del termómetro",
+    corr_hint: "Menisco solo para líquidos opacos (D1298 §9, Tabla 1). El menisco y el certificado del hidrómetro se suman a la lectura; el certificado del termómetro se suma a la temperatura observada (D1298 §10). Escribe cada corrección con su signo.",
+    results_title: "Resultado a condiciones base",
+    empty_hint: "Selecciona el tipo de lectura e ingresa la lectura y la temperatura inicial para ver el resultado.",
+    t_used: "Temperatura usada (corregida y promediada)",
+    dr60: "Densidad relativa 60/60 °F",
+    density_at: "Densidad a",
+    vcf_observed: "VCF observado →",
+    subgroup_mpms: "Subgrupo MPMS 11.1",
+    not_converged: "La iteración de §11.1.6.2 no convergió en 15 pasos: revisa los datos.",
+    calc: "Cálculo",
+    report_rounding: "Redondeo de reporte: 0.1 °API, 0.0001 DR, 0.1 kg/m³ (D1298 §11).",
+    steps_word: "pasos",
+    type_word: "Tipo",
+    without_hyc: "sin HYC",
+    steps_summary: "Pasos de D1298 §10 (sin redondear)",
+    corrected_reading: "Lectura corregida",
+    step1: "Paso 1: kg/m³ (Ec. 2 o 3)",
+    step2: "Paso 2: HYC (Ec. 4, 5 o 6)",
+    step3: "Paso 3: kg/m³ × HYC (Ec. 7)",
+    step4a: "Paso 4a: DR a MPMS 11.1 (Ec. 8)",
+    step4b: "Paso 4b: DR 60/60 °F",
+    step4c: "Paso 4c: °API (Ec. 9)",
+    step5: "Paso 5: kg/m³ a la base",
+    sec2: "2. Corrección de volumen (VCF)",
+    sec2_hint: "Con la densidad del resultado anterior, para un volumen medido a otra temperatura y presión.",
+    liquid_t: "Temperatura del líquido",
+    pressure: "Presión manométrica",
+    to_base: "Llevar a la base",
+    vcf_hint: "Ingresa la temperatura del líquido para ver los factores.",
+    subgroup_word: "subgrupo",
+    vcf_rounding: "Solo el CTPL se redondea a 5 decimales (§11.1.5.4); CTL y CPL se muestran a 5 decimales como referencia.",
+    notes_assumptions: "Supuestos: la lectura de hidrómetro se toma a presión atmosférica (D1298 §10). Las temperaturas en °C se pasan a °F (°F = 1.8·°C + 32) cuando la escala es °API o DR 60/60 °F.",
+    notes_scope: "Fuera de alcance: GLP y LGN (MPMS 11.2.4) y los tipos 3 y 3M de MPMS 11.1. Los rangos de MPMS 11.1 son −50 a 150 °C, 0 a 1500 psig y −10 a 100 °API (crudo).",
+    rd: "DR",
+};
+
+pub static EN: Tr = Tr {
+    page_title: "API Calculator · ASTM D1298 · Black Dog Solutions",
+    title: "API Calculator",
+    with_mpms: " · with API MPMS 11.1-2004",
+    language: "Language",
+    sec1: "1. Observed reading",
+    kind: "Reading type",
+    group: "Product group (MPMS 11.1 §11.1.2.4)",
+    reading: "Reading",
+    t_initial: "Initial temperature",
+    t_final: "Final temperature",
+    optional: "optional",
+    same_as_initial: "same as initial",
+    unit: "Unit",
+    unit_aria: "Temperature unit",
+    temps_hint: "Temperature before and after reading the hydrometer. Both are corrected with the thermometer certificate and averaged (D1298 §10). If they differ by more than 0.05 °C, the standard calls for repeating the measurement (§9).",
+    glass: "Glass hydrometer: apply the glass correction (HYC, D1298 §10)",
+    corrections: "Meniscus and/or certificate corrections (optional)",
+    meniscus: "Meniscus",
+    hyd_cert: "Hydrometer certificate",
+    therm_cert: "Thermometer certificate",
+    corr_hint: "Meniscus only for opaque liquids (D1298 §9, Table 1). The meniscus and hydrometer certificate corrections are added to the reading; the thermometer certificate correction is added to the observed temperature (D1298 §10). Enter each correction with its sign.",
+    results_title: "Result at base conditions",
+    empty_hint: "Choose the reading type and enter the reading and the initial temperature to see the result.",
+    t_used: "Temperature used (corrected and averaged)",
+    dr60: "Relative density 60/60 °F",
+    density_at: "Density at",
+    vcf_observed: "Observed VCF →",
+    subgroup_mpms: "MPMS 11.1 subgroup",
+    not_converged: "The §11.1.6.2 iteration did not converge in 15 steps: check the data.",
+    calc: "Calculation",
+    report_rounding: "Reporting rounding: 0.1 °API, 0.0001 RD, 0.1 kg/m³ (D1298 §11).",
+    steps_word: "steps",
+    type_word: "Type",
+    without_hyc: "without HYC",
+    steps_summary: "D1298 §10 steps (unrounded)",
+    corrected_reading: "Corrected reading",
+    step1: "Step 1: kg/m³ (Eq. 2 or 3)",
+    step2: "Step 2: HYC (Eq. 4, 5 or 6)",
+    step3: "Step 3: kg/m³ × HYC (Eq. 7)",
+    step4a: "Step 4a: RD for MPMS 11.1 (Eq. 8)",
+    step4b: "Step 4b: RD 60/60 °F",
+    step4c: "Step 4c: °API (Eq. 9)",
+    step5: "Step 5: kg/m³ at base",
+    sec2: "2. Volume correction (VCF)",
+    sec2_hint: "Using the density above, for a volume measured at another temperature and pressure.",
+    liquid_t: "Liquid temperature",
+    pressure: "Gauge pressure",
+    to_base: "Correct to base",
+    vcf_hint: "Enter the liquid temperature to see the factors.",
+    subgroup_word: "subgroup",
+    vcf_rounding: "Only CTPL is rounded to 5 decimals (§11.1.5.4); CTL and CPL are shown to 5 decimals for reference.",
+    notes_assumptions: "Assumptions: the hydrometer reading is taken at atmospheric pressure (D1298 §10). Temperatures in °C are converted to °F (°F = 1.8·°C + 32) when the scale is °API or RD 60/60 °F.",
+    notes_scope: "Out of scope: LPG and NGL (MPMS 11.2.4) and MPMS 11.1 types 3 and 3M. MPMS 11.1 ranges are −50 to 150 °C, 0 to 1500 psig and −10 to 100 °API (crude oil).",
+    rd: "RD",
+};
+
+pub static PT: Tr = Tr {
+    page_title: "Calculadora API · ASTM D1298 · Black Dog Solutions",
+    title: "Calculadora API",
+    with_mpms: " · com API MPMS 11.1-2004",
+    language: "Idioma",
+    sec1: "1. Leitura observada",
+    kind: "Tipo de leitura",
+    group: "Grupo de produto (MPMS 11.1 §11.1.2.4)",
+    reading: "Leitura",
+    t_initial: "Temperatura inicial",
+    t_final: "Temperatura final",
+    optional: "opcional",
+    same_as_initial: "igual à inicial",
+    unit: "Unidade",
+    unit_aria: "Unidade de temperatura",
+    temps_hint: "Temperatura antes e depois da leitura do densímetro. As duas são corrigidas com o certificado do termômetro e se usa a média (D1298 §10). Se diferirem mais de 0.05 °C, a norma pede repetir a medição (§9).",
+    glass: "Densímetro de vidro: aplicar a correção do vidro (HYC, D1298 §10)",
+    corrections: "Correções de menisco e/ou certificados (opcional)",
+    meniscus: "Menisco",
+    hyd_cert: "Certificado do densímetro",
+    therm_cert: "Certificado do termômetro",
+    corr_hint: "Menisco apenas para líquidos opacos (D1298 §9, Tabela 1). O menisco e o certificado do densímetro somam-se à leitura; o certificado do termômetro soma-se à temperatura observada (D1298 §10). Escreva cada correção com o seu sinal.",
+    results_title: "Resultado nas condições base",
+    empty_hint: "Escolha o tipo de leitura e informe a leitura e a temperatura inicial para ver o resultado.",
+    t_used: "Temperatura usada (corrigida e com média)",
+    dr60: "Densidade relativa 60/60 °F",
+    density_at: "Densidade a",
+    vcf_observed: "VCF observado →",
+    subgroup_mpms: "Subgrupo MPMS 11.1",
+    not_converged: "A iteração do §11.1.6.2 não convergiu em 15 passos: revise os dados.",
+    calc: "Cálculo",
+    report_rounding: "Arredondamento do relatório: 0.1 °API, 0.0001 DR, 0.1 kg/m³ (D1298 §11).",
+    steps_word: "passos",
+    type_word: "Tipo",
+    without_hyc: "sem HYC",
+    steps_summary: "Passos da D1298 §10 (sem arredondar)",
+    corrected_reading: "Leitura corrigida",
+    step1: "Passo 1: kg/m³ (Eq. 2 ou 3)",
+    step2: "Passo 2: HYC (Eq. 4, 5 ou 6)",
+    step3: "Passo 3: kg/m³ × HYC (Eq. 7)",
+    step4a: "Passo 4a: DR para a MPMS 11.1 (Eq. 8)",
+    step4b: "Passo 4b: DR 60/60 °F",
+    step4c: "Passo 4c: °API (Eq. 9)",
+    step5: "Passo 5: kg/m³ na base",
+    sec2: "2. Correção de volume (VCF)",
+    sec2_hint: "Com a densidade do resultado anterior, para um volume medido a outra temperatura e pressão.",
+    liquid_t: "Temperatura do líquido",
+    pressure: "Pressão manométrica",
+    to_base: "Corrigir para a base",
+    vcf_hint: "Informe a temperatura do líquido para ver os fatores.",
+    subgroup_word: "subgrupo",
+    vcf_rounding: "Apenas o CTPL é arredondado a 5 casas decimais (§11.1.5.4); CTL e CPL são mostrados com 5 casas como referência.",
+    notes_assumptions: "Premissas: a leitura do densímetro é feita à pressão atmosférica (D1298 §10). As temperaturas em °C são convertidas para °F (°F = 1.8·°C + 32) quando a escala é °API ou DR 60/60 °F.",
+    notes_scope: "Fora do escopo: GLP e LGN (MPMS 11.2.4) e os tipos 3 e 3M da MPMS 11.1. As faixas da MPMS 11.1 são −50 a 150 °C, 0 a 1500 psig e −10 a 100 °API (petróleo bruto).",
+    rd: "DR",
+};
+
+pub fn kind_label(lang: Lang, k: ReadingKind) -> &'static str {
+    match (lang, k) {
+        (Lang::Es, _) => k.label(),
+        (Lang::En, ReadingKind::Api) => "API gravity (°API)",
+        (Lang::En, ReadingKind::RelativeDensity) => "Relative density 60/60 °F",
+        (Lang::En, ReadingKind::Density15) => "Density, kg/m³ (15 °C reference)",
+        (Lang::En, ReadingKind::Density20) => "Density, kg/m³ (20 °C reference)",
+        (Lang::Pt, ReadingKind::Api) => "Grau API (°API)",
+        (Lang::Pt, ReadingKind::RelativeDensity) => "Densidade relativa 60/60 °F",
+        (Lang::Pt, ReadingKind::Density15) => "Densidade, kg/m³ (referência 15 °C)",
+        (Lang::Pt, ReadingKind::Density20) => "Densidade, kg/m³ (referência 20 °C)",
+    }
+}
+
+pub fn group_label(lang: Lang, g: Group) -> &'static str {
+    match (lang, g) {
+        (Lang::Es, _) => g.label(),
+        (Lang::En, Group::Crude) => "Crude oil (Tables A)",
+        (Lang::En, Group::Product) => "Refined products (Tables B)",
+        (Lang::En, Group::Lubricant) => "Lubricating oils (Tables D)",
+        (Lang::Pt, Group::Crude) => "Petróleo bruto (tabelas A)",
+        (Lang::Pt, Group::Product) => "Produtos refinados (tabelas B)",
+        (Lang::Pt, Group::Lubricant) => "Óleos lubrificantes (tabelas D)",
+    }
+}
+
+pub fn subgroup_label(lang: Lang, s: Subgroup) -> &'static str {
+    match (lang, s) {
+        (Lang::Es, _) => s.label(),
+        (Lang::En, Subgroup::Crude) => "crude oil",
+        (Lang::En, Subgroup::Gasoline) => "gasolines",
+        (Lang::En, Subgroup::Transition) => "transition zone",
+        (Lang::En, Subgroup::Jet) => "jet / kerosene",
+        (Lang::En, Subgroup::FuelOil) => "fuel oil / diesel",
+        (Lang::En, Subgroup::Lubricant) => "lubricants",
+        (Lang::En, Subgroup::Special) => "special application (given α60)",
+        (Lang::Pt, Subgroup::Crude) => "petróleo bruto",
+        (Lang::Pt, Subgroup::Gasoline) => "gasolinas",
+        (Lang::Pt, Subgroup::Transition) => "zona de transição",
+        (Lang::Pt, Subgroup::Jet) => "jet / querosene",
+        (Lang::Pt, Subgroup::FuelOil) => "óleo combustível / diesel",
+        (Lang::Pt, Subgroup::Lubricant) => "lubrificantes",
+        (Lang::Pt, Subgroup::Special) => "aplicação especial (α60 dado)",
+    }
+}
+
+/// Aviso cuando la temperatura inicial y la final difieren más de 0.05 °C.
+pub fn spread_warning(lang: Lang, d: f64) -> String {
+    match lang {
+        Lang::Es => format!(
+            "La temperatura inicial y la final difieren {d:.2} °C, más de 0.05 °C: D1298 §9 pide repetir la medición hasta que sea estable."
+        ),
+        Lang::En => format!(
+            "The initial and final temperatures differ by {d:.2} °C, more than 0.05 °C: D1298 §9 calls for repeating the measurement until it is stable."
+        ),
+        Lang::Pt => format!(
+            "As temperaturas inicial e final diferem {d:.2} °C, mais de 0.05 °C: a D1298 §9 pede repetir a medição até que se estabilize."
+        ),
+    }
+}
+
+/// Texto de un error del formulario o de la norma.
+pub fn error_text(lang: Lang, e: &FormError) -> String {
+    match (lang, e) {
+        (Lang::Es, FormError::MissingReading) => "Escribe la lectura observada.".into(),
+        (Lang::En, FormError::MissingReading) => "Enter the observed reading.".into(),
+        (Lang::Pt, FormError::MissingReading) => "Informe a leitura observada.".into(),
+        (Lang::Es, FormError::MissingInitialTemp) => "Escribe la temperatura inicial.".into(),
+        (Lang::En, FormError::MissingInitialTemp) => "Enter the initial temperature.".into(),
+        (Lang::Pt, FormError::MissingInitialTemp) => "Informe a temperatura inicial.".into(),
+        (Lang::Es, FormError::MissingLiquidTemp) => "Escribe la temperatura del líquido.".into(),
+        (Lang::En, FormError::MissingLiquidTemp) => "Enter the liquid temperature.".into(),
+        (Lang::Pt, FormError::MissingLiquidTemp) => "Informe a temperatura do líquido.".into(),
+        (Lang::Es, FormError::NotANumber(s)) => format!("«{s}» no es un número."),
+        (Lang::En, FormError::NotANumber(s)) => format!("“{s}” is not a number."),
+        (Lang::Pt, FormError::NotANumber(s)) => format!("“{s}” não é um número."),
+        (_, FormError::Range(r)) => range_text(lang, &r.0),
+    }
+}
+
+fn range_text(lang: Lang, e: &RangeError) -> String {
+    let prefix = match lang {
+        Lang::Es => "Fuera de rango de MPMS 11.1-2004",
+        Lang::En => "Out of MPMS 11.1-2004 range",
+        Lang::Pt => "Fora da faixa da MPMS 11.1-2004",
+    };
+    let detail = match (lang, e) {
+        (Lang::Es, _) => e.to_string(),
+        (Lang::En, RangeError::MissingValue) => "a numeric value is missing".into(),
+        (Lang::Pt, RangeError::MissingValue) => "falta um valor numérico".into(),
+        (Lang::En, RangeError::InvalidReading) => "invalid reading".into(),
+        (Lang::Pt, RangeError::InvalidReading) => "leitura inválida".into(),
+        (Lang::En, RangeError::Rho60Group { rho60, group }) => format!(
+            "ρ60 {rho60:.4} kg/m³ outside the range of group {}",
+            group_label(lang, *group)
+        ),
+        (Lang::Pt, RangeError::Rho60Group { rho60, group }) => format!(
+            "ρ60 {rho60:.4} kg/m³ fora da faixa do grupo {}",
+            group_label(lang, *group)
+        ),
+        (Lang::En, RangeError::Temperature { t_f }) => {
+            format!("t = {t_f} °F outside −58 to 302 °F (−50 to 150 °C), §11.1.6.1 step 1")
+        }
+        (Lang::Pt, RangeError::Temperature { t_f }) => {
+            format!("t = {t_f} °F fora de −58 a 302 °F (−50 a 150 °C), §11.1.6.1 passo 1")
+        }
+        (Lang::En, RangeError::Pressure { p_psig }) => {
+            format!("P = {p_psig:.1} psig above 1500 psig, §11.1.6.1 step 1")
+        }
+        (Lang::Pt, RangeError::Pressure { p_psig }) => {
+            format!("P = {p_psig:.1} psig acima de 1500 psig, §11.1.6.1 passo 1")
+        }
+        (Lang::En, RangeError::ObservedDensity { rho, lo, hi }) => {
+            format!("observed density {rho} kg/m³ outside {lo}–{hi} kg/m³ (§11.1.6.2 step 1)")
+        }
+        (Lang::Pt, RangeError::ObservedDensity { rho, lo, hi }) => {
+            format!("densidade observada {rho} kg/m³ fora de {lo}–{hi} kg/m³ (§11.1.6.2 passo 1)")
+        }
+        (Lang::En, RangeError::Alpha60) => "α60 outside 230×10⁻⁶ to 930×10⁻⁶ 1/°F".into(),
+        (Lang::Pt, RangeError::Alpha60) => "α60 fora de 230×10⁻⁶ a 930×10⁻⁶ 1/°F".into(),
+        (Lang::En, RangeError::Rho60 { rho }) => format!("ρ60 = {rho} kg/m³ out of range"),
+        (Lang::Pt, RangeError::Rho60 { rho }) => format!("ρ60 = {rho} kg/m³ fora da faixa"),
+    };
+    format!("{prefix}: {detail}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use api_core::OutOfRange;
+
+    #[test]
+    fn language_from_device_tag() {
+        assert_eq!(Lang::from_tag("es-CO"), Lang::Es);
+        assert_eq!(Lang::from_tag("en-US"), Lang::En);
+        assert_eq!(Lang::from_tag("pt-BR"), Lang::Pt);
+        assert_eq!(Lang::from_tag("fr-FR"), Lang::Es);
+        assert_eq!(Lang::from_tag(""), Lang::Es);
+    }
+
+    #[test]
+    fn spanish_range_error_matches_core() {
+        let e = OutOfRange(RangeError::Pressure { p_psig: 2000.0 });
+        assert_eq!(
+            error_text(Lang::Es, &FormError::Range(e.clone())),
+            e.to_string()
+        );
+    }
+
+    #[test]
+    fn errors_in_three_languages() {
+        let e = FormError::Range(OutOfRange(RangeError::Temperature { t_f: 400.0 }));
+        assert!(error_text(Lang::En, &e).starts_with("Out of MPMS 11.1-2004 range: t = 400 °F"));
+        assert!(error_text(Lang::Pt, &e).contains("passo 1"));
+        assert_eq!(
+            error_text(Lang::En, &FormError::NotANumber("x".into())),
+            "“x” is not a number."
+        );
+    }
+}

@@ -186,6 +186,12 @@ jobs:
           # Pixel 2 (1080 × 1920): las capturas cumplen la proporción máxima 2:1 de Play.
           profile: pixel_2
           script: scripts/emulator-smoke.sh "$(ls dist/android-x86_64/*.apk | head -n 1)" dist/emulator
+      # El APK x86_64 sirve para el emulador de Android Studio en un PC.
+      - name: Guardar el APK para emulador
+        if: always()
+        run: |
+          mkdir -p dist/emulator
+          cp dist/android-x86_64/*.apk dist/emulator/calculadora-api-emulador-x86_64.apk || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

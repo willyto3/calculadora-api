@@ -13,7 +13,7 @@
 //! La presión se toma atmosférica (0 psig), como indica la norma. Los intermedios no se
 //! redondean; el reporte (§11) redondea a 0.1 °API, 0.0001 de DR o 0.1 kg/m³.
 
-use crate::mpms11_1::{self, Group, OutOfRange, PressureUnit, Result};
+use crate::mpms11_1::{self, Group, OutOfRange, PressureUnit, RangeError, Result};
 
 /// Densidad del agua usada en las Ec. 2, 3 y 8, kg/m³.
 pub const RHO_WATER: f64 = 999.016;
@@ -146,7 +146,7 @@ pub struct Steps {
 pub fn calculate(input: &Input) -> Result<Steps> {
     let lect = input.reading + input.meniscus + input.cert_correction;
     if !lect.is_finite() || (input.unit == ReadingUnit::Api && lect <= -131.5) {
-        return Err(OutOfRange("lectura no válida".into()));
+        return Err(OutOfRange(RangeError::InvalidReading));
     }
     let rho = match input.unit {
         ReadingUnit::Api => api_to_kgm3(lect),

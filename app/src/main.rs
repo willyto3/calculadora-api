@@ -4,12 +4,14 @@
 //! (ASTM D1298-24 §10, con el paso a base de API MPMS 11.1-2004).
 
 mod form;
+mod i18n;
 
 use api_core::Group;
 use api_core::calculator::{BaseDensities, ReadingKind, T_SPREAD_LIMIT_C};
 use api_core::d1298::Base;
 use dioxus::prelude::*;
 use form::{ObservedForm, VcfForm};
+use i18n::Lang;
 
 const MAIN_CSS: Asset = asset!("/assets/main.css");
 /// Logo del encabezado. Para cambiarlo, reemplaza `app/assets/logo.svg`
@@ -17,6 +19,11 @@ const MAIN_CSS: Asset = asset!("/assets/main.css");
 /// igual en web, en Android y en la página publicada.
 const LOGO_SVG: &str = include_str!("../assets/logo.svg");
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Lee el idioma guardado o, si no hay, el del equipo. Si `localStorage` no está
+/// disponible (por ejemplo en una página incrustada), usa solo el del equipo.
+const JS_GET_LANG: &str = "let l = null; try { l = localStorage.getItem('lang'); } catch (e) {} \
+     return l || navigator.language || 'es';";
 
 fn main() {
     dioxus::launch(App);
@@ -29,84 +36,111 @@ pub fn App() -> Element {
     let incomplete = obs.read().is_incomplete();
     let result = obs.read().compute();
     let group = form::group_from_key(&obs.read().group);
+    let mut lang = use_signal(|| Lang::Es);
+    // Al abrir: idioma guardado o el del equipo. No corre en las pruebas sin navegador.
+    use_future(move || async move {
+        if let Ok(tag) = document::eval(JS_GET_LANG).join::<String>().await {
+            lang.set(Lang::from_tag(&tag));
+        }
+    });
+    let l = lang();
+    let t = l.tr();
+    // Marca el idioma del documento (lectores de pantalla y traducción del navegador).
+    use_effect(move || {
+        let key = lang().key();
+        document::eval(&format!("document.documentElement.lang = '{key}';"));
+    });
 
     rsx! {
-        document::Title { "Calculadora API · ASTM D1298 · Black Dog Solutions" }
+        document::Title { "{t.page_title}" }
         document::Meta { name: "viewport", content: "width=device-width, initial-scale=1" }
         document::Link { rel: "stylesheet", href: MAIN_CSS }
         if cfg!(feature = "mobile") {
-            Splash {}
+            Splash { lang: l }
         }
         main { class: "app",
             header { class: "top",
                 div { class: "logo", dangerous_inner_html: LOGO_SVG }
                 div { class: "titles",
-                    h1 { "Calculadora API" }
+                    h1 { "{t.title}" }
                     p { class: "sub",
                         strong { "ASTM D1298-24 (API MPMS 9.1) §10" }
-                        " · con API MPMS 11.1-2004"
+                        "{t.with_mpms}"
+                    }
+                }
+                select {
+                    class: "lang",
+                    aria_label: "{t.language}",
+                    value: "{l.key()}",
+                    onchange: move |e| {
+                        let new = Lang::from_tag(&e.value());
+                        lang.set(new);
+                        let key = new.key();
+                        document::eval(&format!("try {{ localStorage.setItem('lang', '{key}'); }} catch (e) {{}}"));
+                    },
+                    for x in Lang::ALL {
+                        option { value: x.key(), selected: x == l, "{x.name()}" }
                     }
                 }
             }
-            ObservedSection { obs }
+            ObservedSection { obs, lang: l }
             if incomplete {
                 section { class: "card results empty",
-                    h2 { "Resultado a condiciones base" }
-                    p { class: "hint",
-                        "Selecciona el tipo de lectura e ingresa la lectura y la temperatura inicial para ver el resultado."
-                    }
+                    h2 { "{t.results_title}" }
+                    p { class: "hint", "{t.empty_hint}" }
                 }
             } else {
                 match &result {
                 Ok(r) => rsx! {
-                    BaseResults { r: r.clone() }
-                    VcfSection { vcf, rho60: r.rho60, group }
+                    BaseResults { r: r.clone(), lang: l }
+                    VcfSection { vcf, rho60: r.rho60, group, lang: l }
                 },
                 Err(e) => rsx! {
-                    section { class: "card error", role: "alert", "{e}" }
+                    section { class: "card error", role: "alert", "{i18n::error_text(l, e)}" }
                 },
                 }
             }
-            Notes {}
+            Notes { lang: l }
         }
     }
 }
 
 /// Sección 1: datos de la lectura observada.
 #[component]
-fn ObservedSection(obs: Signal<ObservedForm>) -> Element {
+fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
+    let t = lang.tr();
     let f = obs.read().clone();
     let kind = form::kind_from_key(&f.kind);
     let unit_hint = match kind {
         ReadingKind::Api => "°API",
-        ReadingKind::RelativeDensity => "DR",
+        ReadingKind::RelativeDensity => t.rd,
         ReadingKind::Density15 | ReadingKind::Density20 => "kg/m³",
     };
     let t_hint = if f.t_unit == "C" { "°C" } else { "°F" };
     rsx! {
         section { class: "card",
-            h2 { "1. Lectura observada" }
-            label { "Tipo de lectura"
+            h2 { "{t.sec1}" }
+            label { "{t.kind}"
                 select {
                     value: "{f.kind}",
                     onchange: move |e| obs.write().set_kind(&e.value()),
                     for k in ReadingKind::ALL {
-                        option { value: form::kind_key(k), selected: k == kind, "{k.label()}" }
+                        option { value: form::kind_key(k), selected: k == kind, "{i18n::kind_label(lang, k)}" }
                     }
                 }
             }
-            label { "Grupo de producto (MPMS 11.1 §11.1.2.4)"
+            label { "{t.group}"
                 select {
                     value: "{f.group}",
                     onchange: move |e| obs.write().group = e.value(),
                     for g in Group::ALL {
-                        option { value: form::group_key(g), selected: form::group_key(g) == f.group, "{g.label()}" }
+                        option { value: form::group_key(g), selected: form::group_key(g) == f.group, "{i18n::group_label(lang, g)}" }
                     }
                 }
             }
             // Cuadrícula 3 × 2: lectura (2 filas) | temperatura inicial y final | unidad (2 filas).
             div { class: "obs-grid",
-                label { class: "g-read", "Lectura ({unit_hint})"
+                label { class: "g-read", "{t.reading} ({unit_hint})"
                     input {
                         class: "big-input",
                         r#type: "text",
@@ -115,7 +149,7 @@ fn ObservedSection(obs: Signal<ObservedForm>) -> Element {
                         oninput: move |e| obs.write().value = e.value(),
                     }
                 }
-                label { class: "g-t1", "Temperatura inicial ({t_hint})"
+                label { class: "g-t1", "{t.t_initial} ({t_hint})"
                     input {
                         r#type: "text",
                         inputmode: "decimal",
@@ -123,17 +157,17 @@ fn ObservedSection(obs: Signal<ObservedForm>) -> Element {
                         oninput: move |e| obs.write().t = e.value(),
                     }
                 }
-                label { class: "g-t2", "Temperatura final ({t_hint}, opcional)"
+                label { class: "g-t2", "{t.t_final} ({t_hint}, {t.optional})"
                     input {
                         r#type: "text",
                         inputmode: "decimal",
-                        placeholder: "igual a la inicial",
+                        placeholder: "{t.same_as_initial}",
                         value: "{f.t2}",
                         oninput: move |e| obs.write().t2 = e.value(),
                     }
                 }
-                div { class: "g-unit", role: "group", aria_label: "Unidad de temperatura",
-                    span { class: "g-unit-label", "Unidad" }
+                div { class: "g-unit", role: "group", aria_label: "{t.unit_aria}",
+                    span { class: "g-unit-label", "{t.unit}" }
                     for (key , label) in [("F", "°F"), ("C", "°C")] {
                         button {
                             r#type: "button",
@@ -145,21 +179,19 @@ fn ObservedSection(obs: Signal<ObservedForm>) -> Element {
                     }
                 }
             }
-            p { class: "hint",
-                "Temperatura antes y después de leer el hidrómetro. Se corrigen con el certificado del termómetro y se usa su promedio (D1298 §10). Si difieren más de 0.05 °C, la norma pide repetir la medición (§9)."
-            }
+            p { class: "hint", "{t.temps_hint}" }
             label { class: "check",
                 input {
                     r#type: "checkbox",
                     checked: f.glass,
                     onchange: move |e| obs.write().glass = e.checked(),
                 }
-                "Hidrómetro de vidrio: aplicar corrección del vidrio (HYC, D1298 §10)"
+                "{t.glass}"
             }
             details {
-                summary { "Correcciones de menisco y/o certificados (opcional)" }
+                summary { "{t.corrections}" }
                 div { class: "row",
-                    label { "Menisco ({unit_hint})"
+                    label { "{t.meniscus} ({unit_hint})"
                         input {
                             r#type: "text",
                             inputmode: "decimal",
@@ -168,7 +200,7 @@ fn ObservedSection(obs: Signal<ObservedForm>) -> Element {
                             oninput: move |e| obs.write().meniscus = e.value(),
                         }
                     }
-                    label { "Certificado del hidrómetro ({unit_hint})"
+                    label { "{t.hyd_cert} ({unit_hint})"
                         input {
                             r#type: "text",
                             inputmode: "decimal",
@@ -177,7 +209,7 @@ fn ObservedSection(obs: Signal<ObservedForm>) -> Element {
                             oninput: move |e| obs.write().cert = e.value(),
                         }
                     }
-                    label { "Certificado del termómetro ({t_hint})"
+                    label { "{t.therm_cert} ({t_hint})"
                         input {
                             r#type: "text",
                             inputmode: "decimal",
@@ -187,9 +219,7 @@ fn ObservedSection(obs: Signal<ObservedForm>) -> Element {
                         }
                     }
                 }
-                p { class: "hint",
-                    "Menisco solo para líquidos opacos (D1298 §9, Tabla 1). El menisco y el certificado del hidrómetro se suman a la lectura; el certificado del termómetro se suma a la temperatura observada (D1298 §10). Escribe cada corrección con su signo."
-                }
+                p { class: "hint", "{t.corr_hint}" }
             }
         }
     }
@@ -197,57 +227,57 @@ fn ObservedSection(obs: Signal<ObservedForm>) -> Element {
 
 /// Resultados a condiciones base.
 #[component]
-fn BaseResults(r: BaseDensities) -> Element {
+fn BaseResults(r: BaseDensities, lang: Lang) -> Element {
+    let t = lang.tr();
+    let (steps, typ, no_hyc) = (t.steps_word, t.type_word, t.without_hyc);
     let route = match (r.d1298.is_some(), r.base) {
-        (true, Base::F60) => "D1298-24 §10.4 (pasos 1–4) + MPMS 11.1-2004 §11.1.6.2",
-        (true, _) => "D1298-24 §10.4 (pasos 1–3 y 5) + MPMS 11.1-2004 §11.1.7.2",
-        (false, Base::F60) => "MPMS 11.1-2004 §11.1.6.2 (Tipo 2), sin HYC",
-        (false, _) => "MPMS 11.1-2004 §11.1.7.2 (Tipo 2M), sin HYC",
+        (true, Base::F60) => format!("D1298-24 §10.4 ({steps} 1–4) + MPMS 11.1-2004 §11.1.6.2"),
+        (true, _) => format!("D1298-24 §10.4 ({steps} 1–3, 5) + MPMS 11.1-2004 §11.1.7.2"),
+        (false, Base::F60) => format!("MPMS 11.1-2004 §11.1.6.2 ({typ} 2), {no_hyc}"),
+        (false, _) => format!("MPMS 11.1-2004 §11.1.7.2 ({typ} 2M), {no_hyc}"),
     };
     rsx! {
         section { class: "card results",
-            h2 { "Resultado a condiciones base" }
+            h2 { "{t.results_title}" }
             div { class: "big",
                 span { class: "value", "{form::fmt_api(r.api60)}" }
                 span { class: "unit-label", " °API" }
             }
             dl {
-                dt { "Temperatura usada (corregida y promediada)" } dd { "{r.t_used:.2} {form::base_temp_unit(r.base)}" }
-                dt { "Densidad relativa 60/60 °F" } dd { "{form::fmt_dr(r.dr60)}" }
-                dt { "Densidad a 15 °C" } dd { "{form::fmt_kgm3(r.rho15)} kg/m³" }
-                dt { "Densidad a 20 °C" } dd { "{form::fmt_kgm3(r.rho20)} kg/m³" }
-                dt { "Densidad a 60 °F" } dd { "{form::fmt_kgm3(r.rho60)} kg/m³" }
-                dt { "VCF observado → {r.base.label()}" } dd { "{form::fmt_factor(r.vcf_observed_rounded)}" }
-                dt { "Subgrupo MPMS 11.1" } dd { "{r.subgroup.label()}" }
+                dt { "{t.t_used}" } dd { "{r.t_used:.2} {form::base_temp_unit(r.base)}" }
+                dt { "{t.dr60}" } dd { "{form::fmt_dr(r.dr60)}" }
+                dt { "{t.density_at} 15 °C" } dd { "{form::fmt_kgm3(r.rho15)} kg/m³" }
+                dt { "{t.density_at} 20 °C" } dd { "{form::fmt_kgm3(r.rho20)} kg/m³" }
+                dt { "{t.density_at} 60 °F" } dd { "{form::fmt_kgm3(r.rho60)} kg/m³" }
+                dt { "{t.vcf_observed} {r.base.label()}" } dd { "{form::fmt_factor(r.vcf_observed_rounded)}" }
+                dt { "{t.subgroup_mpms}" } dd { "{i18n::subgroup_label(lang, r.subgroup)}" }
             }
             if let Some(d) = r.t_spread_c.filter(|d| *d > T_SPREAD_LIMIT_C + 1e-9) {
-                p { class: "warn",
-                    "La temperatura inicial y la final difieren {d:.2} °C, más de 0.05 °C: D1298 §9 pide repetir la medición hasta que sea estable."
-                }
+                p { class: "warn", "{i18n::spread_warning(lang, d)}" }
             }
             if !r.converged {
-                p { class: "warn", "La iteración de §11.1.6.2 no convergió en 15 pasos: revisa los datos." }
+                p { class: "warn", "{t.not_converged}" }
             }
-            p { class: "cite", "Cálculo: {route}. Redondeo de reporte: 0.1 °API, 0.0001 DR, 0.1 kg/m³ (D1298 §11)." }
+            p { class: "cite", "{t.calc}: {route}. {t.report_rounding}" }
             if let Some(s) = &r.d1298 {
                 details {
-                    summary { "Pasos de D1298 §10 (sin redondear)" }
+                    summary { "{t.steps_summary}" }
                     dl { class: "steps",
-                        dt { "Lectura corregida" } dd { "{form::fmt_raw(s.corrected_reading)}" }
-                        dt { "Paso 1: kg/m³ (Ec. 2 o 3)" } dd { "{form::fmt_raw(s.step1_kgm3)}" }
-                        dt { "Paso 2: HYC (Ec. 4, 5 o 6)" } dd { "{form::fmt_raw(s.step2_hyc)}" }
-                        dt { "Paso 3: kg/m³ × HYC (Ec. 7)" } dd { "{form::fmt_raw(s.step3_kgm3_hyc)}" }
+                        dt { "{t.corrected_reading}" } dd { "{form::fmt_raw(s.corrected_reading)}" }
+                        dt { "{t.step1}" } dd { "{form::fmt_raw(s.step1_kgm3)}" }
+                        dt { "{t.step2}" } dd { "{form::fmt_raw(s.step2_hyc)}" }
+                        dt { "{t.step3}" } dd { "{form::fmt_raw(s.step3_kgm3_hyc)}" }
                         if let Some(v) = s.step4a_dr {
-                            dt { "Paso 4a: DR a MPMS 11.1 (Ec. 8)" } dd { "{form::fmt_raw(v)}" }
+                            dt { "{t.step4a}" } dd { "{form::fmt_raw(v)}" }
                         }
                         if let Some(v) = s.step4b_dr60 {
-                            dt { "Paso 4b: DR 60/60 °F" } dd { "{form::fmt_raw(v)}" }
+                            dt { "{t.step4b}" } dd { "{form::fmt_raw(v)}" }
                         }
                         if let Some(v) = s.step4c_api60 {
-                            dt { "Paso 4c: °API (Ec. 9)" } dd { "{form::fmt_raw(v)}" }
+                            dt { "{t.step4c}" } dd { "{form::fmt_raw(v)}" }
                         }
                         if let Some(v) = s.step5_kgm3_base {
-                            dt { "Paso 5: kg/m³ a la base" } dd { "{form::fmt_raw(v)}" }
+                            dt { "{t.step5}" } dd { "{form::fmt_raw(v)}" }
                         }
                     }
                 }
@@ -258,20 +288,22 @@ fn BaseResults(r: BaseDensities) -> Element {
 
 /// Sección 2: VCF para llevar un volumen medido a t y P a la base.
 #[component]
-fn VcfSection(vcf: Signal<VcfForm>, rho60: f64, group: Group) -> Element {
+fn VcfSection(vcf: Signal<VcfForm>, rho60: f64, group: Group, lang: Lang) -> Element {
+    let t = lang.tr();
     let f = vcf.read().clone();
     let res = f.compute(rho60, group);
     let base = form::base_from_key(&f.base);
+    let typ = t.type_word;
     let cite = match base {
-        Base::F60 => "MPMS 11.1-2004 §11.1.6.1 (Tipo 1)",
-        _ => "MPMS 11.1-2004 §11.1.7.1 (Tipo 1M)",
+        Base::F60 => format!("MPMS 11.1-2004 §11.1.6.1 ({typ} 1)"),
+        _ => format!("MPMS 11.1-2004 §11.1.7.1 ({typ} 1M)"),
     };
     rsx! {
         section { class: "card",
-            h2 { "2. Corrección de volumen (VCF)" }
-            p { class: "hint", "Con la densidad del resultado anterior, para un volumen medido a otra temperatura y presión." }
+            h2 { "{t.sec2}" }
+            p { class: "hint", "{t.sec2_hint}" }
             div { class: "row",
-                label { "Temperatura del líquido"
+                label { "{t.liquid_t}"
                     div { class: "unit",
                         input {
                             r#type: "text",
@@ -287,7 +319,7 @@ fn VcfSection(vcf: Signal<VcfForm>, rho60: f64, group: Group) -> Element {
                         }
                     }
                 }
-                label { "Presión manométrica"
+                label { "{t.pressure}"
                     div { class: "unit",
                         input {
                             r#type: "text",
@@ -305,7 +337,7 @@ fn VcfSection(vcf: Signal<VcfForm>, rho60: f64, group: Group) -> Element {
                     }
                 }
             }
-            label { "Llevar a la base"
+            label { "{t.to_base}"
                 select {
                     value: "{f.base}",
                     onchange: move |e| vcf.write().base = e.value(),
@@ -315,7 +347,7 @@ fn VcfSection(vcf: Signal<VcfForm>, rho60: f64, group: Group) -> Element {
                 }
             }
             if f.t.trim().is_empty() {
-                p { class: "hint", "Ingresa la temperatura del líquido para ver los factores." }
+                p { class: "hint", "{t.vcf_hint}" }
             } else {
             match res {
                 Ok(v) => rsx! {
@@ -324,9 +356,9 @@ fn VcfSection(vcf: Signal<VcfForm>, rho60: f64, group: Group) -> Element {
                         dt { "CPL" } dd { "{form::fmt_factor(v.cpl)}" }
                         dt { "CTPL (VCF)" } dd { class: "strong", "{form::fmt_factor(v.ctpl_rounded)}" }
                     }
-                    p { class: "cite", "Cálculo: {cite}, subgrupo {v.subgroup.label()}. Solo el CTPL se redondea a 5 decimales (§11.1.5.4); CTL y CPL se muestran a 5 decimales como referencia." }
+                    p { class: "cite", "{t.calc}: {cite}, {t.subgroup_word} {i18n::subgroup_label(lang, v.subgroup)}. {t.vcf_rounding}" }
                 },
-                Err(e) => rsx! { p { class: "error", role: "alert", "{e}" } },
+                Err(e) => rsx! { p { class: "error", role: "alert", "{i18n::error_text(lang, &e)}" } },
             }
             }
         }
@@ -336,11 +368,12 @@ fn VcfSection(vcf: Signal<VcfForm>, rho60: f64, group: Group) -> Element {
 /// Pantalla de carga de la app móvil: logo y nombre, y se desvanece sola
 /// (animación CSS `splash-out`, sin temporizadores).
 #[component]
-fn Splash() -> Element {
+fn Splash(lang: Lang) -> Element {
+    let t = lang.tr();
     rsx! {
         div { class: "splash", aria_hidden: "true",
             div { class: "splash-logo", dangerous_inner_html: LOGO_SVG }
-            p { class: "splash-title", "Calculadora API" }
+            p { class: "splash-title", "{t.title}" }
             p { class: "splash-sub", "ASTM D1298 · API MPMS 11.1" }
             div { class: "splash-bar", div {} }
         }
@@ -348,11 +381,12 @@ fn Splash() -> Element {
 }
 
 #[component]
-fn Notes() -> Element {
+fn Notes(lang: Lang) -> Element {
+    let t = lang.tr();
     rsx! {
         footer { class: "notes",
-            p { "Supuestos: la lectura de hidrómetro se toma a presión atmosférica (D1298 §10). Las temperaturas en °C se pasan a °F (°F = 1.8·°C + 32) cuando la escala es °API o DR 60/60 °F." }
-            p { "Fuera de alcance: GLP y LGN (MPMS 11.2.4) y los tipos 3 y 3M de MPMS 11.1. Los rangos de MPMS 11.1 son −50 a 150 °C, 0 a 1500 psig y −10 a 100 °API (crudo)." }
+            p { "{t.notes_assumptions}" }
+            p { "{t.notes_scope}" }
             p { "Black Dog Solutions · v{VERSION}" }
         }
     }
@@ -363,7 +397,7 @@ mod tests {
 
     #[test]
     fn splash_shows_logo_and_name() {
-        let mut dom = VirtualDom::new(Splash);
+        let mut dom = VirtualDom::new_with_props(Splash, SplashProps { lang: Lang::Es });
         dom.rebuild_in_place();
         let html = dioxus_ssr::render(&dom);
         assert!(html.contains("class=\"splash\""));
@@ -371,6 +405,62 @@ mod tests {
         assert!(html.contains("Calculadora API"));
     }
     use super::*;
+
+    /// Arma las secciones con un idioma fijo, como lo haría la app al elegirlo.
+    fn render_in(lang: Lang) -> String {
+        #[component]
+        fn In(lang: Lang) -> Element {
+            let obs = use_signal(ObservedForm::default);
+            let vcf = use_signal(VcfForm::default);
+            let r = obs.read().compute().unwrap();
+            rsx! {
+                ObservedSection { obs, lang }
+                BaseResults { r: r.clone(), lang }
+                VcfSection { vcf, rho60: r.rho60, group: Group::Crude, lang }
+                Notes { lang }
+            }
+        }
+        let mut dom = VirtualDom::new_with_props(In, InProps { lang });
+        dom.rebuild_in_place();
+        dioxus_ssr::render(&dom)
+    }
+
+    #[test]
+    fn renders_in_english_and_portuguese() {
+        let en = render_in(Lang::En);
+        for s in [
+            "Observed reading",
+            "Initial temperature",
+            "Thermometer certificate",
+            "Temperature used",
+            "Volume correction",
+            "Crude oil (Tables A)",
+            "32.0",
+        ] {
+            assert!(en.contains(s), "falta «{s}» en inglés");
+        }
+        for s in [
+            "Lectura observada",
+            "Temperatura inicial",
+            "Certificado del",
+            "Supuestos",
+        ] {
+            assert!(
+                !en.contains(s),
+                "quedó «{s}» en español dentro de la versión en inglés"
+            );
+        }
+        let pt = render_in(Lang::Pt);
+        for s in [
+            "Leitura observada",
+            "Certificado do termômetro",
+            "Petróleo bruto (tabelas A)",
+            "Correção de volume",
+            "32.0",
+        ] {
+            assert!(pt.contains(s), "falta «{s}» en portugués");
+        }
+    }
 
     /// Renderiza la app en HTML sin navegador y revisa que salga el ejemplo 1 de D1298.
     #[test]

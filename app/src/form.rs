@@ -5,7 +5,28 @@ use api_core::calculator::{
     self, BaseDensities, ObservedInput, ReadingKind, TempUnit, Vcf, VcfInput, report,
 };
 use api_core::d1298::Base;
-use api_core::{Group, PressureUnit};
+use api_core::{Group, OutOfRange, PressureUnit};
+
+/// Error del formulario. El texto lo arma `i18n` en el idioma elegido.
+#[derive(Debug, Clone, PartialEq)]
+pub enum FormError {
+    /// Falta la lectura observada.
+    MissingReading,
+    /// Falta la temperatura inicial.
+    MissingInitialTemp,
+    /// Falta la temperatura del líquido (sección VCF).
+    MissingLiquidTemp,
+    /// El texto escrito no es un número.
+    NotANumber(String),
+    /// La norma no define el cálculo con esos datos.
+    Range(OutOfRange),
+}
+
+impl From<OutOfRange> for FormError {
+    fn from(e: OutOfRange) -> Self {
+        FormError::Range(e)
+    }
+}
 
 /// Lee un número escrito por el usuario. Acepta coma o punto decimal ("33,2" o "33.2").
 pub fn parse_num(s: &str) -> Option<f64> {
@@ -17,11 +38,11 @@ pub fn parse_num(s: &str) -> Option<f64> {
 }
 
 /// Lee un campo opcional: vacío cuenta como 0.
-fn parse_opt(s: &str) -> Result<f64, String> {
+fn parse_opt(s: &str) -> Result<f64, FormError> {
     if s.trim().is_empty() {
         Ok(0.0)
     } else {
-        parse_num(s).ok_or_else(|| format!("«{s}» no es un número"))
+        parse_num(s).ok_or_else(|| FormError::NotANumber(s.trim().to_string()))
     }
 }
 
@@ -136,13 +157,16 @@ impl ObservedForm {
         self.value.trim().is_empty() || self.t.trim().is_empty()
     }
 
-    pub fn compute(&self) -> Result<BaseDensities, String> {
-        let value = parse_num(&self.value).ok_or("Escribe la lectura observada.")?;
-        let t = parse_num(&self.t).ok_or("Escribe la temperatura inicial.")?;
+    pub fn compute(&self) -> Result<BaseDensities, FormError> {
+        let value = parse_num(&self.value).ok_or(FormError::MissingReading)?;
+        let t = parse_num(&self.t).ok_or(FormError::MissingInitialTemp)?;
         let t_final = if self.t2.trim().is_empty() {
             None
         } else {
-            Some(parse_num(&self.t2).ok_or_else(|| format!("«{}» no es un número", self.t2))?)
+            Some(
+                parse_num(&self.t2)
+                    .ok_or_else(|| FormError::NotANumber(self.t2.trim().to_string()))?,
+            )
         };
         let input = ObservedInput {
             kind: kind_from_key(&self.kind),
@@ -156,7 +180,7 @@ impl ObservedForm {
             thermometer_correction: parse_opt(&self.therm)?,
             glass_hydrometer: self.glass,
         };
-        calculator::observed_to_base(&input).map_err(|e| e.to_string())
+        Ok(calculator::observed_to_base(&input)?)
     }
 }
 
@@ -183,8 +207,8 @@ impl Default for VcfForm {
 }
 
 impl VcfForm {
-    pub fn compute(&self, rho60: f64, group: Group) -> Result<Vcf, String> {
-        let t = parse_num(&self.t).ok_or("Escribe la temperatura del líquido.")?;
+    pub fn compute(&self, rho60: f64, group: Group) -> Result<Vcf, FormError> {
+        let t = parse_num(&self.t).ok_or(FormError::MissingLiquidTemp)?;
         let input = VcfInput {
             rho60,
             group,
@@ -194,7 +218,7 @@ impl VcfForm {
             p_unit: pressure_unit_from_key(&self.p_unit),
             base: base_from_key(&self.base),
         };
-        calculator::volume_correction(&input).map_err(|e| e.to_string())
+        Ok(calculator::volume_correction(&input)?)
     }
 }
 
@@ -266,12 +290,12 @@ mod tests {
             value: String::new(),
             ..ObservedForm::default()
         };
-        assert_eq!(f.compute().unwrap_err(), "Escribe la lectura observada.");
+        assert_eq!(f.compute().unwrap_err(), FormError::MissingReading);
         let f = ObservedForm {
             t: "400".into(),
             ..ObservedForm::default()
         };
-        assert!(f.compute().unwrap_err().contains("Fuera de rango"));
+        assert!(matches!(f.compute().unwrap_err(), FormError::Range(_)));
     }
 
     #[test]

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reemplaza el tema claro fijo que genera dx: con DayNight la app (y el WebView, vía
+     prefers-color-scheme) sigue el modo claro u oscuro del equipo. -->
+<resources>
+    <style name="AppTheme" parent="@style/Theme.AppCompat.DayNight.NoActionBar">
+    </style>
+</resources>

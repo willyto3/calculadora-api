@@ -94,6 +94,14 @@ El encabezado muestra `app/assets/logo.svg`: el logo "API Gravity / ASTM D 1298"
 Va en línea, así que funciona igual en web, Android y la página publicada. El cuadro mide
 72 × 72 px. Para cambiarlo, reemplaza `logo.svg` por otro SVG con el mismo nombre.
 
+## Idiomas y modo oscuro
+
+La interfaz está en español, inglés y portugués (`app/src/i18n.rs`). Al abrir toma el idioma
+guardado o el del equipo (`navigator.language`) y se cambia con el selector del encabezado.
+Las citas a las normas quedan iguales en los tres idiomas. El modo claro u oscuro sigue al
+equipo (`prefers-color-scheme`); en Android eso requiere el tema DayNight de
+`app/android/res/values/styles.xml`, que reemplaza el tema claro fijo de dx.
+
 ## Ícono de Android
 
 dx 0.7 no permite configurar el ícono de la app, así que el job de Android de CI copia

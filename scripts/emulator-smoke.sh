@@ -17,6 +17,12 @@ adb shell input swipe 540 1600 540 300 600; sleep 2
 adb exec-out screencap -p > "$out/3-resultado.png"
 adb shell input swipe 540 1600 540 300 600; sleep 2
 adb exec-out screencap -p > "$out/4-vcf.png"
+# Modo oscuro del equipo: la app debe seguirlo
+adb shell cmd uimode night yes
+adb shell am force-stop "$pkg"
+adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 > /dev/null
+sleep 12; adb exec-out screencap -p > "$out/5-oscuro.png"
+adb shell cmd uimode night no
 adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb pull /sdcard/ui.xml "$out/ui.xml" > /dev/null 2>&1
 adb logcat -d > "$out/logcat.txt"
 status=0
