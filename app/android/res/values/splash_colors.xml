@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fondo de la pantalla de inicio: el mismo --bg de la app en modo claro. -->
+<!-- Fondo de la pantalla de inicio: el mismo color de fondo de la app en modo claro. -->
 <resources>
     <color name="splash_bg">#F4F5F7</color>
 </resources>
