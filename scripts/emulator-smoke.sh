@@ -8,6 +8,7 @@ mkdir -p "$out"
 adb wait-for-device
 adb shell getprop ro.build.version.release > "$out/android-version.txt"
 adb install -r "$apk" | tee "$out/install.txt"
+adb shell dumpsys package "$pkg" | grep -E "versionName|versionCode" | tee "$out/version.txt"
 # La app toma el idioma del teléfono: se prueba en español de Colombia.
 adb shell cmd locale set-app-locales "$pkg" --locales es-CO || true
 adb logcat -c

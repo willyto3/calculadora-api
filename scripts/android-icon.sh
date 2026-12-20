@@ -15,6 +15,24 @@ cp -r app/android/res/. "$gradle_root/app/src/main/res/"
 manifest="$gradle_root/app/src/main/AndroidManifest.xml"
 sed -i 's#android:configChanges="[^"]*"#android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|locale|layoutDirection|fontScale|density"#' "$manifest"
 grep -q 'uiMode|locale' "$manifest"
+# Versión visible en Ajustes > Apps: versionName sale de Cargo.toml y versionCode
+# sube con cada corrida de CI (dx deja 1 fijo), para que Android instale encima.
+app_version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+code="${VERSION_CODE:-$((100 + ${GITHUB_RUN_NUMBER:-0}))}"
+gradle_file="$gradle_root/app/build.gradle.kts"
+python3 - "$gradle_file" "$code" "$app_version" <<'PY'
+import re, sys
+p, code, name = sys.argv[1], sys.argv[2], sys.argv[3]
+s = open(p).read()
+s, n = re.subn(r'versionCode = \d+', f'versionCode = {code}', s)
+assert n == 1, "no encontré versionCode"
+s, m = re.subn(r'versionName = "[^"]*"', f'versionName = "{name}"', s)
+if m == 0:
+    s, m = re.subn(r'(versionCode = \d+)', rf'\1\n        versionName = "{name}"', s)
+assert m == 1, "no pude poner versionName"
+open(p, "w").write(s)
+PY
+echo "Versión $app_version (código $code)"
 (cd "$gradle_root" && ./gradlew --no-daemon -q assembleDebug)
 rm -f "$out"/*.apk
 cp "$gradle_root"/app/build/outputs/apk/debug/*.apk "$out"/
