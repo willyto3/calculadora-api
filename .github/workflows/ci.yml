@@ -177,6 +177,8 @@ jobs:
           target: google_apis
           disable-animations: false
           disk-size: 3G
+          # Pixel 2 (1080 × 1920): las capturas cumplen la proporción máxima 2:1 de Play.
+          profile: pixel_2
           script: scripts/emulator-smoke.sh "$(ls dist/android-x86_64/*.apk | head -n 1)" dist/emulator
       - uses: actions/upload-artifact@v4
         if: always()

@@ -12,6 +12,11 @@ adb logcat -c
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 > /dev/null
 sleep 1;  adb exec-out screencap -p > "$out/1-carga.png"
 sleep 12; adb exec-out screencap -p > "$out/2-calculadora.png"
+# Bajar hasta el resultado para una tercera captura
+adb shell input swipe 540 1600 540 300 600; sleep 2
+adb exec-out screencap -p > "$out/3-resultado.png"
+adb shell input swipe 540 1600 540 300 600; sleep 2
+adb exec-out screencap -p > "$out/4-vcf.png"
 adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb pull /sdcard/ui.xml "$out/ui.xml" > /dev/null 2>&1
 adb logcat -d > "$out/logcat.txt"
 status=0
