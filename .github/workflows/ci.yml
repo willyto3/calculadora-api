@@ -158,6 +158,12 @@ jobs:
           --out-dir ../dist/android-x86_64
       - name: Poner el ícono del logo y rearmar el APK
         run: scripts/android-icon.sh dist/android-x86_64
+      # El emulador necesita varios GB libres; se borran herramientas del runner
+      # que este proyecto no usa.
+      - name: Liberar espacio en disco
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /usr/local/lib/node_modules
+          df -h /
       - name: Habilitar KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -170,6 +176,7 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: false
+          disk-size: 3G
           script: scripts/emulator-smoke.sh "$(ls dist/android-x86_64/*.apk | head -n 1)" dist/emulator
       - uses: actions/upload-artifact@v4
         if: always()
