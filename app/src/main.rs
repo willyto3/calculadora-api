@@ -551,7 +551,7 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
     rsx! {
         div { class: "cols",
             div { class: "col",
-                section { class: "card",
+                section { class: "card vcf-in",
                     h2 { id: "pantalla-titulo", tabindex: "-1", "{t.sec2}" }
                     p { class: "hint", "{t.sec2_hint}" }
                     div { class: "row",
