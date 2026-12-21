@@ -88,6 +88,59 @@ fn apply_theme(theme: &str, save: bool) {
     document::eval(&format!("{attr} {store}"));
 }
 
+/// Cambia el idioma y lo guarda.
+fn set_lang(mut lang: Signal<Lang>, tag: &str) {
+    let new = Lang::from_tag(tag);
+    lang.set(new);
+    let key = new.key();
+    document::eval(&format!(
+        "try {{ localStorage.setItem('lang', '{key}'); }} catch (e) {{}}"
+    ));
+}
+
+/// Cambia el tema (system, light o dark) y lo guarda.
+fn set_theme(mut theme: Signal<String>, key: &str) {
+    let key = match key {
+        "light" | "dark" => key,
+        _ => "system",
+    };
+    theme.set(key.to_string());
+    apply_theme(key, true);
+}
+
+/// Idioma y tema a la vista en el encabezado. Solo se muestra en computador (puntero fino y
+/// pantalla ancha, ver la hoja de estilos); en el teléfono siguen dentro de Ayuda.
+#[component]
+fn DeskPrefs(lang: Signal<Lang>, theme: Signal<String>) -> Element {
+    let l = lang();
+    let t = l.tr();
+    let current = theme();
+    rsx! {
+        div { class: "desk-prefs",
+            select {
+                class: "pref",
+                aria_label: "{t.language}",
+                title: "{t.language}",
+                value: "{l.key()}",
+                onchange: move |e| set_lang(lang, &e.value()),
+                for x in Lang::ALL {
+                    option { value: x.key(), selected: x == l, "{x.name()}" }
+                }
+            }
+            select {
+                class: "pref",
+                aria_label: "{t.theme}",
+                title: "{t.theme}",
+                value: "{current}",
+                onchange: move |e| set_theme(theme, &e.value()),
+                for (key , label) in [("system", t.theme_system), ("light", t.theme_light), ("dark", t.theme_dark)] {
+                    option { value: key, selected: current == key, "{label}" }
+                }
+            }
+        }
+    }
+}
+
 /// Lee el idioma guardado o, si no hay, el del equipo. Si `localStorage` no está
 /// disponible (por ejemplo en una página incrustada), usa solo el del equipo.
 const JS_GET_LANG: &str = "let l = null; try { l = localStorage.getItem('lang'); } catch (e) {} \
@@ -251,6 +304,7 @@ pub fn App() -> Element {
                         "{t.with_mpms}"
                     }
                 }
+                DeskPrefs { lang, theme }
                 button {
                     r#type: "button",
                     class: "help-btn",
@@ -457,6 +511,11 @@ fn BaseResults(
     let t = lang.tr();
     let t_used = n(lang, format!("{:.2}", r.t_used));
     let (steps, typ, no_hyc) = (t.steps_word, t.type_word, t.without_hyc);
+    let table_note = match (table.is_empty(), r.d1298.is_some()) {
+        (true, _) => String::new(),
+        (false, true) => format!("{} {table}, {}. ", t.table_word, t.table_no_glass),
+        (false, false) => format!("{} {table}. ", t.table_word),
+    };
     let other_meta = match r.base {
         Base::C15 => "20 °C",
         Base::C20 => "15 °C",
@@ -471,9 +530,20 @@ fn BaseResults(
     rsx! {
         section { class: "card results", id: "resultado", tabindex: "-1",
             h2 { "{t.results_title}" }
-            div { class: "big",
-                span { class: "value", "{n(lang, form::fmt_api(r.api60))}" }
-                span { class: "unit-label", " °API" }
+            div { class: "big-row",
+                div { class: "big",
+                    span { class: "value", "{n(lang, form::fmt_api(r.api60))}" }
+                    span { class: "unit-label", " °API" }
+                }
+                if let Some(send) = on_send {
+                    button {
+                        r#type: "button",
+                        class: "link-btn send-vcf",
+                        onclick: move |_| send.call(()),
+                        span { aria_hidden: "true", dangerous_inner_html: VCF_ICON }
+                        "{t.send_to_vcf}"
+                    }
+                }
             }
             // A la vista: lo que es a 60 °F y, si la lectura es en kg/m³ a 15 o 20 °C, la
             // densidad a esa base. Las demás bases van en un desplegable.
@@ -507,31 +577,18 @@ fn BaseResults(
                     }
                 }
             }
-            if let Some(send) = on_send {
-                button {
-                    r#type: "button",
-                    class: "link-btn send-vcf",
-                    onclick: move |_| send.call(()),
-                    span { aria_hidden: "true", dangerous_inner_html: VCF_ICON }
-                    "{t.send_to_vcf}"
-                }
-            }
             if let Some(d) = r.t_spread_c.filter(|d| *d > T_SPREAD_LIMIT_C + 1e-9) {
                 p { class: "warn", "{i18n::spread_warning(lang, d)}" }
             }
             if !r.converged {
                 p { class: "warn", "{t.not_converged}" }
             }
+            // A la vista, la cita corta; la nota de la tabla y el redondeo van en los pasos.
             p { class: "cite",
-                "{t.calc}: {route}. "
+                "{t.calc}: {route}"
                 if !table.is_empty() {
-                    if r.d1298.is_some() {
-                        "{t.table_word} {table}, {t.table_no_glass}. "
-                    } else {
-                        "{t.table_word} {table}. "
-                    }
+                    " · {t.table_word} {table}"
                 }
-                "{t.report_rounding}"
             }
             if let Some(s) = &r.d1298 {
                 details {
@@ -542,6 +599,7 @@ fn BaseResults(
                         }
                         span { class: "chevron", aria_hidden: "true", dangerous_inner_html: CHEVRON_ICON }
                     }
+                    p { class: "cite", "{table_note}{t.report_rounding}" }
                     dl { class: "steps",
                         dt { "{t.corrected_reading}" } dd { "{n(lang, form::fmt_raw(s.corrected_reading))}" }
                         dt { "{t.step1}" } dd { "{n(lang, form::fmt_raw(s.step1_kgm3))}" }
@@ -572,6 +630,7 @@ fn BaseResults(
                         span { class: "chevron", aria_hidden: "true", dangerous_inner_html: CHEVRON_ICON }
                     }
                     p { class: "hint", "{t.no_hyc_note}" }
+                    p { class: "cite", "{table_note}{t.report_rounding}" }
                     dl { class: "steps",
                         dt { "{t.corrected_reading}" } dd { "{n(lang, form::fmt_raw(s.corrected_reading))}" }
                         dt { "{t.observed_kgm3}" } dd { "{n(lang, form::fmt_raw(s.rho_obs))}" }
@@ -849,25 +908,21 @@ fn HelpScreen(lang: Signal<Lang>, theme: Signal<String>) -> Element {
             }
             div { class: "help-body",
                 h1 { id: "ayuda-titulo", tabindex: "-1", "{t.help}" }
-                section { class: "card",
+                // En computador el idioma y el tema están en el encabezado: aquí se ocultan.
+                section { class: "card prefs",
                     h2 { "{t.language}" }
                     label { class: "sr-only", r#for: "idioma", "{t.language}" }
                     select {
                         id: "idioma",
                         value: "{l.key()}",
-                        onchange: move |e| {
-                            let new = Lang::from_tag(&e.value());
-                            lang.set(new);
-                            let key = new.key();
-                            document::eval(&format!("try {{ localStorage.setItem('lang', '{key}'); }} catch (e) {{}}"));
-                        },
+                        onchange: move |e| set_lang(lang, &e.value()),
                         for x in Lang::ALL {
                             option { value: x.key(), selected: x == l, "{x.name()}" }
                         }
                     }
                     p { class: "hint", "{t.language_hint}" }
                 }
-                section { class: "card",
+                section { class: "card prefs",
                     h2 { id: "tema-titulo", "{t.theme}" }
                     div { class: "seg", role: "group", aria_labelledby: "tema-titulo",
                         for (key , label) in [("system", t.theme_system), ("light", t.theme_light), ("dark", t.theme_dark)] {
@@ -875,10 +930,7 @@ fn HelpScreen(lang: Signal<Lang>, theme: Signal<String>) -> Element {
                                 r#type: "button",
                                 class: if current == key { "unit-btn on" } else { "unit-btn" },
                                 aria_pressed: current == key,
-                                onclick: move |_| {
-                                    theme.set(key.to_string());
-                                    apply_theme(key, true);
-                                },
+                                onclick: move |_| set_theme(theme, key),
                                 "{label}"
                             }
                         }

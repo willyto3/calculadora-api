@@ -350,12 +350,49 @@ p.error {
 .mod-tab:focus-visible { outline-offset: -2px; }
 .mod-icon svg { display: block; }
 .other-densities { margin-top: var(--space-2); }
-.send-vcf { width: 100%; justify-content: center; margin-top: var(--space-3); font: inherit; font-weight: 600; background: transparent; cursor: pointer; }
+.send-vcf { justify-content: center; font: inherit; font-weight: 600; background: transparent; cursor: pointer; }
 /* Pantalla VCF: aire entre la nota o el botón del resultado y el campo que sigue. */
 .vcf-in > .hint { margin-bottom: var(--space-3); }
 .vcf-in > .link-btn { margin: var(--space-1) 0 var(--space-4); font: inherit; font-weight: 500; background: transparent; cursor: pointer; }
 #pantalla-titulo:focus { outline: none; }
 #pantalla-titulo:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Resultado: la cifra y, al lado, el botón que la lleva al VCF. En el teléfono el botón
+   baja a su propia fila, a lo ancho. */
+.big-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); }
+.big-row .big { margin: var(--space-1) 0 0; }
+.big-row .send-vcf { margin-top: 0; }
+@media (max-width: 899px) { .big-row .send-vcf { flex-basis: 100%; } }
+.desk-prefs { display: none; }
+
+/* Computador (mouse o trackpad): controles de 40 px. El teléfono y las tabletas táctiles
+   siguen en 48 px, el mínimo táctil de Android. */
+@media (hover: hover) and (pointer: fine) {
+  :root { --target: 40px; }
+  .help-btn { width: 40px; height: 40px; }
+}
+
+/* Computador con pantalla ancha: todo cabe sin desplazamiento en ventanas bajas (probado en
+   1366 × 650 y 1536 × 730): encabezado en una línea con idioma y tema, menos aire entre
+   filas y campos con su unidad al lado. */
+@media (hover: hover) and (pointer: fine) and (min-width: 900px) {
+  .app { padding-top: var(--space-2); padding-bottom: var(--space-6); }
+  .top { margin: var(--space-1) 0 var(--space-2); }
+  .top .logo { width: 40px; height: 40px; }
+  .desk-prefs { display: flex; gap: var(--space-2); margin-inline-start: auto; }
+  .desk-prefs .pref { width: auto; min-width: 9rem; margin-top: 0; font-size: 0.9375rem; }
+  .desk-prefs + .help-btn { margin-inline-start: 0; }
+  .help-screen .prefs { display: none; }
+  .modules { margin-bottom: var(--space-3); }
+  .card { padding: var(--space-3) var(--space-4); margin-bottom: var(--space-3); }
+  .card h2 { margin-bottom: var(--space-2); }
+  label { margin-bottom: var(--space-2); }
+  dl { row-gap: var(--space-1); }
+  details { margin-top: var(--space-2); }
+  .big .value { font-size: 2.25rem; }
+  .unit { display: grid; grid-template-columns: minmax(0, 1fr) 6.5rem; gap: var(--space-2); }
+  .unit select { margin-top: var(--space-1); }
+}
 
 /* Movimiento reducido: sin desplazamientos; se conserva el cambio de opacidad. */
 @media (prefers-reduced-motion: reduce) {
