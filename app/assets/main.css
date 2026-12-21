@@ -89,14 +89,18 @@
 body {
   margin: 0; background: var(--bg); color: var(--text); line-height: 1.5;
   /* En Android la app dibuja de borde a borde: nada queda bajo las barras del sistema. */
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-top: var(--inset-top);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+/* Alto de la barra de estado. La WebView de Android no siempre lo informa (env() da 0),
+   así que en la app de Android se usan al menos 24 px, el alto estándar. */
+:root { --inset-top: env(safe-area-inset-top, 0px); }
+:root:has(.android-marker) { --inset-top: max(env(safe-area-inset-top, 0px), 24px); }
 /* Franja con el color de fondo detrás de la barra de estado, para que el contenido que se
    desplaza no quede debajo de los iconos del sistema. */
 body::before {
   content: ""; position: fixed; inset-inline: 0; top: 0; z-index: 50;
-  height: env(safe-area-inset-top, 0px); background: var(--bar-bg);
+  height: var(--inset-top); background: var(--bar-bg);
 }
 body::after {
   content: ""; position: fixed; inset-inline: 0; bottom: 0; z-index: 50;
@@ -233,6 +237,7 @@ details[open] > summary { margin-bottom: var(--space-2); }
 .rb-label { font-size: 0.875rem; color: var(--muted); }
 .rb-value { font-size: 1.5rem; font-weight: 700; line-height: 1.2; color: var(--accent); font-variant-numeric: tabular-nums; }
 .rb-unit { font-size: 1rem; font-weight: 400; color: var(--muted); }
+.results { scroll-margin-top: calc(var(--inset-top) + var(--space-4)); }
 .results:focus { outline: none; }
 .results:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @keyframes bar-in { from { transform: translateY(100%); } to { transform: none; } }

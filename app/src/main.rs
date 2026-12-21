@@ -161,6 +161,10 @@ pub fn App() -> Element {
         document::Title { "{t.page_title}" }
         document::Meta { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" }
         document::Style { "{MAIN_CSS}" }
+        // Marca la app de Android para que el CSS reserve la barra de estado.
+        if cfg!(feature = "mobile") {
+            div { class: "android-marker", hidden: true }
+        }
         if help_open() {
             HelpScreen { lang, theme }
         }
