@@ -88,12 +88,14 @@ jobs:
           URL='?pantalla=vcf' shot 412-vcf-enlazada 412 915 --force-dark-mode
           URL="$v" shot 1920-vcf-zoom-200 960 540
           URL='?tipo=api&valor=40&t=100&ut=F&sin-vidrio=1' shot 412-sin-vidrio 412 915
-          # Ventanas bajas de computador: cada pantalla debe caber sin desplazamiento.
-          URL="$q" shot 1366x650-api 1366 650
-          URL='?pantalla=vcf' shot 1366x650-vcf 1366 650
-          URL="$q" shot 1536x730-api 1536 730
-          URL="$v" LENG=en-US shot 1536x730-vcf-ingles 1536 730
-          URL="$q" LENG=pt-BR shot 1366x650-api-portugues 1366 650 --force-dark-mode
+          # Ventanas bajas de computador: cada pantalla debe caber sin desplazamiento. Chrome
+          # sin ventana no tiene mouse: se le dice que el puntero es fino y con hover.
+          desk=--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2
+          URL="$q" shot 1366x650-api 1366 650 "$desk"
+          URL='?pantalla=vcf' shot 1366x650-vcf 1366 650 "$desk"
+          URL="$q" shot 1536x730-api 1536 730 "$desk"
+          URL="$v" LENG=en-US shot 1536x730-vcf-ingles 1536 730 "$desk"
+          URL="$q" LENG=pt-BR shot 1366x650-api-portugues 1366 650 --force-dark-mode "$desk"
           ls -la dist/web/capturas
       - uses: actions/upload-artifact@v4
         with:
