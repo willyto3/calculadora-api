@@ -66,11 +66,13 @@ else echo "Atrás cerró la app" >> "$out/notas.txt"; fi
 # abierto, y Atrás (cierra el teclado y luego vuelve a Gravedad API sin cerrar la app).
 adb shell input tap 630 315; sleep 3
 adb exec-out screencap -p > "$out/9-vcf.png"
-adb shell input tap 810 640; sleep 3
+# Campo «Valor» de la densidad base (Pixel 2, 1080 × 1920).
+adb shell input tap 540 1095; sleep 3
 adb exec-out screencap -p > "$out/9b-teclado.png"
 adb shell input keyevent KEYCODE_BACK; sleep 2
+adb exec-out screencap -p > "$out/9c-sin-teclado.png"
 adb shell input keyevent KEYCODE_BACK; sleep 3
-adb exec-out screencap -p > "$out/9c-atras.png"
+adb exec-out screencap -p > "$out/9d-atras.png"
 if adb shell pidof "$pkg" > /dev/null; then echo "Atrás desde VCF volvió y la app sigue abierta" >> "$out/notas.txt"
 else echo "Atrás desde VCF cerró la app" >> "$out/notas.txt"; fi
 # Teléfono en inglés: la app debe cambiar sola.

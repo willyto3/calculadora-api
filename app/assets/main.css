@@ -344,7 +344,8 @@ p.error {
   border-radius: var(--radius-control) var(--radius-control) 0 0; cursor: pointer;
   transition: color 150ms var(--ease-out), background-color 150ms var(--ease-out);
 }
-.mod-tab:hover { background: var(--hover); color: var(--text); }
+/* Solo con mouse: en pantallas táctiles el :hover se queda pegado después de tocar. */
+@media (hover: hover) { .mod-tab:hover { background: var(--hover); color: var(--text); } }
 .mod-tab.on { color: var(--text); border-bottom-color: var(--accent); }
 .mod-tab:focus-visible { outline-offset: -2px; }
 .mod-icon svg { display: block; }
