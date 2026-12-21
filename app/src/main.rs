@@ -584,6 +584,7 @@ fn HelpScreen(lang: Signal<Lang>, theme: Signal<String>) -> Element {
                 }
                 section { class: "card about",
                     h2 { "{t.author_title}" }
+                    p { class: "author-name", "{t.author_name}" }
                     p { "{t.author_text}" }
                     // Abre el navegador del teléfono (Dioxus manda los enlaces externos fuera de la app).
                     a {
@@ -693,7 +694,8 @@ mod tests {
             "Oscuro",
             "Notas del cálculo",
             "Supuestos",
-            "Sobre el autor",
+            "Autor",
+            "Willy Corzo Lubo",
             "Visitar willycorzo.com",
             "href=\"https://www.willycorzo.com/\"",
             "target=\"_blank\"",
