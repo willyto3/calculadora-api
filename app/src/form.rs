@@ -252,6 +252,146 @@ pub fn fmt_raw(x: f64) -> String {
     format!("{x:.9}")
 }
 
+/// Datos de un enlace con parámetros (`?tipo=api&valor=40&t=100&ut=F&grupo=crudo`).
+///
+/// Los nombres son los mismos que usa el programa de la skill. Cada valor se valida como si lo
+/// escribiera una persona; los parámetros desconocidos se ignoran. Si alguno no sirve, su
+/// nombre va en `problems` y la lectura queda vacía, para no calcular algo distinto de lo
+/// que pide el enlace.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LinkData {
+    pub form: ObservedForm,
+    /// Nombres de los parámetros que no se pudieron usar.
+    pub problems: Vec<&'static str>,
+}
+
+/// Nombres de parámetro que se aceptan, en el orden en que se reportan.
+pub const LINK_PARAMS: [&str; 10] = [
+    "tipo",
+    "valor",
+    "t",
+    "t2",
+    "ut",
+    "grupo",
+    "menisco",
+    "cert-hidrometro",
+    "cert-termometro",
+    "sin-vidrio",
+];
+
+/// Decodifica `%XX` y `+` de un componente de la dirección. Devuelve `None` si queda texto
+/// que no es UTF-8 válido.
+fn url_decode(s: &str) -> Option<String> {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        match b[i] {
+            b'+' => out.push(b' '),
+            b'%' if i + 2 < b.len() => {
+                let h = std::str::from_utf8(&b[i + 1..i + 3]).ok()?;
+                out.push(u8::from_str_radix(h, 16).ok()?);
+                i += 2;
+            }
+            b'%' => return None,
+            c => out.push(c),
+        }
+        i += 1;
+    }
+    String::from_utf8(out).ok()
+}
+
+/// Lee la parte `?…` de la dirección. `None` si no trae ningún parámetro conocido.
+pub fn from_query(query: &str) -> Option<LinkData> {
+    let q = query.trim_start_matches('?');
+    let mut form = ObservedForm {
+        kind: "api".into(),
+        value: String::new(),
+        t: String::new(),
+        t2: String::new(),
+        t_unit: "F".into(),
+        group: "crudo".into(),
+        meniscus: String::new(),
+        cert: String::new(),
+        therm: String::new(),
+        glass: true,
+    };
+    let mut problems: Vec<&'static str> = Vec::new();
+    let mut seen = false;
+    for pair in q.split('&').filter(|p| !p.is_empty()) {
+        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+        let Some(key) = url_decode(k) else { continue };
+        let Some(name) = LINK_PARAMS.iter().copied().find(|n| *n == key) else {
+            continue; // desconocido: se ignora
+        };
+        seen = true;
+        let val = url_decode(v).map(|v| v.trim().to_string());
+        let ok = match (name, val) {
+            (_, None) => false,
+            ("tipo", Some(v)) => {
+                let v = v.to_lowercase();
+                let ok = matches!(v.as_str(), "api" | "dr" | "d15" | "d20");
+                if ok {
+                    form.kind = v;
+                }
+                ok
+            }
+            ("grupo", Some(v)) => {
+                let v = v.to_lowercase();
+                let ok = matches!(v.as_str(), "crudo" | "producto" | "lubricante");
+                if ok {
+                    form.group = v;
+                }
+                ok
+            }
+            ("ut", Some(v)) => {
+                let v = v.to_uppercase();
+                let ok = v == "F" || v == "C";
+                if ok {
+                    form.t_unit = v;
+                }
+                ok
+            }
+            ("sin-vidrio", Some(v)) => match v.as_str() {
+                "1" => {
+                    form.glass = false;
+                    true
+                }
+                "0" => true,
+                _ => false,
+            },
+            (field, Some(v)) => {
+                // Números: se aceptan como los escribiría una persona (coma o punto).
+                let ok = v.chars().count() <= 24 && parse_num(&v).is_some();
+                if ok {
+                    let slot = match field {
+                        "valor" => &mut form.value,
+                        "t" => &mut form.t,
+                        "t2" => &mut form.t2,
+                        "menisco" => &mut form.meniscus,
+                        "cert-hidrometro" => &mut form.cert,
+                        _ => &mut form.therm,
+                    };
+                    *slot = v;
+                }
+                ok
+            }
+        };
+        if !ok && !problems.contains(&name) {
+            problems.push(name);
+        }
+    }
+    if !seen {
+        return None;
+    }
+    if !problems.is_empty() {
+        // No se calcula con datos a medias: la lectura queda vacía y se avisa.
+        form.value.clear();
+    }
+    problems.sort_by_key(|p| LINK_PARAMS.iter().position(|n| n == p));
+    Some(LinkData { form, problems })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -356,5 +496,45 @@ mod tests {
         let r = ObservedForm::default().compute().unwrap();
         let v = VcfForm::default().compute(r.rho60, Group::Crude).unwrap();
         assert!(v.ctpl < 1.0 && v.cpl == 1.0);
+    }
+
+    #[test]
+    fn link_loads_reading_and_computes() {
+        let d = from_query("?tipo=api&valor=40&t=100&ut=F&grupo=crudo").unwrap();
+        assert!(d.problems.is_empty());
+        let r = d.form.compute().unwrap();
+        assert_eq!(fmt_api(r.api60), "36.8");
+    }
+
+    #[test]
+    fn link_accepts_all_names_and_ignores_unknown() {
+        let d = from_query(
+            "tipo=d15&valor=858%2C29&t=25&t2=25.2&ut=c&grupo=producto&menisco=0&cert-hidrometro=0.1\
+             &cert-termometro=-0.05&sin-vidrio=1&otro=<b>x</b>",
+        )
+        .unwrap();
+        assert!(d.problems.is_empty(), "{:?}", d.problems);
+        let f = &d.form;
+        assert_eq!(
+            (f.kind.as_str(), f.value.as_str(), f.t_unit.as_str()),
+            ("d15", "858,29", "C")
+        );
+        assert_eq!(
+            (f.t2.as_str(), f.group.as_str(), f.glass),
+            ("25.2", "producto", false)
+        );
+        assert_eq!((f.cert.as_str(), f.therm.as_str()), ("0.1", "-0.05"));
+    }
+
+    #[test]
+    fn link_with_bad_values_reports_them_and_does_not_compute() {
+        let d = from_query("?tipo=xyz&valor=40&t=abc&grupo=crudo&sin-vidrio=si").unwrap();
+        assert_eq!(d.problems, vec!["tipo", "t", "sin-vidrio"]);
+        assert!(d.form.value.is_empty());
+        assert!(d.form.is_incomplete());
+        assert!(from_query("?utm_source=x").is_none());
+        assert!(from_query("").is_none());
+        // Un % mal formado cuenta como valor inválido, no rompe la lectura.
+        assert_eq!(from_query("?valor=4%G0").unwrap().problems, vec!["valor"]);
     }
 }

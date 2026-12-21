@@ -95,8 +95,20 @@ fn main() {
 
 #[component]
 pub fn App() -> Element {
-    let obs = use_signal(ObservedForm::default);
+    let mut obs = use_signal(ObservedForm::default);
     let vcf = use_signal(VcfForm::default);
+    // Datos que trae la dirección (?tipo=…&valor=…): se cargan en el formulario.
+    let mut link_problems = use_signal(Vec::<&'static str>::new);
+    use_future(move || async move {
+        let q = document::eval("return location.search || '';")
+            .join::<String>()
+            .await
+            .unwrap_or_default();
+        if let Some(d) = form::from_query(&q) {
+            obs.set(d.form);
+            link_problems.set(d.problems);
+        }
+    });
     let incomplete = obs.read().is_incomplete();
     let result = obs.read().compute();
     let group = form::group_from_key(&obs.read().group);
@@ -200,6 +212,11 @@ pub fn App() -> Element {
                     title: "{t.help}",
                     onclick: move |_| open_help(help_open),
                     span { aria_hidden: "true", dangerous_inner_html: HELP_ICON }
+                }
+            }
+            if !link_problems.read().is_empty() {
+                p { class: "warn", role: "alert",
+                    "{t.link_problem}: {link_problems.read().join(\", \")}."
                 }
             }
             div { class: "cols",

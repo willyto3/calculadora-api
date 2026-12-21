@@ -170,6 +170,23 @@ dx bundle --platform web --release --out-dir ../dist/web  # producción
 El resultado es una carpeta estática (`index.html`, `.wasm`, `.js` y CSS) que se sirve con
 cualquier servidor web.
 
+### Enlaces con los datos cargados
+
+La web lee parámetros en la dirección y los carga en el formulario, con los mismos nombres que
+el programa de la skill. Ejemplo: `?tipo=api&valor=40&t=100&ut=F&grupo=crudo` muestra 36.8 °API.
+
+| Parámetro | Valores |
+|---|---|
+| `tipo` | `api`, `dr`, `d15`, `d20` |
+| `valor`, `t`, `t2` | números (coma o punto decimal); `t2` es la temperatura final, opcional |
+| `ut` | `F` o `C` |
+| `grupo` | `crudo`, `producto`, `lubricante` |
+| `menisco`, `cert-hidrometro`, `cert-termometro` | números con signo |
+| `sin-vidrio` | `1` (sin corrección HYC) o `0` |
+
+Los parámetros desconocidos se ignoran. Si alguno trae un valor que no sirve, la página lo nombra
+en un aviso y deja la lectura vacía en lugar de calcular otra cosa.
+
 ### Publicación en GitHub Pages
 
 El trabajo `pages` de CI publica la versión web en `https://willyto3.github.io/calculadora-api/`

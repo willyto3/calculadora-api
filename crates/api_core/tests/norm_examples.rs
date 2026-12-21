@@ -211,6 +211,21 @@ fn type2_out_of_range_examples_10_and_11() {
     assert!(m::type2(m::api_to_kgm3(-13.88), 302.08, 1500.12, Group::Crude, None).is_err());
 }
 
+/// §11.1.6.2 pasos 6 y 7: si la iteración deja ρ60 fuera del rango del grupo (recortado al
+/// límite, sin converger), el resultado es un error y no el límite del grupo.
+#[test]
+fn type2_clipped_rho60_is_an_error() {
+    // Lubricante: 714.3 kg/m³ observados a 97.4 °F llevaría ρ60 por debajo de 800.9 kg/m³.
+    let r = m::type2(714.3, 97.4, 0.0, Group::Lubricant, None);
+    assert!(
+        matches!(r, Err(m::OutOfRange(m::RangeError::Rho60 { .. }))),
+        "se esperaba error de rango, salió {r:?}"
+    );
+    // Un caso normal del mismo grupo sigue convergiendo.
+    let ok = m::type2(880.0, 97.4, 0.0, Group::Lubricant, None).unwrap();
+    assert!(ok.converged);
+}
+
 // ---------- §11.1.7.2 Tipo 2M ----------
 #[test]
 fn type2m_examples_11_1_7_2() {

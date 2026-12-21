@@ -36,6 +36,9 @@ const A_ITS: [f64; 8] = [
 const TOL_TYPE2: f64 = 1e-6;
 /// Máximo de iteraciones del Tipo 2 (§11.1.6.2).
 const MAX_ITER: u32 = 15;
+/// Residuo máximo (kg/m³) que se acepta cuando el Tipo 2 no converge en `MAX_ITER`
+/// iteraciones (caso de frontera de subgrupo). Umbral propio, no de la norma.
+const MAX_RESIDUAL_UNCONVERGED: f64 = 1e-3;
 
 /// Error de rango: la norma no define el cálculo fuera de sus límites (§11.1.2).
 ///
@@ -452,6 +455,18 @@ pub fn type2(
     }
     if !(lo..=hi).contains(&rho) {
         return Err(OutOfRange(RangeError::Rho60 { rho }));
+    }
+    // §11.1.6.2 pasos 6 y 7: si tras iterar ρ60 queda fuera del rango del grupo, el
+    // resultado es un error. El recorte al límite deja el residuo grande; eso no es una
+    // densidad, así que se reporta como fuera de rango. Un producto refinado junto a una
+    // frontera de subgrupo puede quedar oscilando sin cumplir la tolerancia con un residuo
+    // mínimo: ese caso se devuelve con `converged = false`. El umbral de 0,001 kg/m³ es
+    // nuestro; la norma no fija uno.
+    if !converged {
+        let residual = (rho_obs - rho * factors.ctpl).abs();
+        if residual > MAX_RESIDUAL_UNCONVERGED {
+            return Err(OutOfRange(RangeError::Rho60 { rho }));
+        }
     }
     Ok(Type2 {
         rho60: rho,
