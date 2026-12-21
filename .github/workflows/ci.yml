@@ -91,6 +91,40 @@ jobs:
           git commit -q -m "Web build of ${GITHUB_SHA}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" web-build
 
+  # Versión web pública en GitHub Pages (https://willyto3.github.io/calculadora-api/).
+  # Solo corre cuando Pages está activado en el repo (Settings > Pages > Source:
+  # GitHub Actions); activarlo es decisión del dueño del repo, porque la deja pública.
+  pages:
+    name: Web pública (GitHub Pages)
+    needs: web
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.has_pages
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: calculadora-api-web
+          path: dist/web
+      # La app se sirve desde /calculadora-api/: las rutas absolutas de dx pasan a relativas.
+      - name: Preparar el sitio
+        run: |
+          mkdir -p site && cp -r dist/web/public/. site/
+          sed -i 's#"/\./assets/#"./assets/#g' site/index.html site/assets/*.js
+          if grep -q '"/\./assets/' site/index.html site/assets/*.js; then echo "quedan rutas absolutas"; exit 1; fi
+          sed -i 's#<html>#<html lang="es">#' site/index.html
+          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de gravedad API, densidad a 15 °C y VCF según ASTM D1298 y API MPMS 11.1.">#' site/index.html
+          touch site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
   android:
     name: Android (APK)
     needs: test

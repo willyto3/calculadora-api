@@ -170,6 +170,14 @@ dx bundle --platform web --release --out-dir ../dist/web  # producción
 El resultado es una carpeta estática (`index.html`, `.wasm`, `.js` y CSS) que se sirve con
 cualquier servidor web.
 
+### Publicación en GitHub Pages
+
+El trabajo `pages` de CI publica la versión web en `https://willyto3.github.io/calculadora-api/`
+con cada push a `main`, pero solo si Pages está activado en el repositorio. Para activarlo
+(la deja pública para cualquiera): Settings > Pages > Build and deployment > Source:
+**GitHub Actions**. El trabajo pasa las rutas de dx (`/./assets/…`) a relativas, porque el
+sitio se sirve desde `/calculadora-api/`.
+
 ## Android
 
 1. Instala Android Studio (o solo las command-line tools) con: Android SDK Platform 34 o
