@@ -323,7 +323,25 @@ p.error {
 /* Tablet y escritorio: dos columnas, datos a la izquierda y resultados a la derecha. */
 @media (min-width: 900px) {
   .app { max-width: 1120px; padding-inline: var(--space-8); }
-  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+  /* La corrección de volumen va debajo del resultado; la segunda fila absorbe el alto
+     sobrante de la columna de datos para que no quede hueco entre las dos tarjetas. */
+  .cols {
+    display: grid; gap: 0 var(--space-6); align-items: start;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "obs res" "obs vcf";
+  }
+  .col-obs { grid-area: obs; }
+  .col-res { grid-area: res; }
+  .col-vcf { grid-area: vcf; }
+}
+
+/* Pantallas anchas (desde 1440 px, p. ej. 1920 × 1080): tres columnas de 1 a 2. Cada tarjeta
+   queda entre unos 430 y 520 px, ancho cómodo para el formulario y líneas cortas. */
+@media (min-width: 1440px) {
+  .app { max-width: 1680px; }
+  .cols { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto; grid-template-areas: "obs res vcf"; }
+  .rb-text { max-width: 1616px; }
 }
 
 /* Movimiento reducido: sin desplazamientos; se conserva el cambio de opacidad. */

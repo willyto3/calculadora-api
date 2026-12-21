@@ -61,10 +61,11 @@ jobs:
           mkdir -p dist/web/capturas
           (cd dist/web/public && python3 -m http.server 8080 > /dev/null 2>&1 &)
           sleep 2
+          # URL y LENG cambian la dirección (con datos en el enlace) y el idioma.
           shot() { # nombre ancho alto [banderas]
-            google-chrome --headless=new --no-sandbox --hide-scrollbars --lang=es-CO \
-              --accept-lang=es-CO --virtual-time-budget=8000 --window-size="$2,$3" \
-              --screenshot="$PWD/dist/web/capturas/$1.png" "${@:4}" http://localhost:8080/ 2>/dev/null || true
+            google-chrome --headless=new --no-sandbox --hide-scrollbars --lang="${LENG:-es-CO}" \
+              --accept-lang="${LENG:-es-CO}" --virtual-time-budget=8000 --window-size="$2,$3" \
+              --screenshot="$PWD/dist/web/capturas/$1.png" "${@:4}" "http://localhost:8080/${URL:-}" 2>/dev/null || true
           }
           shot 320-claro 320 900
           shot 412-claro 412 915
@@ -72,6 +73,16 @@ jobs:
           shot horizontal 915 412
           shot zoom-200 640 450
           shot escritorio 1280 900
+          # Con una lectura cargada: tres columnas a 1920 × 1080, el corte en 1440, dos columnas
+          # en 1366 y zoom 200 % de una pantalla de 1920 (960 px).
+          q='?tipo=api&valor=40&t=100&t2=100.2&ut=F&grupo=crudo'
+          URL="$q" shot 1920-claro 1920 1080
+          URL="$q" shot 1920-oscuro 1920 1080 --force-dark-mode
+          URL="$q" LENG=en-US shot 1920-ingles 1920 1080
+          URL="$q" LENG=pt-BR shot 1920-portugues 1920 1080
+          URL="$q" shot 1440-claro 1440 900
+          URL="$q" shot 1366-claro 1366 768
+          URL="$q" shot 1920-zoom-200 960 540
           ls -la dist/web/capturas
       - uses: actions/upload-artifact@v4
         with:

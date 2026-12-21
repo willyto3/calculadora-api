@@ -219,12 +219,15 @@ pub fn App() -> Element {
                     "{t.link_problem}: {link_problems.read().join(\", \")}."
                 }
             }
+            // Tres columnas en el DOM, en el orden de lectura y de tabulación: datos (1),
+            // resultado y corrección de volumen (2). La hoja de estilos las apila en el
+            // teléfono, pone 2 debajo del resultado en dos columnas y las alinea en tres.
             div { class: "cols",
-                div { class: "col",
+                div { class: "col col-obs",
                     ObservedSection { obs, lang: l }
                 }
-                // Región viva: el lector de pantalla anuncia el resultado y los errores.
-                div { class: "col", aria_live: "polite",
+                // Regiones vivas: el lector de pantalla anuncia el resultado y los errores.
+                div { class: "col col-res", aria_live: "polite",
                     if incomplete {
                         section { class: "card results empty",
                             h2 { "{t.results_title}" }
@@ -232,13 +235,17 @@ pub fn App() -> Element {
                         }
                     } else {
                         match &result {
-                        Ok(r) => rsx! {
-                            BaseResults { r: r.clone(), lang: l }
-                            VcfSection { vcf, rho60: r.rho60, group, lang: l }
-                        },
+                        Ok(r) => rsx! { BaseResults { r: r.clone(), lang: l } },
                         Err(e) => rsx! {
                             section { class: "card error", "{i18n::error_text(l, e)}" }
                         },
+                        }
+                    }
+                }
+                div { class: "col col-vcf", aria_live: "polite",
+                    if !incomplete {
+                        if let Ok(r) = &result {
+                            VcfSection { vcf, rho60: r.rho60, group, lang: l }
                         }
                     }
                 }
