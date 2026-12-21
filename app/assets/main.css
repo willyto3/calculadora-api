@@ -288,6 +288,17 @@ p.error {
 }
 .notes { font-size: 0.875rem; color: var(--muted); }
 .notes h2 { color: var(--text); }
+/* Sobre el autor: texto corto y un botón secundario que abre la página web. */
+.about p { margin: 0 0 var(--space-4); max-width: 65ch; }
+.link-btn {
+  display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--target);
+  padding: 0 var(--space-4); font-weight: 500; color: var(--text); text-decoration: none;
+  border: 1px solid var(--control-border); border-radius: var(--radius-control);
+  transition: background-color 150ms var(--ease-out);
+}
+.link-btn svg { display: block; }
+.link-btn:hover { background: var(--hover); }
+.link-btn:active { background: var(--border); }
 
 /* Teléfonos angostos */
 @media (max-width: 420px) {

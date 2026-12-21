@@ -22,6 +22,10 @@ const MAIN_CSS: &str = include_str!("../assets/main.css");
 const LOGO_SVG: &str = include_str!("../assets/logo.svg");
 /// Ícono de ayuda (signo de pregunta en un círculo), trazo de 2 px en el color del texto.
 const HELP_ICON: &str = r#"<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>"#;
+/// Página del autor (la dio Willy Corzo).
+const AUTHOR_URL: &str = "https://www.willycorzo.com/";
+/// Flecha de enlace externo, mismo trazo que los demás íconos.
+const EXTERNAL_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>"#;
 /// Chevron de las secciones desplegables; gira al abrirse.
 const CHEVRON_ICON: &str = r#"<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>"#;
 /// Flecha para volver, mismo trazo que el ícono de ayuda.
@@ -574,6 +578,19 @@ fn HelpScreen(lang: Signal<Lang>, theme: Signal<String>) -> Element {
                     p { "{t.notes_scope}" }
                     p { class: "version", "Black Dog Solutions · v{VERSION}" }
                 }
+                section { class: "card about",
+                    h2 { "{t.author_title}" }
+                    p { "{t.author_text}" }
+                    // Abre el navegador del teléfono (Dioxus manda los enlaces externos fuera de la app).
+                    a {
+                        class: "link-btn",
+                        href: AUTHOR_URL,
+                        target: "_blank",
+                        rel: "noopener noreferrer",
+                        "{t.visit_site}"
+                        span { aria_hidden: "true", dangerous_inner_html: EXTERNAL_ICON }
+                    }
+                }
             }
         }
     }
@@ -667,8 +684,15 @@ mod tests {
         for s in [
             "Volver",
             "Idioma",
+            "Tema",
+            "Según el dispositivo",
+            "Oscuro",
             "Notas del cálculo",
             "Supuestos",
+            "Sobre el autor",
+            "Visitar willycorzo.com",
+            "href=\"https://www.willycorzo.com/\"",
+            "target=\"_blank\"",
             concat!("v", env!("CARGO_PKG_VERSION")),
         ] {
             assert!(help.contains(s), "falta «{s}» en la pantalla de ayuda");
