@@ -323,28 +323,34 @@ p.error {
 /* Tablet y escritorio: dos columnas, datos a la izquierda y resultados a la derecha. */
 @media (min-width: 900px) {
   .app { max-width: 1120px; padding-inline: var(--space-8); }
-  /* La corrección de volumen va debajo del resultado; la segunda fila absorbe el alto
-     sobrante de la columna de datos para que no quede hueco entre las dos tarjetas. */
-  .cols {
-    display: grid; gap: 0 var(--space-6); align-items: start;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    grid-template-areas: "obs res" "obs vcf";
-  }
-  .col-obs { grid-area: obs; }
-  .col-res { grid-area: res; }
-  .col-vcf { grid-area: vcf; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
 }
 
-/* Pantallas anchas (desde 1440 px, p. ej. 1920 × 1080): tres columnas, las dos secciones que
-   se llenan juntas y el resultado a la derecha (1, 2, Resultado, como lo pidió Willy el 21 dic).
-   El orden del DOM sigue siendo 1, resultado, 2, el del teléfono y las dos columnas. Cada
-   tarjeta queda entre unos 430 y 520 px, ancho cómodo para el formulario y líneas cortas. */
-@media (min-width: 1440px) {
-  .app { max-width: 1680px; }
-  .cols { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto; grid-template-areas: "obs vcf res"; }
-  .rb-text { max-width: 1616px; }
+/* Barra de navegación entre calculadoras: pestañas en una fila que se desliza de lado cuando
+   no caben (preparada para más calculadoras del capítulo 11). Queda fija arriba al bajar,
+   debajo de la barra de estado; abajo queda libre para la barra del resultado y el teclado. */
+.modules {
+  position: sticky; top: var(--inset-top); z-index: 30;
+  display: flex; gap: var(--space-1); overflow-x: auto; scrollbar-width: none;
+  margin: 0 0 var(--space-4); background: var(--bg);
+  border-bottom: 1px solid var(--border);
 }
+.modules::-webkit-scrollbar { display: none; }
+.mod-tab {
+  flex: none; display: inline-flex; align-items: center; gap: var(--space-2);
+  min-height: var(--target); padding: 0 var(--space-3); margin-bottom: -1px;
+  font: inherit; font-weight: 600; color: var(--muted); white-space: nowrap;
+  background: transparent; border: none; border-bottom: 3px solid transparent;
+  border-radius: var(--radius-control) var(--radius-control) 0 0; cursor: pointer;
+  transition: color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+.mod-tab:hover { background: var(--hover); color: var(--text); }
+.mod-tab.on { color: var(--text); border-bottom-color: var(--accent); }
+.mod-tab:focus-visible { outline-offset: -2px; }
+.mod-icon svg { display: block; }
+.other-densities { margin-top: var(--space-2); }
+#pantalla-titulo:focus { outline: none; }
+#pantalla-titulo:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* Movimiento reducido: sin desplazamientos; se conserva el cambio de opacidad. */
 @media (prefers-reduced-motion: reduce) {

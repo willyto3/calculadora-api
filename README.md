@@ -187,6 +187,20 @@ el programa de la skill. Ejemplo: `?tipo=api&valor=40&t=100&ut=F&grupo=crudo` mu
 Los parámetros desconocidos se ignoran. Si alguno trae un valor que no sirve, la página lo nombra
 en un aviso y deja la lectura vacía en lugar de calcular otra cosa.
 
+Con `pantalla=vcf` el enlace abre la pantalla de corrección de volumen, con los nombres de
+`vcf` en el programa de la skill: una densidad base (`api`, `dr`, `d60`, `d15` o `d20`),
+`grupo`, `t`, `ut`, `p`, `up` (`kpa`, `psig` o `bar`) y `base` (`15C`, `60F` o `20C`). Sin
+densidad, la pantalla usa el resultado de Gravedad API. Ejemplo:
+`?pantalla=vcf&d15=865.2&t=40&ut=C&p=500&up=kpa&grupo=crudo`.
+
+### Pantallas
+
+La app tiene una pantalla por calculadora, con una barra de pestañas arriba (se desliza de
+lado cuando no caben). Hoy: **Gravedad API** (lectura observada, D1298 §10, y resultado a
+condiciones base) y **Volumen (VCF)** (MPMS 11.1 Tipos 1 y 1M desde una densidad base, escrita o
+tomada del resultado de Gravedad API sin redondear). Para sumar una calculadora del capítulo 11:
+una variante en `form::Screen` y su pestaña en `NavBar` (`app/src/main.rs`).
+
 ### Publicación en GitHub Pages
 
 El trabajo `pages` de CI publica la versión web en `https://willyto3.github.io/calculadora-api/`

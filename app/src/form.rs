@@ -2,7 +2,7 @@
 //! núcleo y los resultados en textos listos para mostrar. Así se prueba sin navegador.
 
 use api_core::calculator::{
-    self, BaseDensities, ObservedInput, ReadingKind, TempUnit, Vcf, VcfInput, report,
+    self, BaseDensities, BaseKind, ObservedInput, ReadingKind, TempUnit, Vcf, VcfInput, report,
 };
 use api_core::d1298::Base;
 use api_core::{Group, OutOfRange, PressureUnit};
@@ -14,8 +14,10 @@ pub enum FormError {
     MissingReading,
     /// Falta la temperatura inicial.
     MissingInitialTemp,
-    /// Falta la temperatura del líquido (sección VCF).
+    /// Falta la temperatura del líquido (pantalla VCF).
     MissingLiquidTemp,
+    /// Falta la densidad base (pantalla VCF, sin resultado de Gravedad API que usar).
+    MissingBaseDensity,
     /// El texto escrito no es un número.
     NotANumber(String),
     /// La norma no define el cálculo con esos datos.
@@ -184,9 +186,59 @@ impl ObservedForm {
     }
 }
 
-/// Textos de los campos de la sección "Corrección de volumen".
+/// Pantallas de la app, en el orden de la barra de navegación. Para sumar una calculadora
+/// del capítulo 11: una variante aquí, en `ALL`, `key` y `from_key`, y su texto e ícono en
+/// la interfaz. La clave es la que va en el enlace (`?pantalla=vcf`) y en el historial.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Screen {
+    /// Gravedad API: lectura observada (D1298 §10) y resultado a condiciones base.
+    Api,
+    /// Corrección de volumen (MPMS 11.1 Tipos 1 y 1M) a partir de una densidad base.
+    Vcf,
+}
+
+impl Screen {
+    pub const ALL: [Screen; 2] = [Screen::Api, Screen::Vcf];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Screen::Api => "api",
+            Screen::Vcf => "vcf",
+        }
+    }
+
+    pub fn from_key(k: &str) -> Option<Screen> {
+        Screen::ALL.into_iter().find(|s| s.key() == k)
+    }
+}
+
+/// Claves de la densidad base del VCF, con los mismos nombres que el programa de la skill
+/// (`vcf --api | --dr | --d60 | --d15 | --d20`).
+pub const BASE_KINDS: [(&str, BaseKind); 5] = [
+    ("api", BaseKind::Api60),
+    ("dr", BaseKind::Rd60),
+    ("d60", BaseKind::D60),
+    ("d15", BaseKind::D15),
+    ("d20", BaseKind::D20),
+];
+
+pub fn base_kind_from_key(k: &str) -> BaseKind {
+    BASE_KINDS
+        .iter()
+        .find(|(key, _)| *key == k)
+        .map_or(BaseKind::D15, |(_, b)| *b)
+}
+
+/// Textos de los campos de la pantalla "Corrección de volumen".
 #[derive(Debug, Clone, PartialEq)]
 pub struct VcfForm {
+    /// `true`: usa el resultado de Gravedad API (su ρ60 sin redondear y su grupo). Se apaga
+    /// en cuanto se edita la densidad, su tipo o el grupo.
+    pub linked: bool,
+    /// Tipo de densidad base (`BASE_KINDS`) y su valor, cuando no está enlazado.
+    pub kind: String,
+    pub value: String,
+    pub group: String,
     pub t: String,
     pub t_unit: String,
     pub p: String,
@@ -197,6 +249,10 @@ pub struct VcfForm {
 impl Default for VcfForm {
     fn default() -> Self {
         Self {
+            linked: true,
+            kind: "d15".into(),
+            value: String::new(),
+            group: "crudo".into(),
             t: "30".into(),
             t_unit: "C".into(),
             p: "0".into(),
@@ -206,8 +262,49 @@ impl Default for VcfForm {
     }
 }
 
+/// Densidad base tomada del resultado de Gravedad API.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FromResult {
+    /// Tipo de lectura de Gravedad API: decide en qué escala se muestra la densidad.
+    pub reading: ReadingKind,
+    pub r: BaseDensities,
+    pub group: Group,
+}
+
+impl FromResult {
+    /// Tipo, valor (redondeado como en el reporte) y grupo que muestran los campos.
+    pub fn shown(&self) -> (&'static str, String, &'static str) {
+        let (k, v) = match self.reading {
+            ReadingKind::Api => ("api", fmt_api(self.r.api60)),
+            ReadingKind::RelativeDensity => ("dr", fmt_dr(self.r.dr60)),
+            ReadingKind::Density15 => ("d15", fmt_kgm3(self.r.rho15)),
+            ReadingKind::Density20 => ("d20", fmt_kgm3(self.r.rho20)),
+        };
+        (k, v, group_key(self.group))
+    }
+}
+
+/// Resultado de la pantalla VCF.
+#[derive(Debug, Clone, PartialEq)]
+pub struct VcfResult {
+    pub vcf: Vcf,
+    /// `false` si el paso de 15/20 °C a 60 °F no cumplió el criterio de convergencia.
+    pub converged: bool,
+}
+
 impl VcfForm {
-    pub fn compute(&self, rho60: f64, group: Group) -> Result<Vcf, FormError> {
+    /// Calcula el VCF. Enlazado y con resultado, usa la ρ60 sin redondear del resultado (como
+    /// pide MPMS 11.1-2004 §11.1.5.4: las entradas no se redondean dentro del cálculo).
+    pub fn compute(&self, from: Option<&FromResult>) -> Result<VcfResult, FormError> {
+        let (rho60, group, converged) = match from.filter(|_| self.linked) {
+            Some(f) => (f.r.rho60, f.group, f.r.converged),
+            None => {
+                let x = parse_num(&self.value).ok_or(FormError::MissingBaseDensity)?;
+                let g = group_from_key(&self.group);
+                let b = calculator::rho60_from_base(base_kind_from_key(&self.kind), x, g)?;
+                (b.rho60, g, b.converged)
+            }
+        };
         let t = parse_num(&self.t).ok_or(FormError::MissingLiquidTemp)?;
         let input = VcfInput {
             rho60,
@@ -218,7 +315,23 @@ impl VcfForm {
             p_unit: pressure_unit_from_key(&self.p_unit),
             base: base_from_key(&self.base),
         };
-        Ok(calculator::volume_correction(&input)?)
+        Ok(VcfResult {
+            vcf: calculator::volume_correction(&input)?,
+            converged,
+        })
+    }
+
+    /// Deja de usar el resultado: copia en los campos lo que se veía, para editar desde ahí.
+    pub fn unlink(&mut self, from: Option<&FromResult>) {
+        if self.linked {
+            self.linked = false;
+            if let Some(f) = from {
+                let (k, v, g) = f.shown();
+                self.kind = k.into();
+                self.value = v;
+                self.group = g.into();
+            }
+        }
     }
 }
 
@@ -392,6 +505,115 @@ pub fn from_query(query: &str) -> Option<LinkData> {
     Some(LinkData { form, problems })
 }
 
+/// Pantalla que pide el enlace (`pantalla=api|vcf`). `Err` si el valor no es una pantalla.
+pub fn screen_from_query(query: &str) -> Result<Option<Screen>, ()> {
+    for pair in query.trim_start_matches('?').split('&') {
+        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+        if url_decode(k).as_deref() == Some("pantalla") {
+            let v = url_decode(v).unwrap_or_default().trim().to_lowercase();
+            return Screen::from_key(&v).map(Some).ok_or(());
+        }
+    }
+    Ok(None)
+}
+
+/// Parámetros del enlace a la pantalla VCF, con los nombres de `vcf` en el programa de la
+/// skill: una densidad (`api`, `dr`, `d60`, `d15` o `d20`), `grupo`, `t`, `ut`, `p`, `up` y
+/// `base`. Ejemplo: `?pantalla=vcf&d15=865.2&t=40&ut=C&p=500&up=kpa&grupo=crudo&base=15C`.
+pub const VCF_LINK_PARAMS: [&str; 11] = [
+    "api", "dr", "d60", "d15", "d20", "grupo", "t", "ut", "p", "up", "base",
+];
+
+/// Datos de un enlace a la pantalla VCF.
+#[derive(Debug, Clone, PartialEq)]
+pub struct VcfLinkData {
+    pub form: VcfForm,
+    pub problems: Vec<&'static str>,
+}
+
+/// Lee la parte `?…` de un enlace a la pantalla VCF. Si trae una densidad, la pantalla deja
+/// de usar el resultado de Gravedad API. Como en `from_query`, un valor que no sirve se
+/// reporta por su nombre y deja la densidad vacía.
+pub fn vcf_from_query(query: &str) -> VcfLinkData {
+    let mut form = VcfForm::default();
+    let mut problems: Vec<&'static str> = Vec::new();
+    let mut densities = 0;
+    for pair in query
+        .trim_start_matches('?')
+        .split('&')
+        .filter(|p| !p.is_empty())
+    {
+        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+        let Some(key) = url_decode(k) else { continue };
+        let Some(name) = VCF_LINK_PARAMS.iter().copied().find(|n| *n == key) else {
+            continue;
+        };
+        let val = url_decode(v).map(|v| v.trim().to_string());
+        let ok = match (name, val) {
+            (_, None) => false,
+            ("grupo", Some(v)) => {
+                let v = v.to_lowercase();
+                let ok = matches!(v.as_str(), "crudo" | "producto" | "lubricante");
+                if ok {
+                    form.group = v;
+                }
+                ok
+            }
+            ("ut", Some(v)) => {
+                let v = v.to_uppercase();
+                let ok = v == "F" || v == "C";
+                if ok {
+                    form.t_unit = v;
+                }
+                ok
+            }
+            ("up", Some(v)) => {
+                let v = v.to_lowercase();
+                let ok = matches!(v.as_str(), "kpa" | "psig" | "bar");
+                if ok {
+                    form.p_unit = v;
+                }
+                ok
+            }
+            ("base", Some(v)) => {
+                let v = v.to_uppercase();
+                let ok = matches!(v.as_str(), "15C" | "20C" | "60F");
+                if ok {
+                    form.base = v;
+                }
+                ok
+            }
+            (field, Some(v)) => {
+                let ok = v.chars().count() <= 24 && parse_num(&v).is_some();
+                if ok {
+                    match field {
+                        "t" => form.t = v,
+                        "p" => form.p = v,
+                        k => {
+                            densities += 1;
+                            form.linked = false;
+                            form.kind = k.into();
+                            form.value = v;
+                        }
+                    }
+                }
+                ok
+            }
+        };
+        if !ok && !problems.contains(&name) {
+            problems.push(name);
+        }
+    }
+    if densities > 1 {
+        // Dos densidades distintas: no se elige una a escondidas.
+        problems.push("api, dr, d60, d15, d20");
+    }
+    if !problems.is_empty() && !form.linked {
+        form.value.clear();
+    }
+    VcfLinkData { form, problems }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -494,8 +716,72 @@ mod tests {
     #[test]
     fn vcf_form_default() {
         let r = ObservedForm::default().compute().unwrap();
-        let v = VcfForm::default().compute(r.rho60, Group::Crude).unwrap();
+        let from = FromResult {
+            reading: ReadingKind::Api,
+            r: r.clone(),
+            group: Group::Crude,
+        };
+        let v = VcfForm::default().compute(Some(&from)).unwrap().vcf;
         assert!(v.ctpl < 1.0 && v.cpl == 1.0);
+    }
+
+    /// Separar la pantalla no cambia los valores: enlazada al resultado, la pantalla VCF da
+    /// lo mismo que antes (ρ60 sin redondear). Escribiendo la densidad reportada a 15 °C,
+    /// el CTPL a 5 decimales es el mismo.
+    #[test]
+    fn vcf_screen_linked_and_typed_agree() {
+        let r = ObservedForm::default().compute().unwrap();
+        let from = FromResult {
+            reading: ReadingKind::Api,
+            r: r.clone(),
+            group: Group::Crude,
+        };
+        let linked = VcfForm::default().compute(Some(&from)).unwrap();
+        let direct = calculator::volume_correction(&VcfInput {
+            rho60: r.rho60,
+            group: Group::Crude,
+            t: 30.0,
+            t_unit: TempUnit::C,
+            p: 0.0,
+            p_unit: PressureUnit::Kpa,
+            base: Base::C15,
+        })
+        .unwrap();
+        assert_eq!(linked.vcf, direct);
+        let mut f = VcfForm::default();
+        f.unlink(Some(&from));
+        assert_eq!(
+            (f.kind.as_str(), f.value.as_str(), f.linked),
+            ("api", "32.0", false)
+        );
+        f.kind = "d15".into();
+        f.value = fmt_kgm3(r.rho15);
+        let typed = f.compute(Some(&from)).unwrap();
+        assert_eq!(
+            fmt_factor(typed.vcf.ctpl_rounded),
+            fmt_factor(direct.ctpl_rounded)
+        );
+        // Sin resultado y sin densidad escrita, pide la densidad.
+        assert_eq!(
+            VcfForm::default().compute(None),
+            Err(FormError::MissingBaseDensity)
+        );
+    }
+
+    #[test]
+    fn vcf_link_opens_the_vcf_screen() {
+        let q = "?pantalla=vcf&d15=865.2&t=40&ut=C&p=500&up=kpa&grupo=crudo&base=15c";
+        assert_eq!(screen_from_query(q), Ok(Some(Screen::Vcf)));
+        assert_eq!(screen_from_query("?tipo=api&valor=40"), Ok(None));
+        assert_eq!(screen_from_query("?pantalla=otra"), Err(()));
+        let d = vcf_from_query(q);
+        assert!(d.problems.is_empty(), "{:?}", d.problems);
+        assert!(!d.form.linked);
+        let v = d.form.compute(None).unwrap();
+        assert!(v.vcf.ctl < 1.0 && v.vcf.cpl > 1.0);
+        let bad = vcf_from_query("?pantalla=vcf&d15=865&api=32&t=x");
+        assert_eq!(bad.problems, vec!["t", "api, dr, d60, d15, d20"]);
+        assert!(bad.form.value.is_empty());
     }
 
     #[test]

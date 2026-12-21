@@ -62,6 +62,17 @@ adb shell input keyevent KEYCODE_BACK; sleep 3
 adb exec-out screencap -p > "$out/7b-atras.png"
 if adb shell pidof "$pkg" > /dev/null; then echo "Atrás cerró la ayuda y la app sigue abierta" >> "$out/notas.txt"
 else echo "Atrás cerró la app" >> "$out/notas.txt"; fi
+# Barra de navegación (arriba, debajo del encabezado): pestaña VCF, un campo con el teclado
+# abierto, y Atrás (cierra el teclado y luego vuelve a Gravedad API sin cerrar la app).
+adb shell input tap 630 315; sleep 3
+adb exec-out screencap -p > "$out/9-vcf.png"
+adb shell input tap 810 640; sleep 3
+adb exec-out screencap -p > "$out/9b-teclado.png"
+adb shell input keyevent KEYCODE_BACK; sleep 2
+adb shell input keyevent KEYCODE_BACK; sleep 3
+adb exec-out screencap -p > "$out/9c-atras.png"
+if adb shell pidof "$pkg" > /dev/null; then echo "Atrás desde VCF volvió y la app sigue abierta" >> "$out/notas.txt"
+else echo "Atrás desde VCF cerró la app" >> "$out/notas.txt"; fi
 # Teléfono en inglés: la app debe cambiar sola.
 adb shell cmd locale set-app-locales "$pkg" --locales en-US || true
 adb shell am force-stop "$pkg"

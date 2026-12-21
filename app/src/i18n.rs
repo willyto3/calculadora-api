@@ -5,7 +5,7 @@
 //! ecuaciones y tablas) se dejan igual en los tres idiomas.
 
 use crate::form::FormError;
-use api_core::calculator::ReadingKind;
+use api_core::calculator::{BaseKind, ReadingKind};
 use api_core::mpms11_1::Subgroup;
 use api_core::{Group, RangeError};
 
@@ -106,6 +106,19 @@ pub struct Tr {
     pub corr_hint: &'static str,
     pub results_title: &'static str,
     pub link_problem: &'static str,
+    /// Barra de navegación entre calculadoras.
+    pub nav_aria: &'static str,
+    pub nav_api: &'static str,
+    pub nav_vcf: &'static str,
+    /// Pantalla VCF.
+    pub base_kind: &'static str,
+    pub base_value: &'static str,
+    pub use_result: &'static str,
+    pub linked_note: &'static str,
+    pub vcf_needs_base: &'static str,
+    pub vcf_results_title: &'static str,
+    /// Desplegable con las densidades a las otras bases.
+    pub other_densities: &'static str,
     pub result_bar: &'static str,
     pub see_result: &'static str,
     pub empty_hint: &'static str,
@@ -162,7 +175,7 @@ pub static ES: Tr = Tr {
     author_text: "Ingeniero químico y máster en Gerencia de Proyectos, con más de 18 años en medición, fiscalización y transferencia de custodia de hidrocarburos. También es desarrollador web full stack.",
     visit_site: "Visitar willycorzo.com",
     language_hint: "Al abrir, la app usa el idioma del dispositivo. Si lo cambias aquí, la app lo recuerda.",
-    sec1: "1. Lectura observada",
+    sec1: "Lectura observada",
     kind: "Tipo de lectura",
     group: "Grupo de producto",
     reading: "Lectura",
@@ -205,8 +218,8 @@ pub static ES: Tr = Tr {
     step4b: "Paso 4b: DR 60/60 °F",
     step4c: "Paso 4c: °API (Ec. 9)",
     step5: "Paso 5: kg/m³ a la base",
-    sec2: "2. Corrección de volumen (VCF)",
-    sec2_hint: "Con la densidad a condiciones base del resultado, para un volumen medido a otra temperatura y presión.",
+    sec2: "Corrección de volumen (VCF)",
+    sec2_hint: "Lleva a la base un volumen medido a otra temperatura y presión (MPMS 11.1 Tipos 1 y 1M).",
     liquid_t: "Temperatura del líquido",
     pressure: "Presión manométrica",
     to_base: "Llevar a la base",
@@ -216,6 +229,16 @@ pub static ES: Tr = Tr {
     notes_assumptions: "Supuestos: la lectura de hidrómetro se toma a presión atmosférica (D1298 §10). Las temperaturas se corrigen con el certificado del termómetro y, si la inicial y la final difieren más de 0,05 °C, la norma pide repetir la medición (§9). Las temperaturas en °C se pasan a °F (°F = 1,8·°C + 32) cuando la escala es °API o DR 60/60 °F.",
     notes_scope: "Fuera de alcance: GLP y LGN (MPMS 11.2.4) y los tipos 3 y 3M de MPMS 11.1. Los rangos de MPMS 11.1 son −50 a 150 °C, 0 a 1500 psig y −10 a 100 °API (crudo).",
     rd: "DR",
+    nav_aria: "Calculadoras",
+    nav_api: "Gravedad API",
+    nav_vcf: "Volumen (VCF)",
+    base_kind: "Densidad base",
+    base_value: "Valor",
+    use_result: "Usar el resultado de Gravedad API",
+    linked_note: "Tomada del resultado de Gravedad API. El cálculo usa el valor sin redondear (MPMS 11.1 §11.1.5.4); si la cambias, se usa la que escribas.",
+    vcf_needs_base: "Escribe la densidad base, o calcula una lectura en Gravedad API para usar su resultado.",
+    vcf_results_title: "Factores de corrección",
+    other_densities: "Otras densidades",
 };
 
 pub static EN: Tr = Tr {
@@ -236,7 +259,7 @@ pub static EN: Tr = Tr {
     author_text: "Chemical engineer with a master's degree in Project Management and more than 18 years in hydrocarbon measurement, fiscal metering and custody transfer. Also a full-stack web developer.",
     visit_site: "Visit willycorzo.com",
     language_hint: "On launch the app uses the device language. If you change it here, the app remembers it.",
-    sec1: "1. Observed reading",
+    sec1: "Observed reading",
     kind: "Reading type",
     group: "Product group",
     reading: "Reading",
@@ -279,8 +302,8 @@ pub static EN: Tr = Tr {
     step4b: "Step 4b: RD 60/60 °F",
     step4c: "Step 4c: °API (Eq. 9)",
     step5: "Step 5: kg/m³ at base",
-    sec2: "2. Volume correction (VCF)",
-    sec2_hint: "Using the base density from the result, for a volume measured at another temperature and pressure.",
+    sec2: "Volume correction (VCF)",
+    sec2_hint: "Corrects to base a volume measured at another temperature and pressure (MPMS 11.1 Types 1 and 1M).",
     liquid_t: "Liquid temperature",
     pressure: "Gauge pressure",
     to_base: "Correct to base",
@@ -290,6 +313,16 @@ pub static EN: Tr = Tr {
     notes_assumptions: "Assumptions: the hydrometer reading is taken at atmospheric pressure (D1298 §10). Temperatures are corrected with the thermometer certificate and, if the initial and final ones differ by more than 0.05 °C, the standard calls for repeating the measurement (§9). Temperatures in °C are converted to °F (°F = 1.8·°C + 32) when the scale is °API or RD 60/60 °F.",
     notes_scope: "Out of scope: LPG and NGL (MPMS 11.2.4) and MPMS 11.1 types 3 and 3M. MPMS 11.1 ranges are −50 to 150 °C, 0 to 1500 psig and −10 to 100 °API (crude oil).",
     rd: "RD",
+    nav_aria: "Calculators",
+    nav_api: "API gravity",
+    nav_vcf: "Volume (VCF)",
+    base_kind: "Base density",
+    base_value: "Value",
+    use_result: "Use the API gravity result",
+    linked_note: "Taken from the API gravity result. The calculation uses the unrounded value (MPMS 11.1 §11.1.5.4); if you change it, the one you enter is used.",
+    vcf_needs_base: "Enter the base density, or calculate a reading in API gravity to use its result.",
+    vcf_results_title: "Correction factors",
+    other_densities: "Other densities",
 };
 
 pub static PT: Tr = Tr {
@@ -310,7 +343,7 @@ pub static PT: Tr = Tr {
     author_text: "Engenheiro químico e mestre em Gerenciamento de Projetos, com mais de 18 anos em medição, fiscalização e transferência de custódia de hidrocarbonetos. Também é desenvolvedor web full stack.",
     visit_site: "Visitar willycorzo.com",
     language_hint: "Ao abrir, o app usa o idioma do dispositivo. Se você mudar aqui, o app lembra.",
-    sec1: "1. Leitura observada",
+    sec1: "Leitura observada",
     kind: "Tipo de leitura",
     group: "Grupo de produto",
     reading: "Leitura",
@@ -353,8 +386,8 @@ pub static PT: Tr = Tr {
     step4b: "Passo 4b: DR 60/60 °F",
     step4c: "Passo 4c: °API (Eq. 9)",
     step5: "Passo 5: kg/m³ na base",
-    sec2: "2. Correção de volume (VCF)",
-    sec2_hint: "Com a densidade nas condições base do resultado, para um volume medido a outra temperatura e pressão.",
+    sec2: "Correção de volume (VCF)",
+    sec2_hint: "Leva à base um volume medido a outra temperatura e pressão (MPMS 11.1 Tipos 1 e 1M).",
     liquid_t: "Temperatura do líquido",
     pressure: "Pressão manométrica",
     to_base: "Corrigir para a base",
@@ -364,6 +397,16 @@ pub static PT: Tr = Tr {
     notes_assumptions: "Premissas: a leitura do densímetro é feita à pressão atmosférica (D1298 §10). As temperaturas são corrigidas com o certificado do termômetro e, se a inicial e a final diferirem mais de 0,05 °C, a norma pede repetir a medição (§9). As temperaturas em °C são convertidas para °F (°F = 1,8·°C + 32) quando a escala é °API ou DR 60/60 °F.",
     notes_scope: "Fora do escopo: GLP e LGN (MPMS 11.2.4) e os tipos 3 e 3M da MPMS 11.1. As faixas da MPMS 11.1 são −50 a 150 °C, 0 a 1500 psig e −10 a 100 °API (petróleo bruto).",
     rd: "DR",
+    nav_aria: "Calculadoras",
+    nav_api: "Gravidade API",
+    nav_vcf: "Volume (VCF)",
+    base_kind: "Densidade base",
+    base_value: "Valor",
+    use_result: "Usar o resultado de Gravidade API",
+    linked_note: "Tirada do resultado de Gravidade API. O cálculo usa o valor sem arredondar (MPMS 11.1 §11.1.5.4); se você a mudar, usa-se a que você digitar.",
+    vcf_needs_base: "Informe a densidade base, ou calcule uma leitura em Gravidade API para usar o resultado.",
+    vcf_results_title: "Fatores de correção",
+    other_densities: "Outras densidades",
 };
 
 pub fn kind_label(lang: Lang, k: ReadingKind) -> &'static str {
@@ -389,6 +432,27 @@ pub fn group_label(lang: Lang, g: Group) -> &'static str {
         (Lang::Pt, Group::Crude) => "Petróleo bruto (tabelas A)",
         (Lang::Pt, Group::Product) => "Produtos refinados (tabelas B)",
         (Lang::Pt, Group::Lubricant) => "Óleos lubrificantes (tabelas D)",
+    }
+}
+
+/// Nombre de cada densidad base del VCF.
+pub fn base_kind_label(lang: Lang, k: BaseKind) -> &'static str {
+    match (lang, k) {
+        (Lang::Es, BaseKind::Api60) => "°API a 60 °F",
+        (Lang::Es, BaseKind::Rd60) => "Densidad relativa 60/60 °F",
+        (Lang::Es, BaseKind::D60) => "kg/m³ a 60 °F",
+        (Lang::Es, BaseKind::D15) => "kg/m³ a 15 °C",
+        (Lang::Es, BaseKind::D20) => "kg/m³ a 20 °C",
+        (Lang::En, BaseKind::Api60) => "°API at 60 °F",
+        (Lang::En, BaseKind::Rd60) => "Relative density 60/60 °F",
+        (Lang::En, BaseKind::D60) => "kg/m³ at 60 °F",
+        (Lang::En, BaseKind::D15) => "kg/m³ at 15 °C",
+        (Lang::En, BaseKind::D20) => "kg/m³ at 20 °C",
+        (Lang::Pt, BaseKind::Api60) => "°API a 60 °F",
+        (Lang::Pt, BaseKind::Rd60) => "Densidade relativa 60/60 °F",
+        (Lang::Pt, BaseKind::D60) => "kg/m³ a 60 °F",
+        (Lang::Pt, BaseKind::D15) => "kg/m³ a 15 °C",
+        (Lang::Pt, BaseKind::D20) => "kg/m³ a 20 °C",
     }
 }
 
@@ -451,6 +515,9 @@ pub fn error_text(lang: Lang, e: &FormError) -> String {
         (Lang::Es, FormError::MissingLiquidTemp) => "Escribe la temperatura del líquido.".into(),
         (Lang::En, FormError::MissingLiquidTemp) => "Enter the liquid temperature.".into(),
         (Lang::Pt, FormError::MissingLiquidTemp) => "Informe a temperatura do líquido.".into(),
+        (Lang::Es, FormError::MissingBaseDensity) => ES.vcf_needs_base.into(),
+        (Lang::En, FormError::MissingBaseDensity) => EN.vcf_needs_base.into(),
+        (Lang::Pt, FormError::MissingBaseDensity) => PT.vcf_needs_base.into(),
         (Lang::Es, FormError::NotANumber(s)) => {
             format!("«{s}» no es un número. Escríbelo solo con cifras, con coma o punto decimal.")
         }

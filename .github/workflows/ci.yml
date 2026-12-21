@@ -73,16 +73,20 @@ jobs:
           shot horizontal 915 412
           shot zoom-200 640 450
           shot escritorio 1280 900
-          # Con una lectura cargada: tres columnas a 1920 × 1080, el corte en 1440, dos columnas
-          # en 1366 y zoom 200 % de una pantalla de 1920 (960 px).
+          # Las dos pantallas con datos del enlace: Gravedad API y VCF (escrita y tomada del
+          # resultado), en 1920 × 1080, teléfono, oscuro, inglés, portugués y zoom 200 %.
           q='?tipo=api&valor=40&t=100&t2=100.2&ut=F&grupo=crudo'
-          URL="$q" shot 1920-claro 1920 1080
-          URL="$q" shot 1920-oscuro 1920 1080 --force-dark-mode
-          URL="$q" LENG=en-US shot 1920-ingles 1920 1080
-          URL="$q" LENG=pt-BR shot 1920-portugues 1920 1080
-          URL="$q" shot 1440-claro 1440 900
-          URL="$q" shot 1366-claro 1366 768
-          URL="$q" shot 1920-zoom-200 960 540
+          v='?pantalla=vcf&d15=865.2&t=40&ut=C&p=500&up=kpa&grupo=crudo'
+          URL="$q" shot 1920-api 1920 1080
+          URL="$v" shot 1920-vcf 1920 1080
+          URL='?pantalla=vcf' shot 1920-vcf-enlazada 1920 1080
+          URL="$v" shot 1920-vcf-oscuro 1920 1080 --force-dark-mode
+          URL="$v" LENG=en-US shot 1920-vcf-ingles 1920 1080
+          URL="$q" LENG=pt-BR shot 1920-api-portugues 1920 1080
+          URL="$q" shot 412-api 412 915
+          URL="$v" shot 412-vcf 412 915
+          URL='?pantalla=vcf' shot 412-vcf-enlazada 412 915 --force-dark-mode
+          URL="$v" shot 1920-vcf-zoom-200 960 540
           ls -la dist/web/capturas
       - uses: actions/upload-artifact@v4
         with:

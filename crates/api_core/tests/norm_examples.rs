@@ -654,3 +654,44 @@ fn averaged_temperature_is_recorded_to_one_decimal() {
     let b = calculator::observed_to_base(&ObservedInput { t: 25.1, ..base }).unwrap();
     close("ρ15 igual a una sola de 25.1 °C", a.rho15, b.rho15, 1e-12);
 }
+
+/// La pantalla VCF puede entrar con cualquier densidad base (MPMS 11.1-2004 §11.1.6.1 y
+/// §11.1.7.1). Partiendo del resultado de una lectura, cada forma de escribirla da la misma
+/// ρ60 y, por tanto, el mismo VCF.
+#[test]
+fn base_density_entries_give_the_same_rho60() {
+    use api_core::calculator::{BaseKind, rho60_from_base};
+    let r = calculator::observed_to_base(&ObservedInput {
+        kind: ReadingKind::Api,
+        value: 33.2,
+        t: 77.0,
+        t_final: None,
+        t_unit: TempUnit::F,
+        group: Group::Crude,
+        meniscus: 0.0,
+        cert_correction: 0.0,
+        thermometer_correction: 0.0,
+        glass_hydrometer: true,
+    })
+    .unwrap();
+    for (kind, x) in [
+        (BaseKind::Api60, r.api60),
+        (BaseKind::Rd60, r.dr60),
+        (BaseKind::D60, r.rho60),
+        (BaseKind::D15, r.rho15),
+        (BaseKind::D20, r.rho20),
+    ] {
+        let b = rho60_from_base(kind, x, Group::Crude).unwrap();
+        assert!(b.converged, "{kind:?}");
+        close(&format!("{kind:?}"), b.rho60, r.rho60, 1e-6);
+    }
+    // Con el valor reportado (865.2 kg/m³ a 15 °C) la ρ60 sale a 0.1 kg/m³ de la reportada.
+    let b = rho60_from_base(BaseKind::D15, 865.2, Group::Crude).unwrap();
+    close(
+        "ρ60 de 865.2 a 15 °C",
+        calculator::report::kgm3(b.rho60),
+        864.8,
+        1e-9,
+    );
+    assert!(rho60_from_base(BaseKind::Api60, -200.0, Group::Crude).is_err());
+}

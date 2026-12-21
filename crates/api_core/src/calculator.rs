@@ -215,6 +215,56 @@ pub fn observed_to_base(input: &ObservedInput) -> Result<BaseDensities> {
     })
 }
 
+/// Densidad a la base con la que se entra al VCF: las de MPMS 11.1-2004 §11.1.6.1 (Tipo 1,
+/// a 60 °F: °API, densidad relativa 60/60 °F o kg/m³) y §11.1.7.1 (Tipo 1M, kg/m³ a 15 o
+/// 20 °C).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BaseKind {
+    Api60,
+    Rd60,
+    D60,
+    D15,
+    D20,
+}
+
+/// ρ60 a partir de una densidad base.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Rho60 {
+    /// Densidad a 60 °F, kg/m³.
+    pub rho60: f64,
+    /// `false` si el paso de 15/20 °C a 60 °F no cumplió el criterio de §11.1.6.2.
+    pub converged: bool,
+}
+
+/// Lleva una densidad base a ρ60. °API y densidad relativa se convierten directo
+/// (§11.1.5.1). Una densidad a 15 o 20 °C se pasa a 60 °F como en §11.1.7.1: los cálculos
+/// métricos pasan por 60 °F, con el Tipo 2 a la temperatura de la base y 0 psig.
+pub fn rho60_from_base(kind: BaseKind, x: f64, group: Group) -> Result<Rho60> {
+    if !x.is_finite() {
+        return Err(OutOfRange(RangeError::MissingValue));
+    }
+    let direct = |rho60: f64| {
+        Ok(Rho60 {
+            rho60,
+            converged: true,
+        })
+    };
+    match kind {
+        BaseKind::Api60 if x <= -131.5 => Err(OutOfRange(RangeError::InvalidReading)),
+        BaseKind::Api60 => direct(mpms11_1::api_to_kgm3(x)),
+        BaseKind::Rd60 => direct(mpms11_1::dr_to_kgm3(x)),
+        BaseKind::D60 => direct(x),
+        BaseKind::D15 | BaseKind::D20 => {
+            let bc = if kind == BaseKind::D15 { 15.0 } else { 20.0 };
+            let r = mpms11_1::type2(x, mpms11_1::c_to_f(bc), 0.0, group, None)?;
+            Ok(Rho60 {
+                rho60: r.rho60,
+                converged: r.converged,
+            })
+        }
+    }
+}
+
 /// Entrada del VCF a condiciones de tanque o línea.
 #[derive(Debug, Clone, PartialEq)]
 pub struct VcfInput {

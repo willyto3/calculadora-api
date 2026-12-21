@@ -10,7 +10,7 @@ use api_core::Group;
 use api_core::calculator::{BaseDensities, ReadingKind, T_SPREAD_LIMIT_C};
 use api_core::d1298::Base;
 use dioxus::prelude::*;
-use form::{ObservedForm, VcfForm};
+use form::{FromResult, ObservedForm, Screen, VcfForm};
 use i18n::{Lang, n};
 
 /// Estilos en línea: llegan con el primer dibujo de la pantalla, sin esperar a cargar un
@@ -30,12 +30,16 @@ const EXTERNAL_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" f
 const CHEVRON_ICON: &str = r#"<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>"#;
 /// Flecha para volver, mismo trazo que el ícono de ayuda.
 const BACK_ICON: &str = r#"<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>"#;
-/// Avisa a Rust cada vez que cambia el historial: true si la entrada actual es la ayuda.
-const JS_LISTEN_BACK: &str = "window.addEventListener('popstate', (e) => { \
-    dioxus.send(!!(e.state && e.state.ayuda)); });";
-/// Entrada de historial para la ayuda; arriba de todo y con el foco en su título.
-const JS_OPEN_HELP: &str = "try { history.pushState({ ayuda: true }, ''); } catch (e) {} \
-    setTimeout(() => { window.scrollTo(0, 0); document.getElementById('ayuda-titulo')?.focus(); }, 0);";
+/// Íconos de la barra de navegación, mismo trazo que los demás.
+const API_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>"#;
+const VCF_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg>"#;
+/// Avisa a Rust cada vez que cambia el historial: "1|vcf" = ayuda abierta sobre la pantalla
+/// VCF; "0|api" = pantalla Gravedad API sin ayuda.
+const JS_LISTEN_BACK: &str = "window.addEventListener('popstate', (e) => { const s = e.state; \
+    dioxus.send((s && s.ayuda ? '1' : '0') + '|' + ((s && s.pantalla) || 'api')); });";
+/// Al cambiar de pantalla: arriba de todo y el foco en su título (lector de pantalla).
+const JS_SCREEN_TOP: &str = "setTimeout(() => { window.scrollTo(0, 0); \
+    document.getElementById('pantalla-titulo')?.focus({ preventScroll: true }); }, 0);";
 /// «Volver» hace lo mismo que Atrás; si no hay historial, avisa igual.
 const JS_CLOSE_HELP: &str = "if (history.state && history.state.ayuda) { history.back(); } \
     else { window.dispatchEvent(new PopStateEvent('popstate', { state: null })); }";
@@ -96,22 +100,51 @@ fn main() {
 #[component]
 pub fn App() -> Element {
     let mut obs = use_signal(ObservedForm::default);
-    let vcf = use_signal(VcfForm::default);
-    // Datos que trae la dirección (?tipo=…&valor=…): se cargan en el formulario.
+    let mut vcf = use_signal(VcfForm::default);
+    let mut screen = use_signal(|| Screen::Api);
+    // Datos que trae la dirección: `?tipo=…&valor=…` llena Gravedad API y
+    // `?pantalla=vcf&d15=…&t=…` abre la pantalla VCF con sus datos.
     let mut link_problems = use_signal(Vec::<&'static str>::new);
     use_future(move || async move {
         let q = document::eval("return location.search || '';")
             .join::<String>()
             .await
             .unwrap_or_default();
-        if let Some(d) = form::from_query(&q) {
-            obs.set(d.form);
-            link_problems.set(d.problems);
+        match form::screen_from_query(&q) {
+            Ok(Some(Screen::Vcf)) => {
+                let d = form::vcf_from_query(&q);
+                vcf.set(d.form);
+                link_problems.set(d.problems);
+                screen.set(Screen::Vcf);
+                document::eval(
+                    "try { history.replaceState({ pantalla: 'vcf' }, ''); } catch (e) {}",
+                );
+            }
+            other => {
+                let mut problems = if other.is_err() {
+                    vec!["pantalla"]
+                } else {
+                    Vec::new()
+                };
+                if let Some(d) = form::from_query(&q) {
+                    obs.set(d.form);
+                    problems.extend(d.problems);
+                }
+                link_problems.set(problems);
+            }
         }
     });
     let incomplete = obs.read().is_incomplete();
     let result = obs.read().compute();
     let group = form::group_from_key(&obs.read().group);
+    let from_result = match (&result, incomplete) {
+        (Ok(r), false) => Some(FromResult {
+            reading: form::kind_from_key(&obs.read().kind),
+            r: r.clone(),
+            group,
+        }),
+        _ => None,
+    };
     let mut lang = use_signal(|| Lang::Es);
     let mut help_open = use_signal(|| false);
     let mut theme = use_signal(|| "system".to_string());
@@ -139,10 +172,15 @@ pub fn App() -> Element {
     // navegador: todas pasan por el historial, que avisa con popstate.
     use_future(move || async move {
         let mut ev = document::eval(JS_LISTEN_BACK);
-        while let Ok(open) = ev.recv::<bool>().await {
-            help_open.set(open);
-            if !open {
+        while let Ok(state) = ev.recv::<String>().await {
+            let (help, key) = state.split_once('|').unwrap_or(("0", "api"));
+            let was_open = *help_open.peek();
+            help_open.set(help == "1");
+            screen.set(Screen::from_key(key).unwrap_or(Screen::Api));
+            if was_open && help != "1" {
                 document::eval(JS_FOCUS_HELP_BTN);
+            } else if !was_open {
+                document::eval(JS_SCREEN_TOP);
             }
         }
     });
@@ -181,7 +219,7 @@ pub fn App() -> Element {
             HelpScreen { lang, theme }
         }
         main { class: "app", hidden: help_open(),
-            if let (false, true, Ok(r)) = (incomplete, result_hidden(), &result) {
+            if let (Screen::Api, false, true, Ok(r)) = (screen(), incomplete, result_hidden(), &result) {
                 button {
                     r#type: "button",
                     class: "result-bar",
@@ -210,7 +248,7 @@ pub fn App() -> Element {
                     class: "help-btn",
                     aria_label: "{t.help}",
                     title: "{t.help}",
-                    onclick: move |_| open_help(help_open),
+                    onclick: move |_| open_help(help_open, screen()),
                     span { aria_hidden: "true", dangerous_inner_html: HELP_ICON }
                 }
             }
@@ -222,33 +260,32 @@ pub fn App() -> Element {
             // Tres columnas en el DOM, en el orden de lectura y de tabulación: datos (1),
             // resultado y corrección de volumen (2). La hoja de estilos las apila en el
             // teléfono, pone 2 debajo del resultado en dos columnas y las alinea en tres.
-            div { class: "cols",
-                div { class: "col col-obs",
-                    ObservedSection { obs, lang: l }
-                }
-                // Regiones vivas: el lector de pantalla anuncia el resultado y los errores.
-                div { class: "col col-res", aria_live: "polite",
-                    if incomplete {
-                        section { class: "card results empty",
-                            h2 { "{t.results_title}" }
-                            p { class: "hint", "{t.empty_hint}" }
+            NavBar { screen, lang: l }
+            match screen() {
+                Screen::Api => rsx! {
+                    div { class: "cols",
+                        div { class: "col",
+                            ObservedSection { obs, lang: l }
                         }
-                    } else {
-                        match &result {
-                        Ok(r) => rsx! { BaseResults { r: r.clone(), lang: l } },
-                        Err(e) => rsx! {
-                            section { class: "card error", "{i18n::error_text(l, e)}" }
-                        },
-                        }
-                    }
-                }
-                div { class: "col col-vcf", aria_live: "polite",
-                    if !incomplete {
-                        if let Ok(r) = &result {
-                            VcfSection { vcf, rho60: r.rho60, group, lang: l }
+                        // Región viva: el lector de pantalla anuncia el resultado y los errores.
+                        div { class: "col", aria_live: "polite",
+                            if incomplete {
+                                section { class: "card results empty",
+                                    h2 { "{t.results_title}" }
+                                    p { class: "hint", "{t.empty_hint}" }
+                                }
+                            } else {
+                                match &result {
+                                    Ok(r) => rsx! { BaseResults { r: r.clone(), lang: l } },
+                                    Err(e) => rsx! {
+                                        section { class: "card error", "{i18n::error_text(l, e)}" }
+                                    },
+                                }
+                            }
                         }
                     }
-                }
+                },
+                Screen::Vcf => rsx! { VcfScreen { vcf, from_result, lang: l } },
             }
         }
     }
@@ -273,7 +310,7 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
         .count();
     rsx! {
         section { class: "card",
-            h2 { "{t.sec1}" }
+            h2 { id: "pantalla-titulo", tabindex: "-1", "{t.sec1}" }
             label { "{t.kind}"
                 select {
                     value: "{f.kind}",
@@ -395,6 +432,11 @@ fn BaseResults(r: BaseDensities, lang: Lang) -> Element {
     let t = lang.tr();
     let t_used = n(lang, format!("{:.2}", r.t_used));
     let (steps, typ, no_hyc) = (t.steps_word, t.type_word, t.without_hyc);
+    let other_meta = match r.base {
+        Base::C15 => "20 °C",
+        Base::C20 => "15 °C",
+        Base::F60 => "15 °C · 20 °C",
+    };
     let route = match (r.d1298.is_some(), r.base) {
         (true, Base::F60) => format!("D1298-24 §10.4 ({steps} 1–4) + MPMS 11.1-2004 §11.1.6.2"),
         (true, _) => format!("D1298-24 §10.4 ({steps} 1–3, 5) + MPMS 11.1-2004 §11.1.7.2"),
@@ -408,14 +450,37 @@ fn BaseResults(r: BaseDensities, lang: Lang) -> Element {
                 span { class: "value", "{n(lang, form::fmt_api(r.api60))}" }
                 span { class: "unit-label", " °API" }
             }
+            // A la vista: lo que es a 60 °F y, si la lectura es en kg/m³ a 15 o 20 °C, la
+            // densidad a esa base. Las demás bases van en un desplegable.
             dl {
                 dt { "{t.t_used}" } dd { "{t_used} {form::base_temp_unit(r.base)}" }
                 dt { "{t.dr60}" } dd { "{n(lang, form::fmt_dr(r.dr60))}" }
-                dt { "{t.density_at} 15 °C" } dd { "{n(lang, form::fmt_kgm3(r.rho15))} kg/m³" }
-                dt { "{t.density_at} 20 °C" } dd { "{n(lang, form::fmt_kgm3(r.rho20))} kg/m³" }
+                if r.base == Base::C15 {
+                    dt { "{t.density_at} 15 °C" } dd { "{n(lang, form::fmt_kgm3(r.rho15))} kg/m³" }
+                }
+                if r.base == Base::C20 {
+                    dt { "{t.density_at} 20 °C" } dd { "{n(lang, form::fmt_kgm3(r.rho20))} kg/m³" }
+                }
                 dt { "{t.density_at} 60 °F" } dd { "{n(lang, form::fmt_kgm3(r.rho60))} kg/m³" }
                 dt { "{t.vcf_observed} {r.base.label()}" } dd { "{n(lang, form::fmt_factor(r.vcf_observed_rounded))}" }
                 dt { "{t.subgroup_mpms}" } dd { "{i18n::subgroup_label(lang, r.subgroup)}" }
+            }
+            details { class: "other-densities",
+                summary {
+                    span { class: "disc-text",
+                        span { class: "disc-title", "{t.other_densities}" }
+                        span { class: "disc-meta", "{other_meta}" }
+                    }
+                    span { class: "chevron", aria_hidden: "true", dangerous_inner_html: CHEVRON_ICON }
+                }
+                dl {
+                    if r.base != Base::C15 {
+                        dt { "{t.density_at} 15 °C" } dd { "{n(lang, form::fmt_kgm3(r.rho15))} kg/m³" }
+                    }
+                    if r.base != Base::C20 {
+                        dt { "{t.density_at} 20 °C" } dd { "{n(lang, form::fmt_kgm3(r.rho20))} kg/m³" }
+                    }
+                }
             }
             if let Some(d) = r.t_spread_c.filter(|d| *d > T_SPREAD_LIMIT_C + 1e-9) {
                 p { class: "warn", "{i18n::spread_warning(lang, d)}" }
@@ -457,89 +522,220 @@ fn BaseResults(r: BaseDensities, lang: Lang) -> Element {
     }
 }
 
-/// Sección 2: VCF para llevar un volumen medido a t y P a la base.
+/// Pantalla VCF: lleva a la base un volumen medido a t y P (MPMS 11.1-2004 §11.1.6.1,
+/// Tipo 1, y §11.1.7.1, Tipo 1M). Entra con una densidad base escrita (°API, densidad
+/// relativa o kg/m³ a 60 °F, 15 °C o 20 °C) o con el resultado de Gravedad API.
 #[component]
-fn VcfSection(vcf: Signal<VcfForm>, rho60: f64, group: Group, lang: Lang) -> Element {
+fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) -> Element {
     let t = lang.tr();
     let f = vcf.read().clone();
-    let res = f.compute(rho60, group);
+    let res = f.compute(from_result.as_ref());
+    let linked = f.linked && from_result.is_some();
+    // Lo que muestran los campos de densidad: el resultado (enlazado) o lo escrito.
+    let (kind, value, group) = match (&from_result, linked) {
+        (Some(fr), true) => {
+            let (k, v, g) = fr.shown();
+            (k.to_string(), n(lang, v), g.to_string())
+        }
+        _ => (f.kind.clone(), f.value.clone(), f.group.clone()),
+    };
     let base = form::base_from_key(&f.base);
     let typ = t.type_word;
     let cite = match base {
         Base::F60 => format!("MPMS 11.1-2004 §11.1.6.1 ({typ} 1)"),
         _ => format!("MPMS 11.1-2004 §11.1.7.1 ({typ} 1M)"),
     };
+    let fr1 = from_result.clone();
+    let fr2 = from_result.clone();
+    let fr3 = from_result.clone();
     rsx! {
-        section { class: "card",
-            h2 { "{t.sec2}" }
-            p { class: "hint", "{t.sec2_hint}" }
-            div { class: "row",
-                label { "{t.liquid_t}"
-                    div { class: "unit",
-                        input {
-                            r#type: "text",
-                            inputmode: "decimal",
-                            value: "{f.t}",
-                            oninput: move |e| vcf.write().t = e.value(),
+        div { class: "cols",
+            div { class: "col",
+                section { class: "card",
+                    h2 { id: "pantalla-titulo", tabindex: "-1", "{t.sec2}" }
+                    p { class: "hint", "{t.sec2_hint}" }
+                    div { class: "row",
+                        label { "{t.base_kind}"
+                            select {
+                                value: "{kind}",
+                                onchange: move |e| {
+                                    let mut w = vcf.write();
+                                    w.unlink(fr1.as_ref());
+                                    w.kind = e.value();
+                                },
+                                for (k, b) in form::BASE_KINDS {
+                                    option { value: k, selected: k == kind, "{i18n::base_kind_label(lang, b)}" }
+                                }
+                            }
                         }
+                        label { "{t.base_value}"
+                            input {
+                                r#type: "text",
+                                inputmode: "decimal",
+                                value: "{value}",
+                                oninput: move |e| {
+                                    let mut w = vcf.write();
+                                    w.unlink(fr2.as_ref());
+                                    w.value = e.value();
+                                },
+                            }
+                        }
+                    }
+                    label { "{t.group}"
                         select {
-                            value: "{f.t_unit}",
-                            onchange: move |e| vcf.write().t_unit = e.value(),
-                            option { value: "C", selected: f.t_unit == "C", "°C" }
-                            option { value: "F", selected: f.t_unit == "F", "°F" }
+                            value: "{group}",
+                            onchange: move |e| {
+                                let mut w = vcf.write();
+                                w.unlink(fr3.as_ref());
+                                w.group = e.value();
+                            },
+                            for g in Group::ALL {
+                                option { value: form::group_key(g), selected: form::group_key(g) == group, "{i18n::group_label(lang, g)}" }
+                            }
                         }
                     }
-                }
-                label { "{t.pressure}"
-                    div { class: "unit",
-                        input {
-                            r#type: "text",
-                            inputmode: "decimal",
-                            value: "{f.p}",
-                            oninput: move |e| vcf.write().p = e.value(),
+                    if linked {
+                        p { class: "hint", "{t.linked_note}" }
+                    } else if from_result.is_some() {
+                        button {
+                            r#type: "button",
+                            class: "link-btn",
+                            onclick: move |_| vcf.write().linked = true,
+                            "{t.use_result}"
                         }
+                    }
+                    div { class: "row",
+                        label { "{t.liquid_t}"
+                            div { class: "unit",
+                                input {
+                                    r#type: "text",
+                                    inputmode: "decimal",
+                                    value: "{f.t}",
+                                    oninput: move |e| vcf.write().t = e.value(),
+                                }
+                                select {
+                                    value: "{f.t_unit}",
+                                    onchange: move |e| vcf.write().t_unit = e.value(),
+                                    option { value: "C", selected: f.t_unit == "C", "°C" }
+                                    option { value: "F", selected: f.t_unit == "F", "°F" }
+                                }
+                            }
+                        }
+                        label { "{t.pressure}"
+                            div { class: "unit",
+                                input {
+                                    r#type: "text",
+                                    inputmode: "decimal",
+                                    value: "{f.p}",
+                                    oninput: move |e| vcf.write().p = e.value(),
+                                }
+                                select {
+                                    value: "{f.p_unit}",
+                                    onchange: move |e| vcf.write().p_unit = e.value(),
+                                    option { value: "kpa", selected: f.p_unit == "kpa", "kPa" }
+                                    option { value: "psig", selected: f.p_unit == "psig", "psig" }
+                                    option { value: "bar", selected: f.p_unit == "bar", "bar" }
+                                }
+                            }
+                        }
+                    }
+                    label { "{t.to_base}"
                         select {
-                            value: "{f.p_unit}",
-                            onchange: move |e| vcf.write().p_unit = e.value(),
-                            option { value: "kpa", selected: f.p_unit == "kpa", "kPa" }
-                            option { value: "psig", selected: f.p_unit == "psig", "psig" }
-                            option { value: "bar", selected: f.p_unit == "bar", "bar" }
+                            value: "{f.base}",
+                            onchange: move |e| vcf.write().base = e.value(),
+                            option { value: "15C", selected: f.base == "15C", "15 °C" }
+                            option { value: "60F", selected: f.base == "60F", "60 °F" }
+                            option { value: "20C", selected: f.base == "20C", "20 °C" }
                         }
                     }
                 }
             }
-            label { "{t.to_base}"
-                select {
-                    value: "{f.base}",
-                    onchange: move |e| vcf.write().base = e.value(),
-                    option { value: "15C", selected: f.base == "15C", "15 °C" }
-                    option { value: "60F", selected: f.base == "60F", "60 °F" }
-                    option { value: "20C", selected: f.base == "20C", "20 °C" }
-                }
-            }
-            if f.t.trim().is_empty() {
-                p { class: "hint", "{t.vcf_hint}" }
-            } else {
-            match res {
-                Ok(v) => rsx! {
-                    dl { class: "factors",
-                        dt { "CTL" } dd { "{n(lang, form::fmt_factor(v.ctl))}" }
-                        dt { "CPL" } dd { "{n(lang, form::fmt_factor(v.cpl))}" }
-                        dt { "CTPL (VCF)" } dd { class: "strong", "{n(lang, form::fmt_factor(v.ctpl_rounded))}" }
+            div { class: "col", aria_live: "polite",
+                section { class: "card results", id: "resultado-vcf",
+                    h2 { "{t.vcf_results_title}" }
+                    if f.t.trim().is_empty() {
+                        p { class: "hint", "{t.vcf_hint}" }
+                    } else {
+                        match res {
+                            Ok(v) => rsx! {
+                                dl { class: "factors",
+                                    dt { "CTL" } dd { "{n(lang, form::fmt_factor(v.vcf.ctl))}" }
+                                    dt { "CPL" } dd { "{n(lang, form::fmt_factor(v.vcf.cpl))}" }
+                                    dt { "CTPL (VCF)" } dd { class: "strong", "{n(lang, form::fmt_factor(v.vcf.ctpl_rounded))}" }
+                                }
+                                if !v.converged {
+                                    p { class: "warn", "{t.not_converged}" }
+                                }
+                                p { class: "cite", "{t.calc}: {cite}, {t.subgroup_word} {i18n::subgroup_label(lang, v.vcf.subgroup)}. {t.vcf_rounding}" }
+                            },
+                            Err(form::FormError::MissingBaseDensity) => rsx! { p { class: "hint", "{t.vcf_needs_base}" } },
+                            Err(e) => rsx! { p { class: "error", "{i18n::error_text(lang, &e)}" } },
+                        }
                     }
-                    p { class: "cite", "{t.calc}: {cite}, {t.subgroup_word} {i18n::subgroup_label(lang, v.subgroup)}. {t.vcf_rounding}" }
-                },
-                Err(e) => rsx! { p { class: "error", "{i18n::error_text(lang, &e)}" } },
-            }
+                }
             }
         }
     }
 }
 
 /// Abre la pantalla de ayuda y deja una entrada en el historial, para que Atrás la cierre.
-fn open_help(mut help_open: Signal<bool>) {
+fn open_help(mut help_open: Signal<bool>, screen: Screen) {
     help_open.set(true);
-    document::eval(JS_OPEN_HELP);
+    let k = screen.key();
+    document::eval(&format!(
+        "try {{ history.pushState({{ ayuda: true, pantalla: '{k}', pushed: true }}, ''); }} catch (e) {{}} \
+         setTimeout(() => {{ window.scrollTo(0, 0); document.getElementById('ayuda-titulo')?.focus(); }}, 0);"
+    ));
+}
+
+/// Cambia de pantalla. Ir a una calculadora deja una entrada en el historial, para que el
+/// botón Atrás de Android o del navegador vuelva a Gravedad API; volver a Gravedad API desde
+/// la barra hace lo mismo que Atrás. Lo escrito en cada pantalla se conserva: los
+/// formularios viven en `App`, no en la pantalla.
+fn go_to(mut screen: Signal<Screen>, to: Screen) {
+    if screen() == to {
+        return;
+    }
+    screen.set(to);
+    let k = to.key();
+    let js = if to == Screen::Api {
+        "const s = history.state; \
+         if (s && s.pushed) { history.back(); } \
+         else { try { history.replaceState({ pantalla: 'api' }, ''); } catch (e) {} }"
+            .to_string()
+    } else {
+        format!(
+            "const s = history.state; try {{ \
+               if (s && s.pushed) {{ history.replaceState({{ pantalla: '{k}', pushed: true }}, ''); }} \
+               else {{ history.pushState({{ pantalla: '{k}', pushed: true }}, ''); }} }} catch (e) {{}}"
+        )
+    };
+    document::eval(&format!("{js} {JS_SCREEN_TOP}"));
+}
+
+/// Barra de navegación entre calculadoras: una pestaña por pantalla, en una fila que se
+/// desliza de lado cuando no caben (así entran más calculadoras del capítulo 11 sin
+/// rehacerla). Queda fija arriba al bajar, en el teléfono y en pantalla ancha.
+#[component]
+fn NavBar(screen: Signal<Screen>, lang: Lang) -> Element {
+    let t = lang.tr();
+    let current = screen();
+    rsx! {
+        nav { class: "modules", aria_label: "{t.nav_aria}",
+            for s in Screen::ALL {
+                button {
+                    r#type: "button",
+                    class: if s == current { "mod-tab on" } else { "mod-tab" },
+                    aria_current: if s == current { "page" } else { "false" },
+                    onclick: move |_| go_to(screen, s),
+                    span { class: "mod-icon", aria_hidden: "true",
+                        dangerous_inner_html: match s { Screen::Api => API_ICON, Screen::Vcf => VCF_ICON },
+                    }
+                    span { match s { Screen::Api => t.nav_api, Screen::Vcf => t.nav_vcf } }
+                }
+            }
+        }
+    }
 }
 
 /// Pantalla de ayuda: idioma, notas del cálculo y versión. Ocupa toda la pantalla y se
@@ -639,10 +835,16 @@ mod tests {
             let r = obs.read().compute().unwrap();
             let lang_sig = use_signal(|| lang);
             let theme = use_signal(|| "system".to_string());
+            let screen = use_signal(|| Screen::Api);
             rsx! {
                 ObservedSection { obs, lang }
                 BaseResults { r: r.clone(), lang }
-                VcfSection { vcf, rho60: r.rho60, group: Group::Crude, lang }
+                VcfScreen {
+                    vcf,
+                    from_result: Some(FromResult { reading: ReadingKind::Api, r: r.clone(), group: Group::Crude }),
+                    lang,
+                }
+                NavBar { screen, lang }
                 HelpScreen { lang: lang_sig, theme }
             }
         }
@@ -741,7 +943,11 @@ mod tests {
         assert!(html.contains("Calculadora API"));
         assert!(html.contains("32,0"), "falta 32,0 °API en:\n{html}");
         assert!(html.contains("0,8657"));
-        assert!(html.contains("CTPL (VCF)"));
+        // Abre en Gravedad API: la barra lleva a VCF, que no se dibuja hasta elegirla.
+        assert!(!html.contains("CTPL (VCF)"));
+        assert!(html.contains("aria-current=\"page\""));
+        assert!(html.contains("Volumen (VCF)"));
+        assert!(html.contains("Otras densidades"));
         assert!(html.contains("Certificado del termómetro"));
         assert!(html.contains("Temperatura usada"));
         assert!(html.contains("Logo API Gravity"), "falta el logo");
