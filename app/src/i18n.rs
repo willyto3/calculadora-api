@@ -554,6 +554,24 @@ fn range_text(lang: Lang, e: &RangeError) -> String {
             },
             Check::Reading,
         ),
+        RangeError::Rho60Limit { limit, group } => {
+            let l = num(*limit);
+            let g = group_label(lang, *group);
+            (
+                match lang {
+                    Lang::Es => format!(
+                        "la densidad a 60 °F quedaría fuera del rango del grupo {g} (límite {l} kg/m³, API MPMS 11.1 §11.1.6.2)"
+                    ),
+                    Lang::En => format!(
+                        "the density at 60 °F would fall outside the range of group {g} (limit {l} kg/m³, API MPMS 11.1 §11.1.6.2)"
+                    ),
+                    Lang::Pt => format!(
+                        "a densidade a 60 °F ficaria fora da faixa do grupo {g} (limite {l} kg/m³, API MPMS 11.1 §11.1.6.2)"
+                    ),
+                },
+                Check::ReadingAndGroup,
+            )
+        }
         RangeError::Rho60 { rho } => {
             let r = num(*rho);
             (
@@ -630,6 +648,18 @@ mod tests {
             error_text(Lang::En, &FormError::NotANumber("x".into())),
             "“x” is not a number. Use digits only, with a decimal point or comma."
         );
+    }
+
+    #[test]
+    fn clipped_rho60_names_the_group_limit() {
+        let e = FormError::Range(OutOfRange(RangeError::Rho60Limit {
+            limit: 800.9,
+            group: Group::Lubricant,
+        }));
+        let es = error_text(Lang::Es, &e);
+        assert!(es.contains("límite 800,9 kg/m³"), "{es}");
+        assert!(!es.contains("ρ60 = 800,9"), "{es}");
+        assert!(error_text(Lang::En, &e).contains("limit 800.9 kg/m³"));
     }
 
     #[test]

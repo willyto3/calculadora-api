@@ -218,7 +218,11 @@ fn type2_clipped_rho60_is_an_error() {
     // Lubricante: 714.3 kg/m³ observados a 97.4 °F llevaría ρ60 por debajo de 800.9 kg/m³.
     let r = m::type2(714.3, 97.4, 0.0, Group::Lubricant, None);
     assert!(
-        matches!(r, Err(m::OutOfRange(m::RangeError::Rho60 { .. }))),
+        matches!(
+            r,
+            Err(m::OutOfRange(m::RangeError::Rho60Limit { limit, group: Group::Lubricant }))
+                if limit == 800.9
+        ),
         "se esperaba error de rango, salió {r:?}"
     );
     // Un caso normal del mismo grupo sigue convergiendo.

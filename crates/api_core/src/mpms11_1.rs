@@ -66,6 +66,9 @@ pub enum RangeError {
     Alpha60,
     /// ρ60 fuera de rango al terminar la iteración del Tipo 2.
     Rho60 { rho: f64 },
+    /// La iteración del Tipo 2 empuja ρ60 más allá del rango del grupo (§11.1.6.2 pasos 6
+    /// y 7). `limit` es el límite del grupo que se alcanzó, no una densidad calculada.
+    Rho60Limit { limit: f64, group: Group },
 }
 
 impl fmt::Display for RangeError {
@@ -92,6 +95,11 @@ impl fmt::Display for RangeError {
             ),
             RangeError::Alpha60 => write!(f, "α60 fuera de 230×10⁻⁶ a 930×10⁻⁶ 1/°F"),
             RangeError::Rho60 { rho } => write!(f, "ρ60 = {rho} kg/m³ fuera de rango"),
+            RangeError::Rho60Limit { limit, group } => write!(
+                f,
+                "ρ60 quedaría fuera del rango del grupo {} (límite {limit} kg/m³), §11.1.6.2",
+                group.label()
+            ),
         }
     }
 }
@@ -465,7 +473,13 @@ pub fn type2(
     if !converged {
         let residual = (rho_obs - rho * factors.ctpl).abs();
         if residual > MAX_RESIDUAL_UNCONVERGED {
-            return Err(OutOfRange(RangeError::Rho60 { rho }));
+            // ρ60 quedó recortado a uno de los límites del grupo.
+            let limit = if (rho - lo).abs() <= (rho - hi).abs() {
+                lo
+            } else {
+                hi
+            };
+            return Err(OutOfRange(RangeError::Rho60Limit { limit, group }));
         }
     }
     Ok(Type2 {
