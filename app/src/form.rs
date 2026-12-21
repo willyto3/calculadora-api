@@ -212,6 +212,41 @@ impl Screen {
     }
 }
 
+/// Letra de las tablas de MPMS 11.1 por grupo: A crudo, B productos, D lubricantes.
+fn table_letter(g: Group) -> char {
+    match g {
+        Group::Crude => 'A',
+        Group::Product => 'B',
+        Group::Lubricant => 'D',
+    }
+}
+
+/// Tabla histórica de MPMS 11.1-2004 (§11.1.3.7) para una lectura llevada a la base:
+/// 5 (°API), 23 (DR), 53 (kg/m³ a 15 °C) o 59 (kg/m³ a 20 °C) (Tipos 2 y 2M).
+pub fn table_api(kind: ReadingKind, g: Group) -> String {
+    let n = match kind {
+        ReadingKind::Api => 5,
+        ReadingKind::RelativeDensity => 23,
+        ReadingKind::Density15 => 53,
+        ReadingKind::Density20 => 59,
+    };
+    format!("{n}{}", table_letter(g))
+}
+
+/// Tabla para el VCF desde una densidad base (Tipos 1 y 1M): 6 (°API a 60 °F), 24 (DR
+/// 60/60 °F), 54 (15 °C) o 60 (20 °C), solo cuando la base del volumen es la misma de la
+/// densidad. Otra combinación (p. ej. °API llevado a 15 °C) no tiene tabla: `None`.
+pub fn table_vcf(kind_key: &str, base: Base, g: Group) -> Option<String> {
+    let n = match (kind_key, base) {
+        ("api", Base::F60) => 6,
+        ("dr", Base::F60) => 24,
+        ("d15", Base::C15) => 54,
+        ("d20", Base::C20) => 60,
+        _ => return None,
+    };
+    Some(format!("{n}{}", table_letter(g)))
+}
+
 /// Claves de la densidad base del VCF, con los mismos nombres que el programa de la skill
 /// (`vcf --api | --dr | --d60 | --d15 | --d20`).
 pub const BASE_KINDS: [(&str, BaseKind); 5] = [
@@ -465,14 +500,9 @@ pub fn from_query(query: &str) -> Option<LinkData> {
                 }
                 ok
             }
-            ("sin-vidrio", Some(v)) => match v.as_str() {
-                "1" => {
-                    form.glass = false;
-                    true
-                }
-                "0" => true,
-                _ => false,
-            },
+            // La pantalla Gravedad API es D1298, solo hidrómetro de vidrio: sin-vidrio=1 se
+            // reporta (y no se calcula) en lugar de calcular otra cosa sin avisar.
+            ("sin-vidrio", Some(v)) => v == "0",
             (field, Some(v)) => {
                 // Números: se aceptan como los escribiría una persona (coma o punto).
                 let ok = v.chars().count() <= 24 && parse_num(&v).is_some();
@@ -768,6 +798,33 @@ mod tests {
         );
     }
 
+    /// Tablas históricas de MPMS 11.1-2004 §11.1.3.7 por cálculo y grupo.
+    #[test]
+    fn mpms_table_names() {
+        assert_eq!(table_api(ReadingKind::Api, Group::Crude), "5A");
+        assert_eq!(table_api(ReadingKind::Density15, Group::Product), "53B");
+        assert_eq!(table_api(ReadingKind::Density20, Group::Lubricant), "59D");
+        assert_eq!(table_api(ReadingKind::RelativeDensity, Group::Crude), "23A");
+        assert_eq!(
+            table_vcf("api", Base::F60, Group::Crude).as_deref(),
+            Some("6A")
+        );
+        assert_eq!(
+            table_vcf("dr", Base::F60, Group::Product).as_deref(),
+            Some("24B")
+        );
+        assert_eq!(
+            table_vcf("d15", Base::C15, Group::Crude).as_deref(),
+            Some("54A")
+        );
+        assert_eq!(
+            table_vcf("d20", Base::C20, Group::Lubricant).as_deref(),
+            Some("60D")
+        );
+        assert_eq!(table_vcf("api", Base::C15, Group::Crude), None);
+        assert_eq!(table_vcf("d60", Base::F60, Group::Crude), None);
+    }
+
     #[test]
     fn vcf_link_opens_the_vcf_screen() {
         let q = "?pantalla=vcf&d15=865.2&t=40&ut=C&p=500&up=kpa&grupo=crudo&base=15c";
@@ -796,7 +853,7 @@ mod tests {
     fn link_accepts_all_names_and_ignores_unknown() {
         let d = from_query(
             "tipo=d15&valor=858%2C29&t=25&t2=25.2&ut=c&grupo=producto&menisco=0&cert-hidrometro=0.1\
-             &cert-termometro=-0.05&sin-vidrio=1&otro=<b>x</b>",
+             &cert-termometro=-0.05&sin-vidrio=0&otro=<b>x</b>",
         )
         .unwrap();
         assert!(d.problems.is_empty(), "{:?}", d.problems);
@@ -807,9 +864,17 @@ mod tests {
         );
         assert_eq!(
             (f.t2.as_str(), f.group.as_str(), f.glass),
-            ("25.2", "producto", false)
+            ("25.2", "producto", true)
         );
         assert_eq!((f.cert.as_str(), f.therm.as_str()), ("0.1", "-0.05"));
+    }
+
+    /// sin-vidrio=1 ya no calcula en Gravedad API (solo D1298, vidrio): se reporta.
+    #[test]
+    fn link_without_glass_is_reported_not_computed() {
+        let d = from_query("?tipo=api&valor=40&t=100&ut=F&grupo=crudo&sin-vidrio=1").unwrap();
+        assert_eq!(d.problems, vec!["sin-vidrio"]);
+        assert!(d.form.glass && d.form.is_incomplete());
     }
 
     #[test]

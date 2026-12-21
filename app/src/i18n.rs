@@ -97,7 +97,8 @@ pub struct Tr {
     pub unit: &'static str,
     pub unit_aria: &'static str,
     pub temps_hint: &'static str,
-    pub glass: &'static str,
+    /// Aviso de un enlace con sin-vidrio=1: esta pantalla es solo D1298 (vidrio).
+    pub glass_only: &'static str,
     pub corrections: &'static str,
     pub optional: &'static str,
     pub meniscus: &'static str,
@@ -119,6 +120,12 @@ pub struct Tr {
     pub vcf_results_title: &'static str,
     /// Desplegable con las densidades a las otras bases.
     pub other_densities: &'static str,
+    /// Botón del resultado que lleva a la pantalla VCF con ese resultado.
+    pub send_to_vcf: &'static str,
+    /// Notas de la tabla de MPMS 11.1 en las líneas de cálculo.
+    pub table_word: &'static str,
+    pub table_no_glass: &'static str,
+    pub table_ctl_only: &'static str,
     /// Pasos sin hidrómetro de vidrio.
     pub steps_meta_direct: &'static str,
     pub observed_kgm3: &'static str,
@@ -192,7 +199,7 @@ pub static ES: Tr = Tr {
     unit: "Unidad",
     unit_aria: "Unidad de temperatura",
     temps_hint: "Si escribes la temperatura final, se usa el promedio de las dos (D1298 §10).",
-    glass: "Hidrómetro de vidrio (corrección HYC, D1298 §10)",
+    glass_only: "Esta pantalla es ASTM D1298, solo para hidrómetro de vidrio, y el enlace pide un cálculo sin vidrio (sin-vidrio=1): no se calcula. El densímetro digital tendrá su propia calculadora.",
     corrections: "Correcciones de menisco y/o certificados",
     optional: "opcional",
     meniscus: "Menisco",
@@ -252,6 +259,10 @@ pub static ES: Tr = Tr {
     rho60_type2: "ρ60, kg/m³ (MPMS 11.1 §11.1.6.2, Tipo 2)",
     rho60_metric: "ρ60, kg/m³ (MPMS 11.1 §11.1.3.6)",
     api_from_rho60: "°API desde ρ60 (MPMS 11.1 §11.1.5.1)",
+    send_to_vcf: "Calcular VCF con este resultado",
+    table_word: "Tabla",
+    table_no_glass: "como en MPMS 11.1-2004, sin la corrección del vidrio, que va aparte por D1298 §10",
+    table_ctl_only: "para el CTL; la tabla es solo de temperatura y el CPL sale de MPMS 11.1",
 };
 
 pub static EN: Tr = Tr {
@@ -282,7 +293,7 @@ pub static EN: Tr = Tr {
     unit: "Unit",
     unit_aria: "Temperature unit",
     temps_hint: "If you enter the final temperature, the average of both is used (D1298 §10).",
-    glass: "Glass hydrometer (HYC correction, D1298 §10)",
+    glass_only: "This screen is ASTM D1298, for glass hydrometers only, and the link asks for a calculation without glass (sin-vidrio=1): it is not calculated. Digital density meters will have their own calculator.",
     corrections: "Meniscus and/or certificate corrections",
     optional: "optional",
     meniscus: "Meniscus",
@@ -342,6 +353,10 @@ pub static EN: Tr = Tr {
     rho60_type2: "ρ60, kg/m³ (MPMS 11.1 §11.1.6.2, Type 2)",
     rho60_metric: "ρ60, kg/m³ (MPMS 11.1 §11.1.3.6)",
     api_from_rho60: "°API from ρ60 (MPMS 11.1 §11.1.5.1)",
+    send_to_vcf: "Calculate VCF with this result",
+    table_word: "Table",
+    table_no_glass: "as in MPMS 11.1-2004, without the glass correction, which is applied separately by D1298 §10",
+    table_ctl_only: "for CTL; the table covers temperature only and CPL comes from MPMS 11.1",
 };
 
 pub static PT: Tr = Tr {
@@ -372,7 +387,7 @@ pub static PT: Tr = Tr {
     unit: "Unidade",
     unit_aria: "Unidade de temperatura",
     temps_hint: "Se informar a temperatura final, usa-se a média das duas (D1298 §10).",
-    glass: "Densímetro de vidro (correção HYC, D1298 §10)",
+    glass_only: "Esta tela é ASTM D1298, só para densímetro de vidro, e o link pede um cálculo sem vidro (sin-vidrio=1): não se calcula. O densímetro digital terá sua própria calculadora.",
     corrections: "Correções de menisco e/ou certificados",
     optional: "opcional",
     meniscus: "Menisco",
@@ -432,6 +447,10 @@ pub static PT: Tr = Tr {
     rho60_type2: "ρ60, kg/m³ (MPMS 11.1 §11.1.6.2, Tipo 2)",
     rho60_metric: "ρ60, kg/m³ (MPMS 11.1 §11.1.3.6)",
     api_from_rho60: "°API a partir de ρ60 (MPMS 11.1 §11.1.5.1)",
+    send_to_vcf: "Calcular VCF com este resultado",
+    table_word: "Tabela",
+    table_no_glass: "como na MPMS 11.1-2004, sem a correção do vidro, aplicada à parte pela D1298 §10",
+    table_ctl_only: "para o CTL; a tabela é só de temperatura e o CPL vem da MPMS 11.1",
 };
 
 pub fn kind_label(lang: Lang, k: ReadingKind) -> &'static str {
@@ -458,6 +477,32 @@ pub fn group_label(lang: Lang, g: Group) -> &'static str {
         (Lang::Pt, Group::Product) => "Produtos refinados (tabelas B)",
         (Lang::Pt, Group::Lubricant) => "Óleos lubrificantes (tabelas D)",
     }
+}
+
+/// Grupo en los desplegables: con la tabla de MPMS 11.1 que corresponde al cálculo que se
+/// está haciendo (p. ej. "Crudo (tabla 6A)"), o con la familia ("tablas A") si la
+/// combinación no corresponde a una tabla.
+pub fn group_option(lang: Lang, g: Group, table: Option<&str>) -> String {
+    let Some(tb) = table else {
+        return group_label(lang, g).to_string();
+    };
+    let name = match (lang, g) {
+        (Lang::Es, Group::Crude) => "Crudo",
+        (Lang::Es, Group::Product) => "Productos refinados",
+        (Lang::Es, Group::Lubricant) => "Aceites lubricantes",
+        (Lang::En, Group::Crude) => "Crude oil",
+        (Lang::En, Group::Product) => "Refined products",
+        (Lang::En, Group::Lubricant) => "Lubricating oils",
+        (Lang::Pt, Group::Crude) => "Petróleo bruto",
+        (Lang::Pt, Group::Product) => "Produtos refinados",
+        (Lang::Pt, Group::Lubricant) => "Óleos lubrificantes",
+    };
+    let word = match lang {
+        Lang::Es => "tabla",
+        Lang::En => "Table",
+        Lang::Pt => "tabela",
+    };
+    format!("{name} ({word} {tb})")
 }
 
 /// Nombre de cada densidad base del VCF.

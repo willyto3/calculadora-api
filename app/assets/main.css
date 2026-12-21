@@ -350,6 +350,7 @@ p.error {
 .mod-tab:focus-visible { outline-offset: -2px; }
 .mod-icon svg { display: block; }
 .other-densities { margin-top: var(--space-2); }
+.send-vcf { width: 100%; justify-content: center; margin-top: var(--space-3); font: inherit; font-weight: 600; background: transparent; cursor: pointer; }
 /* Pantalla VCF: aire entre la nota o el botón del resultado y el campo que sigue. */
 .vcf-in > .hint { margin-bottom: var(--space-3); }
 .vcf-in > .link-btn { margin: var(--space-1) 0 var(--space-4); font: inherit; font-weight: 500; background: transparent; cursor: pointer; }

@@ -182,7 +182,7 @@ el programa de la skill. Ejemplo: `?tipo=api&valor=40&t=100&ut=F&grupo=crudo` mu
 | `ut` | `F` o `C` |
 | `grupo` | `crudo`, `producto`, `lubricante` |
 | `menisco`, `cert-hidrometro`, `cert-termometro` | números con signo |
-| `sin-vidrio` | `1` (sin corrección HYC) o `0` |
+| `sin-vidrio` | `0`. Con `1` la página avisa que Gravedad API es solo D1298 (hidrómetro de vidrio) y no calcula |
 
 Los parámetros desconocidos se ignoran. Si alguno trae un valor que no sirve, la página lo nombra
 en un aviso y deja la lectura vacía en lugar de calcular otra cosa.

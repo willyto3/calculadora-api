@@ -192,6 +192,14 @@ pub fn App() -> Element {
     });
     let l = lang();
     let t = l.tr();
+    // Parámetros del enlace que no se pudieron usar; sin-vidrio=1 tiene su propio aviso.
+    let other_problems = link_problems
+        .read()
+        .iter()
+        .filter(|p| **p != "sin-vidrio")
+        .copied()
+        .collect::<Vec<_>>()
+        .join(", ");
     // El valor de ejemplo se muestra con el separador decimal del idioma.
     let mut obs_w = obs;
     use_effect(move || {
@@ -254,12 +262,14 @@ pub fn App() -> Element {
             }
             if !link_problems.read().is_empty() {
                 p { class: "warn", role: "alert",
-                    "{t.link_problem}: {link_problems.read().join(\", \")}."
+                    if link_problems.read().contains(&"sin-vidrio") {
+                        "{t.glass_only} "
+                    }
+                    if !other_problems.is_empty() {
+                        "{t.link_problem}: {other_problems}."
+                    }
                 }
             }
-            // Tres columnas en el DOM, en el orden de lectura y de tabulación: datos (1),
-            // resultado y corrección de volumen (2). La hoja de estilos las apila en el
-            // teléfono, pone 2 debajo del resultado en dos columnas y las alinea en tres.
             NavBar { screen, lang: l }
             match screen() {
                 Screen::Api => rsx! {
@@ -276,7 +286,17 @@ pub fn App() -> Element {
                                 }
                             } else {
                                 match &result {
-                                    Ok(r) => rsx! { BaseResults { r: r.clone(), lang: l } },
+                                    Ok(r) => rsx! {
+                                        BaseResults {
+                                            r: r.clone(),
+                                            lang: l,
+                                            table: form::table_api(form::kind_from_key(&obs.read().kind), group),
+                                            on_send: move |_| {
+                                                vcf.write().linked = true;
+                                                go_to(screen, Screen::Vcf);
+                                            },
+                                        }
+                                    },
                                     Err(e) => rsx! {
                                         section { class: "card error", "{i18n::error_text(l, e)}" }
                                     },
@@ -325,7 +345,9 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                     value: "{f.group}",
                     onchange: move |e| obs.write().group = e.value(),
                     for g in Group::ALL {
-                        option { value: form::group_key(g), selected: form::group_key(g) == f.group, "{i18n::group_label(lang, g)}" }
+                        option { value: form::group_key(g), selected: form::group_key(g) == f.group,
+                            "{i18n::group_option(lang, g, Some(&form::table_api(kind, g)))}"
+                        }
                     }
                 }
             }
@@ -371,14 +393,9 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                 }
             }
             p { class: "hint", "{t.temps_hint}" }
-            label { class: "check",
-                input {
-                    r#type: "checkbox",
-                    checked: f.glass,
-                    onchange: move |e| obs.write().glass = e.checked(),
-                }
-                "{t.glass}"
-            }
+            // ASTM D1298 es solo para hidrómetro de vidrio: aquí siempre se aplica HYC
+            // (§10). El camino sin vidrio queda en el núcleo para la calculadora de
+            // densímetro digital y de línea.
             details {
                 summary {
                     span { class: "disc-text",
@@ -428,7 +445,15 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
 
 /// Resultados a condiciones base.
 #[component]
-fn BaseResults(r: BaseDensities, lang: Lang) -> Element {
+fn BaseResults(
+    r: BaseDensities,
+    lang: Lang,
+    /// Tabla de MPMS 11.1-2004 del cálculo (p. ej. "5A").
+    #[props(default)]
+    table: String,
+    /// Botón para llevar este resultado a la pantalla VCF.
+    on_send: Option<EventHandler<()>>,
+) -> Element {
     let t = lang.tr();
     let t_used = n(lang, format!("{:.2}", r.t_used));
     let (steps, typ, no_hyc) = (t.steps_word, t.type_word, t.without_hyc);
@@ -482,13 +507,32 @@ fn BaseResults(r: BaseDensities, lang: Lang) -> Element {
                     }
                 }
             }
+            if let Some(send) = on_send {
+                button {
+                    r#type: "button",
+                    class: "link-btn send-vcf",
+                    onclick: move |_| send.call(()),
+                    span { aria_hidden: "true", dangerous_inner_html: VCF_ICON }
+                    "{t.send_to_vcf}"
+                }
+            }
             if let Some(d) = r.t_spread_c.filter(|d| *d > T_SPREAD_LIMIT_C + 1e-9) {
                 p { class: "warn", "{i18n::spread_warning(lang, d)}" }
             }
             if !r.converged {
                 p { class: "warn", "{t.not_converged}" }
             }
-            p { class: "cite", "{t.calc}: {route}. {t.report_rounding}" }
+            p { class: "cite",
+                "{t.calc}: {route}. "
+                if !table.is_empty() {
+                    if r.d1298.is_some() {
+                        "{t.table_word} {table}, {t.table_no_glass}. "
+                    } else {
+                        "{t.table_word} {table}. "
+                    }
+                }
+                "{t.report_rounding}"
+            }
             if let Some(s) = &r.d1298 {
                 details {
                     summary {
@@ -570,10 +614,24 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
     };
     let base = form::base_from_key(&f.base);
     let typ = t.type_word;
-    let cite = match base {
+    let mut cite = match base {
         Base::F60 => format!("MPMS 11.1-2004 §11.1.6.1 ({typ} 1)"),
         _ => format!("MPMS 11.1-2004 §11.1.7.1 ({typ} 1M)"),
     };
+    // La tabla histórica solo si la combinación tiene una (§11.1.3.7). Las tablas son de
+    // temperatura: con presión, la tabla da el CTL y el CPL sale de la norma.
+    if let Some(tb) = form::table_vcf(&kind, base, form::group_from_key(&group)) {
+        let with_p = form::parse_num(&f.p).is_some_and(|p| p > 0.0);
+        cite = if with_p {
+            format!(
+                "{cite}, {} {tb} {}",
+                t.table_word.to_lowercase(),
+                t.table_ctl_only
+            )
+        } else {
+            format!("{cite}, {} {tb}", t.table_word.to_lowercase())
+        };
+    }
     let fr1 = from_result.clone();
     let fr2 = from_result.clone();
     let fr3 = from_result.clone();
@@ -619,7 +677,9 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                                 w.group = e.value();
                             },
                             for g in Group::ALL {
-                                option { value: form::group_key(g), selected: form::group_key(g) == group, "{i18n::group_label(lang, g)}" }
+                                option { value: form::group_key(g), selected: form::group_key(g) == group,
+                                    "{i18n::group_option(lang, g, form::table_vcf(&kind, base, g).as_deref())}"
+                                }
                             }
                         }
                     }
@@ -1018,6 +1078,11 @@ mod tests {
         assert!(html.contains("aria-current=\"page\""));
         assert!(html.contains("Volumen (VCF)"));
         assert!(html.contains("Otras densidades"));
+        // Envío del resultado a VCF y tabla de MPMS 11.1 del cálculo; sin casilla de vidrio.
+        assert!(html.contains("Calcular VCF con este resultado"));
+        assert!(html.contains("Crudo (tabla 5A)"));
+        assert!(html.contains("Tabla 5A, como en MPMS 11.1-2004"));
+        assert!(!html.contains("type=\"checkbox\""));
         assert!(html.contains("Certificado del termómetro"));
         assert!(html.contains("Temperatura usada"));
         assert!(html.contains("Logo API Gravity"), "falta el logo");
