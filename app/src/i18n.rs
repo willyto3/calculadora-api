@@ -119,6 +119,13 @@ pub struct Tr {
     pub vcf_results_title: &'static str,
     /// Desplegable con las densidades a las otras bases.
     pub other_densities: &'static str,
+    /// Pasos sin hidrómetro de vidrio.
+    pub steps_meta_direct: &'static str,
+    pub observed_kgm3: &'static str,
+    pub no_hyc_note: &'static str,
+    pub rho60_type2: &'static str,
+    pub rho60_metric: &'static str,
+    pub api_from_rho60: &'static str,
     pub result_bar: &'static str,
     pub see_result: &'static str,
     pub empty_hint: &'static str,
@@ -208,8 +215,8 @@ pub static ES: Tr = Tr {
     steps_word: "pasos",
     type_word: "Tipo",
     without_hyc: "sin HYC",
-    steps_summary: "Pasos de D1298 §10",
-    steps_meta: "sin redondear",
+    steps_summary: "Pasos del cálculo",
+    steps_meta: "D1298 §10, sin redondear",
     corrected_reading: "Lectura corregida",
     step1: "Paso 1: kg/m³ (Ec. 2 o 3)",
     step2: "Paso 2: HYC (Ec. 4, 5 o 6)",
@@ -239,6 +246,12 @@ pub static ES: Tr = Tr {
     vcf_needs_base: "Escribe la densidad base, o calcula una lectura en Gravedad API para usar su resultado.",
     vcf_results_title: "Factores de corrección",
     other_densities: "Otras densidades",
+    steps_meta_direct: "MPMS 11.1, sin redondear",
+    observed_kgm3: "Densidad observada, kg/m³ (D1298 Ec. 2 o 3)",
+    no_hyc_note: "Sin hidrómetro de vidrio no se aplica la corrección por dilatación del vidrio (HYC, D1298-24 Ec. 4 a 6): la densidad observada va directo a MPMS 11.1.",
+    rho60_type2: "ρ60, kg/m³ (MPMS 11.1 §11.1.6.2, Tipo 2)",
+    rho60_metric: "ρ60, kg/m³ (MPMS 11.1 §11.1.3.6)",
+    api_from_rho60: "°API desde ρ60 (MPMS 11.1 §11.1.5.1)",
 };
 
 pub static EN: Tr = Tr {
@@ -292,8 +305,8 @@ pub static EN: Tr = Tr {
     steps_word: "steps",
     type_word: "Type",
     without_hyc: "without HYC",
-    steps_summary: "D1298 §10 steps",
-    steps_meta: "unrounded",
+    steps_summary: "Calculation steps",
+    steps_meta: "D1298 §10, unrounded",
     corrected_reading: "Corrected reading",
     step1: "Step 1: kg/m³ (Eq. 2 or 3)",
     step2: "Step 2: HYC (Eq. 4, 5 or 6)",
@@ -323,6 +336,12 @@ pub static EN: Tr = Tr {
     vcf_needs_base: "Enter the base density, or calculate a reading in API gravity to use its result.",
     vcf_results_title: "Correction factors",
     other_densities: "Other densities",
+    steps_meta_direct: "MPMS 11.1, unrounded",
+    observed_kgm3: "Observed density, kg/m³ (D1298 Eq. 2 or 3)",
+    no_hyc_note: "Without a glass hydrometer the glass thermal expansion correction (HYC, D1298-24 Eq. 4 to 6) does not apply: the observed density goes straight to MPMS 11.1.",
+    rho60_type2: "ρ60, kg/m³ (MPMS 11.1 §11.1.6.2, Type 2)",
+    rho60_metric: "ρ60, kg/m³ (MPMS 11.1 §11.1.3.6)",
+    api_from_rho60: "°API from ρ60 (MPMS 11.1 §11.1.5.1)",
 };
 
 pub static PT: Tr = Tr {
@@ -376,8 +395,8 @@ pub static PT: Tr = Tr {
     steps_word: "passos",
     type_word: "Tipo",
     without_hyc: "sem HYC",
-    steps_summary: "Passos da D1298 §10",
-    steps_meta: "sem arredondar",
+    steps_summary: "Passos do cálculo",
+    steps_meta: "D1298 §10, sem arredondar",
     corrected_reading: "Leitura corrigida",
     step1: "Passo 1: kg/m³ (Eq. 2 ou 3)",
     step2: "Passo 2: HYC (Eq. 4, 5 ou 6)",
@@ -407,6 +426,12 @@ pub static PT: Tr = Tr {
     vcf_needs_base: "Informe a densidade base, ou calcule uma leitura em Gravidade API para usar o resultado.",
     vcf_results_title: "Fatores de correção",
     other_densities: "Outras densidades",
+    steps_meta_direct: "MPMS 11.1, sem arredondar",
+    observed_kgm3: "Densidade observada, kg/m³ (D1298 Eq. 2 ou 3)",
+    no_hyc_note: "Sem densímetro de vidro não se aplica a correção pela dilatação do vidro (HYC, D1298-24 Eq. 4 a 6): a densidade observada vai direto à MPMS 11.1.",
+    rho60_type2: "ρ60, kg/m³ (MPMS 11.1 §11.1.6.2, Tipo 2)",
+    rho60_metric: "ρ60, kg/m³ (MPMS 11.1 §11.1.3.6)",
+    api_from_rho60: "°API a partir de ρ60 (MPMS 11.1 §11.1.5.1)",
 };
 
 pub fn kind_label(lang: Lang, k: ReadingKind) -> &'static str {

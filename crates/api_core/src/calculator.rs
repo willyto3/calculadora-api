@@ -105,6 +105,8 @@ pub struct ObservedInput {
 pub struct BaseDensities {
     /// Pasos de D1298 §10 (solo con hidrómetro de vidrio).
     pub d1298: Option<d1298::Steps>,
+    /// Pasos sin hidrómetro de vidrio (por ejemplo, densímetro digital): sin HYC.
+    pub direct: Option<DirectSteps>,
     /// Densidad a 60 °F, kg/m³.
     pub rho60: f64,
     /// Densidad relativa 60/60 °F.
@@ -126,6 +128,17 @@ pub struct BaseDensities {
     pub base: Base,
     pub subgroup: Subgroup,
     pub converged: bool,
+}
+
+/// Pasos intermedios cuando la lectura no es de hidrómetro de vidrio: se corrige la
+/// lectura, se pasa a kg/m³ y va directo a MPMS 11.1 (Tipo 2 o 2M), sin la corrección por
+/// dilatación del vidrio de D1298 §10.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DirectSteps {
+    /// Lectura + menisco + certificado, en la unidad de la lectura.
+    pub corrected_reading: f64,
+    /// Densidad observada, kg/m³ (D1298-24 Ec. 2 o 3; igual a la lectura si ya es kg/m³).
+    pub rho_obs: f64,
 }
 
 /// Lectura observada → condiciones base (D1298 §10 + MPMS 11.1 §11.1.6.2 / §11.1.7.2).
@@ -159,6 +172,7 @@ pub fn observed_to_base(input: &ObservedInput) -> Result<BaseDensities> {
         Base::F60 => input.t_unit.to_f(t_read),
         Base::C15 | Base::C20 => input.t_unit.to_c(t_read),
     };
+    let mut direct = None;
     let (steps, rho60, vcf, subgroup, converged) = if input.glass_hydrometer {
         let s = d1298::calculate(&d1298::Input {
             reading: input.value,
@@ -178,6 +192,10 @@ pub fn observed_to_base(input: &ObservedInput) -> Result<BaseDensities> {
             ReadingUnit::RelativeDensity => d1298::dr_to_kgm3(lect),
             ReadingUnit::KgM3 => lect,
         };
+        direct = Some(DirectSteps {
+            corrected_reading: lect,
+            rho_obs,
+        });
         match base.celsius() {
             None => {
                 let r = mpms11_1::type2(rho_obs, t, 0.0, input.group, None)?;
@@ -201,6 +219,7 @@ pub fn observed_to_base(input: &ObservedInput) -> Result<BaseDensities> {
     let rho20 = rho60 * mpms11_1::type1(rho60, 68.0, 0.0, input.group, None)?.ctl;
     Ok(BaseDensities {
         d1298: steps,
+        direct,
         rho60,
         dr60: mpms11_1::kgm3_to_dr(rho60),
         api60: mpms11_1::kgm3_to_api(rho60),

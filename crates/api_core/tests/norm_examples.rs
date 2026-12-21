@@ -695,3 +695,41 @@ fn base_density_entries_give_the_same_rho60() {
     );
     assert!(rho60_from_base(BaseKind::Api60, -200.0, Group::Crude).is_err());
 }
+
+/// Sin hidrómetro de vidrio el resultado no cambia (no hay HYC) y quedan los pasos que sí se
+/// hacen: lectura corregida y densidad observada en kg/m³, para el Tipo 2 o 2M.
+#[test]
+fn without_glass_hydrometer_keeps_its_steps() {
+    let input = ObservedInput {
+        kind: ReadingKind::Api,
+        value: 40.0,
+        t: 100.0,
+        t_final: None,
+        t_unit: TempUnit::F,
+        group: Group::Crude,
+        meniscus: 0.0,
+        cert_correction: 0.1,
+        thermometer_correction: 0.0,
+        glass_hydrometer: false,
+    };
+    let r = calculator::observed_to_base(&input).unwrap();
+    assert!(r.d1298.is_none());
+    let s = r.direct.expect("pasos sin vidrio");
+    close("lectura corregida", s.corrected_reading, 40.1, 1e-12);
+    close(
+        "kg/m³ observada",
+        s.rho_obs,
+        d1298::api_to_kgm3(40.1),
+        1e-12,
+    );
+    // Mismo ρ60 que el Tipo 2 directo con esa densidad (§11.1.6.2).
+    let t2 = m::type2(s.rho_obs, 100.0, 0.0, Group::Crude, None).unwrap();
+    close("ρ60", r.rho60, t2.rho60, 1e-12);
+    // Con vidrio hay pasos de D1298 y no los directos.
+    let g = calculator::observed_to_base(&ObservedInput {
+        glass_hydrometer: true,
+        ..input
+    })
+    .unwrap();
+    assert!(g.d1298.is_some() && g.direct.is_none());
+}

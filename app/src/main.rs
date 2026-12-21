@@ -518,6 +518,35 @@ fn BaseResults(r: BaseDensities, lang: Lang) -> Element {
                     }
                 }
             }
+            if let Some(s) = &r.direct {
+                details {
+                    summary {
+                        span { class: "disc-text",
+                            span { class: "disc-title", "{t.steps_summary}" }
+                            span { class: "disc-meta", "{t.steps_meta_direct}" }
+                        }
+                        span { class: "chevron", aria_hidden: "true", dangerous_inner_html: CHEVRON_ICON }
+                    }
+                    p { class: "hint", "{t.no_hyc_note}" }
+                    dl { class: "steps",
+                        dt { "{t.corrected_reading}" } dd { "{n(lang, form::fmt_raw(s.corrected_reading))}" }
+                        dt { "{t.observed_kgm3}" } dd { "{n(lang, form::fmt_raw(s.rho_obs))}" }
+                        match r.base {
+                            Base::F60 => rsx! {
+                                dt { "{t.rho60_type2}" } dd { "{n(lang, form::fmt_raw(r.rho60))}" }
+                            },
+                            Base::C15 | Base::C20 => {
+                                let rb = if r.base == Base::C15 { r.rho15 } else { r.rho20 };
+                                rsx! {
+                                    dt { "{t.density_at} {r.base.label()}, kg/m³ (MPMS 11.1 §11.1.7.2, {t.type_word} 2M)" } dd { "{n(lang, form::fmt_raw(rb))}" }
+                                    dt { "{t.rho60_metric}" } dd { "{n(lang, form::fmt_raw(r.rho60))}" }
+                                }
+                            }
+                        }
+                        dt { "{t.api_from_rho60}" } dd { "{n(lang, form::fmt_raw(r.api60))}" }
+                    }
+                }
+            }
         }
     }
 }
@@ -928,6 +957,47 @@ mod tests {
             concat!("v", env!("CARGO_PKG_VERSION")),
         ] {
             assert!(help.contains(s), "falta «{s}» en la pantalla de ayuda");
+        }
+    }
+
+    /// Sin hidrómetro de vidrio el desplegable de pasos sigue, con los pasos de MPMS 11.1.
+    #[test]
+    fn steps_without_glass_hydrometer() {
+        #[component]
+        fn NoGlass(lang: Lang, kind: String) -> Element {
+            let f = ObservedForm {
+                kind: kind.clone(),
+                value: if kind == "d15" {
+                    "858.29".into()
+                } else {
+                    "40".into()
+                },
+                t: "30".into(),
+                t_unit: "C".into(),
+                glass: false,
+                ..ObservedForm::default()
+            };
+            let r = f.compute().unwrap();
+            rsx! { BaseResults { r, lang } }
+        }
+        for (lang, kind, want) in [
+            (Lang::Es, "api", ["Pasos del cálculo", "Tipo 2)", "HYC"]),
+            (Lang::En, "d15", ["Calculation steps", "Type 2M)", "HYC"]),
+            (Lang::Pt, "api", ["Passos do cálculo", "Tipo 2)", "HYC"]),
+        ] {
+            let mut dom = VirtualDom::new_with_props(
+                NoGlass,
+                NoGlassProps {
+                    lang,
+                    kind: kind.into(),
+                },
+            );
+            dom.rebuild_in_place();
+            let html = dioxus_ssr::render(&dom);
+            for w in want {
+                assert!(html.contains(w), "falta «{w}» ({lang:?}, {kind})");
+            }
+            assert!(!html.contains("D1298 §10, "), "no son pasos de D1298");
         }
     }
 
