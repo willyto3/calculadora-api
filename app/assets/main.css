@@ -336,11 +336,13 @@ p.error {
   .col-vcf { grid-area: vcf; }
 }
 
-/* Pantallas anchas (desde 1440 px, p. ej. 1920 × 1080): tres columnas de 1 a 2. Cada tarjeta
-   queda entre unos 430 y 520 px, ancho cómodo para el formulario y líneas cortas. */
+/* Pantallas anchas (desde 1440 px, p. ej. 1920 × 1080): tres columnas, las dos secciones que
+   se llenan juntas y el resultado a la derecha (1, 2, Resultado, como lo pidió Willy el 21 dic).
+   El orden del DOM sigue siendo 1, resultado, 2, el del teléfono y las dos columnas. Cada
+   tarjeta queda entre unos 430 y 520 px, ancho cómodo para el formulario y líneas cortas. */
 @media (min-width: 1440px) {
   .app { max-width: 1680px; }
-  .cols { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto; grid-template-areas: "obs res vcf"; }
+  .cols { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto; grid-template-areas: "obs vcf res"; }
   .rb-text { max-width: 1616px; }
 }
 
