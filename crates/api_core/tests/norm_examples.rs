@@ -591,3 +591,66 @@ fn initial_and_final_temperatures_are_averaged_after_correction() {
     .unwrap();
     assert!(single.t_spread_c.is_none());
 }
+
+/// ASTM D1298-24 §10 paso 1: el promedio de las dos temperaturas se registra a 0.1 °C (en °F,
+/// supuesto nuestro: a 0.1 °F). Una mitad exacta va al par (MPMS 11.1-2004 §11.1.5.4).
+/// Una sola temperatura no se redondea.
+#[test]
+fn averaged_temperature_is_recorded_to_one_decimal() {
+    let base = ObservedInput {
+        kind: ReadingKind::Density15,
+        value: 858.29,
+        t: 25.0,
+        t_final: None,
+        t_unit: TempUnit::C,
+        group: Group::Crude,
+        meniscus: 0.0,
+        cert_correction: 0.0,
+        thermometer_correction: 0.0,
+        glass_hydrometer: true,
+    };
+    let t_used = |t: f64, t2: Option<f64>, corr: f64| {
+        calculator::observed_to_base(&ObservedInput {
+            t,
+            t_final: t2,
+            thermometer_correction: corr,
+            ..base
+        })
+        .unwrap()
+        .t_used
+    };
+    // 25.0 y 25.15 °C → 25.075 → 25.1 °C.
+    close("25.075 → 25.1", t_used(25.0, Some(25.15), 0.0), 25.1, 1e-12);
+    // Mitades exactas, al par: 25.05 → 25.0 y 25.15 → 25.2.
+    close("25.05 → 25.0", t_used(25.0, Some(25.1), 0.0), 25.0, 1e-12);
+    close("25.15 → 25.2", t_used(25.1, Some(25.2), 0.0), 25.2, 1e-12);
+    // El certificado del termómetro va antes del promedio: (24.93 + 25.08) − 0.05… → 25.0.
+    close(
+        "certificado antes",
+        t_used(24.98, Some(25.13), -0.05),
+        25.0,
+        1e-12,
+    );
+    // Una sola temperatura no cambia.
+    close("una sola", t_used(25.07, None, 0.0), 25.07, 1e-12);
+    // En °F: 76.9 y 77.05 °F → 76.975 → 77.0 °F.
+    let f = calculator::observed_to_base(&ObservedInput {
+        kind: ReadingKind::Api,
+        value: 33.2,
+        t: 76.9,
+        t_final: Some(77.05),
+        t_unit: TempUnit::F,
+        ..base
+    })
+    .unwrap();
+    close("°F", f.t_used, 77.0, 1e-12);
+    assert_eq!(calculator::report::api(f.api60), 32.0);
+    // El resultado es el mismo que con 25.1 °C escrita sola.
+    let a = calculator::observed_to_base(&ObservedInput {
+        t_final: Some(25.15),
+        ..base
+    })
+    .unwrap();
+    let b = calculator::observed_to_base(&ObservedInput { t: 25.1, ..base }).unwrap();
+    close("ρ15 igual a una sola de 25.1 °C", a.rho15, b.rho15, 1e-12);
+}

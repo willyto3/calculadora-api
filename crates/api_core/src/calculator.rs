@@ -6,6 +6,7 @@
 //!    un volumen medido a t y P a la base (60 °F, 15 °C o 20 °C).
 
 use crate::d1298::{self, Base, ReadingUnit};
+use crate::mpms11_1::round_increment;
 use crate::mpms11_1::{self, Group, OutOfRange, PressureUnit, RangeError, Result, Subgroup};
 
 /// Unidad de temperatura de una entrada.
@@ -138,14 +139,19 @@ pub fn observed_to_base(input: &ObservedInput) -> Result<BaseDensities> {
     if input.t_final.is_some_and(|x| !x.is_finite()) {
         return Err(OutOfRange(RangeError::MissingValue));
     }
-    // Primero la corrección del termómetro, en la unidad en que se leyó, y luego el
-    // promedio de las dos temperaturas (D1298 §10, paso 1). Sin redondear.
+    // Primero la corrección del termómetro, en la unidad en que se leyó, luego el promedio
+    // de las dos temperaturas y su registro a 0.1 (ASTM D1298-24 §10, paso 1).
+    // Supuestos (la norma da el 0.1 en °C y no dice cómo redondear una mitad):
+    // - el promedio se redondea a 0.1 en la unidad en que se leyó (0.1 °C o 0.1 °F; 0.1 °F
+    //   es el incremento de MPMS 11.1-2004 §11.1.5.4);
+    // - una mitad exacta va al par, como en MPMS 11.1-2004 §11.1.5.4 (25.05 → 25.0);
+    // - una sola temperatura se usa tal cual, sin redondear.
     let t1 = input.t + input.thermometer_correction;
     let (t_read, t_spread_c) = match input.t_final {
         Some(t2) => {
             let t2 = t2 + input.thermometer_correction;
             let spread = (input.t_unit.to_c(t2) - input.t_unit.to_c(t1)).abs();
-            ((t1 + t2) / 2.0, Some(spread))
+            (round_increment((t1 + t2) / 2.0, 0.1), Some(spread))
         }
         None => (t1, None),
     };
