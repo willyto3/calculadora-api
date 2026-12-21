@@ -55,6 +55,9 @@ adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 > /dev/null
 sleep 12
 adb shell input tap 987 126; sleep 3
 adb exec-out screencap -p > "$out/7-ayuda.png"
+adb shell input swipe 540 1600 540 300 600; sleep 1
+adb shell input swipe 540 1600 540 300 600; sleep 2
+adb exec-out screencap -p > "$out/7c-autor.png"
 adb shell input keyevent KEYCODE_BACK; sleep 3
 adb exec-out screencap -p > "$out/7b-atras.png"
 if adb shell pidof "$pkg" > /dev/null; then echo "Atrás cerró la ayuda y la app sigue abierta" >> "$out/notas.txt"
