@@ -113,6 +113,10 @@ jobs:
           URL="$v1" shot 1366x650-vcf-volumen 1366 650 "$desk"
           URL="$v1" LENG=en-US shot 1536x730-vcf-volumen-ingles 1536 730 "$desk"
           URL="$v1" shot 412-vcf-volumen 412 1400
+          # Aviso de zona ampliada: 70 °API a 175 °F es extensión de 1980 (§11.1.2.3).
+          z='?pantalla=vcf&api=70&t=175&ut=F&p=0&up=psig&grupo=crudo&base=60F'
+          URL="$z" shot 1366x650-vcf-zona 1366 650 "$desk"
+          URL="$z" shot 412-vcf-zona 412 1200
           ls -la dist/web/capturas
       - uses: actions/upload-artifact@v4
         with:

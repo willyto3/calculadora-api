@@ -382,6 +382,7 @@ pub fn App() -> Element {
                                             r: r.clone(),
                                             lang: l,
                                             table: form::table_api(form::kind_from_key(&obs.read().kind), group),
+                                            group,
                                             on_send: move |_| {
                                                 vcf.write().linked = true;
                                                 go_to(screen, Screen::Vcf);
@@ -556,6 +557,9 @@ fn BaseResults(
     table: String,
     /// Botón para llevar este resultado a la pantalla VCF.
     on_send: Option<EventHandler<()>>,
+    /// Grupo del cálculo, para el aviso de zona ampliada.
+    #[props(default = Group::Crude)]
+    group: Group,
 ) -> Element {
     let t = lang.tr();
     let t_used = n(lang, format!("{:.2}", r.t_used));
@@ -631,6 +635,13 @@ fn BaseResults(
                     }
                 }
             }
+            ZoneWarnings {
+                lang,
+                group,
+                rho60: r.rho60,
+                t_f: if r.base == Base::F60 { r.t_used } else { api_core::mpms11_1::c_to_f(r.t_used) },
+                p_psig: 0.0,
+            }
             if !r.converged {
                 p { class: "warn", "{t.not_converged}" }
             }
@@ -701,6 +712,37 @@ fn BaseResults(
                     }
                 }
             }
+        }
+    }
+}
+
+/// Avisos de zona ampliada (MPMS 11.1-2004 §11.1.2.3): CTL por grupo, °API a 60 °F y
+/// temperatura; CPL con presión. No bloquean el cálculo.
+#[component]
+fn ZoneWarnings(
+    lang: Lang,
+    group: Group,
+    rho60: f64,
+    t_f: f64,
+    p_psig: f64,
+    #[props(default)] at_meter: bool,
+) -> Element {
+    let t = lang.tr();
+    let api60 = api_core::mpms11_1::kgm3_to_api(rho60);
+    let prefix = if at_meter {
+        format!("{} ", t.at_meter_prefix)
+    } else {
+        String::new()
+    };
+    let ctl = i18n::ctl_zone_text(lang, api_core::zones::ctl_zone(group, api60, t_f));
+    let cpl = api_core::zones::cpl_zone(group, api60, t_f, p_psig)
+        .and_then(|z| i18n::cpl_zone_text(lang, z));
+    rsx! {
+        if let Some(w) = ctl {
+            p { class: "warn zone", "{prefix}{w}" }
+        }
+        if let Some(w) = cpl {
+            p { class: "warn zone", "{prefix}{w}" }
         }
     }
 }
@@ -966,6 +1008,10 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                                         }
                                     }
                                 }
+                                ZoneWarnings { lang, group: form::group_from_key(&f.group), rho60: r.rho60, t_f: r.t_f, p_psig: r.p_psig }
+                                if let Some(m) = &r.meter {
+                                    ZoneWarnings { lang, group: form::group_from_key(&f.group), rho60: r.rho60, t_f: m.t_f, p_psig: m.p_psig, at_meter: true }
+                                }
                                 if !r.converged {
                                     p { class: "warn", "{t.not_converged}" }
                                 }
@@ -1210,6 +1256,7 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                                         p { class: "hint", "{t.unrounded_note}" }
                                     }
                                 }
+                                ZoneWarnings { lang, group: v.group, rho60: v.rho60, t_f: v.vcf.t_f, p_psig: v.vcf.p_psig }
                                 if !v.converged {
                                     p { class: "warn", "{t.not_converged}" }
                                 }
@@ -1635,6 +1682,75 @@ mod tests {
 
     /// Densidad en línea con la condición del medidor (§11.1.7.3 ej. 2) y la nota de presión
     /// de vapor (§11.1.3.4), en los tres idiomas.
+    #[test]
+    fn zone_warnings_on_screens() {
+        // 70 °API a 175 °F: franja de extensión de 1980 (§11.1.2.3); 30 °API a 60 °F: datos.
+        #[component]
+        fn V(lang: Lang, api: String, t: String, p: String) -> Element {
+            let vcf = use_signal(|| VcfForm {
+                linked: false,
+                kind: "api".into(),
+                value: api.clone(),
+                t: t.clone(),
+                t_unit: "F".into(),
+                p: p.clone(),
+                p_unit: "psig".into(),
+                base: "60F".into(),
+                ..VcfForm::default()
+            });
+            rsx! { VcfScreen { vcf, from_result: None, lang } }
+        }
+        let render = |lang, api: &str, t: &str, p: &str| {
+            let mut dom = VirtualDom::new_with_props(
+                V,
+                VProps {
+                    lang,
+                    api: api.into(),
+                    t: t.into(),
+                    p: p.into(),
+                },
+            );
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        };
+        assert!(render(Lang::Es, "70", "175", "0").contains("extensión de 1980"));
+        assert!(render(Lang::En, "70", "175", "0").contains("1980 extension"));
+        assert!(render(Lang::Pt, "30", "-10", "0").contains("extensão de 2000"));
+        let ok = render(Lang::Es, "30", "60", "0");
+        assert!(!ok.contains("warn zone"), "sin aviso dentro de los datos");
+        let cpl = render(Lang::Es, "30", "100", "800");
+        assert!(cpl.contains("CPL es extrapolado") && !cpl.contains("CTL sale"));
+
+        // Densidad en línea, en el medidor (lubricante con presión).
+        #[component]
+        fn L(lang: Lang) -> Element {
+            let line = use_signal(|| form::LineForm {
+                kind: "api".into(),
+                value: "20".into(),
+                t: "100".into(),
+                t_unit: "F".into(),
+                p_unit: "psig".into(),
+                group: "lubricante".into(),
+                base: "60F".into(),
+                mt: "200".into(),
+                mp: "50".into(),
+                ..form::LineForm::default()
+            });
+            rsx! { LineScreen { line, lang } }
+        }
+        let mut dom = VirtualDom::new_with_props(L, LProps { lang: Lang::Es });
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        assert!(
+            html.contains("En el medidor: Esta densidad"),
+            "aviso del medidor"
+        );
+        assert!(
+            html.contains("Los lubricantes no entraron"),
+            "aviso de CPL en lubricantes"
+        );
+    }
+
     #[test]
     fn screens_show_volumes_with_conditions() {
         // §11.1.7.3 ej. 2 con su volumen observado, y §11.1.7.1 ej. 1 en VCF.

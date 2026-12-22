@@ -313,6 +313,9 @@ pub struct Vcf {
     pub subgroup: Subgroup,
     /// Densidad a t y P, kg/m³: ρ60 · CTPL de 60 °F a t y P, sin redondear (§11.1.6.1 paso 9).
     pub rho_tp: f64,
+    /// Temperatura en °F y presión en psig con que se calculó.
+    pub t_f: f64,
+    pub p_psig: f64,
 }
 
 /// Volumen medido a t y P llevado a la base: V · CTPL (§11.1.6.1 y §11.1.7.1, paso 9; §11.1.6.3
@@ -365,6 +368,8 @@ pub fn volume_correction(input: &VcfInput) -> Result<Vcf> {
         fp_psi: alt.fp_psi,
         subgroup: alt.subgroup,
         rho_tp: alt.rho_tp,
+        t_f,
+        p_psig,
     })
 }
 

@@ -216,6 +216,14 @@ pantalla da además la densidad en el medidor y el CTPL que lleva su volumen a l
 de §11.1.3.4: si la presión de vapor de equilibrio supera la atmosférica, se resta antes de
 escribirla (en VCF también).
 
+**Aviso de zona ampliada** (MPMS 11.1 §11.1.2.3). Cuando la densidad a 60 °F y la temperatura
+caen fuera de los datos originales de 1980, las tres pantallas lo dicen sin bloquear el cálculo:
+extensión de 1980 o de 2000, según las figuras de §11.1.2.3 de cada grupo. Las figuras no traen
+cotas: los bordes son aproximados y, donde son dudosos, se toma el lado que avisa. Con presión
+se avisa también si el CPL queda fuera de sus datos (20 a 76 °API, 32 a 302 °F, hasta 711 psig)
+o del rango de 1984 (0 a 90 °API, −20 a 200 °F, hasta 1500 psig), y siempre en lubricantes, que
+no entraron en los datos de compresibilidad (apéndice B).
+
 **Volumen** (opcional, en cualquier unidad). En VCF (`v`), el volumen medido a t y P se lleva a la
 base (paso 9 de §11.1.6.1 y §11.1.7.1); la pantalla da también la densidad a t y P en kg/m³ y °API.
 En Densidad en línea (`v`, y `ven` = `densidad` o `medidor` para decir dónde se midió), el volumen

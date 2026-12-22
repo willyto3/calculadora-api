@@ -336,6 +336,8 @@ impl FromResult {
 #[derive(Debug, Clone, PartialEq)]
 pub struct VcfResult {
     pub vcf: Vcf,
+    pub group: Group,
+    pub rho60: f64,
     /// `false` si el paso de 15/20 °C a 60 °F no cumplió el criterio de convergencia.
     pub converged: bool,
 }
@@ -365,6 +367,8 @@ impl VcfForm {
         };
         Ok(VcfResult {
             vcf: calculator::volume_correction(&input)?,
+            group,
+            rho60,
             converged,
         })
     }
