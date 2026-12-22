@@ -311,6 +311,32 @@ pub struct Vcf {
     /// Fp en 10⁻⁵/psi.
     pub fp_psi: f64,
     pub subgroup: Subgroup,
+    /// Densidad a t y P, kg/m³: ρ60 · CTPL de 60 °F a t y P, sin redondear (§11.1.6.1 paso 9).
+    pub rho_tp: f64,
+}
+
+/// Volumen medido a t y P llevado a la base: V · CTPL (§11.1.6.1 y §11.1.7.1, paso 9; §11.1.6.3
+/// y §11.1.7.3, paso 3). Con la Adenda 2 (2019) se usa el CTPL sin redondear; el redondeado a 5
+/// decimales es el que se reporta. Volumen vacío, negativo o no finito: error.
+pub fn volume_at_base(volume: f64, ctpl: f64) -> Result<f64> {
+    if !volume.is_finite() || !ctpl.is_finite() {
+        return Err(OutOfRange(RangeError::MissingValue));
+    }
+    if volume < 0.0 {
+        return Err(OutOfRange(RangeError::InvalidReading));
+    }
+    Ok(volume * ctpl)
+}
+
+/// Volumen a la base llevado a otra condición: V base / CTPL (CTPL sin redondear, Adenda 2).
+pub fn volume_from_base(volume_base: f64, ctpl: f64) -> Result<f64> {
+    if !volume_base.is_finite() || !ctpl.is_finite() || ctpl == 0.0 {
+        return Err(OutOfRange(RangeError::MissingValue));
+    }
+    if volume_base < 0.0 {
+        return Err(OutOfRange(RangeError::InvalidReading));
+    }
+    Ok(volume_base / ctpl)
 }
 
 /// VCF con MPMS 11.1-2004: Tipo 1 (§11.1.6.1) para 60 °F; para 15/20 °C, el CTL a la base
@@ -338,6 +364,7 @@ pub fn volume_correction(input: &VcfInput) -> Result<Vcf> {
         ctpl_rounded: mpms11_1::round_increment(ctpl, 1e-5),
         fp_psi: alt.fp_psi,
         subgroup: alt.subgroup,
+        rho_tp: alt.rho_tp,
     })
 }
 

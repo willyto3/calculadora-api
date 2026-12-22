@@ -214,6 +214,15 @@ pantalla da además la densidad en el medidor y el CTPL que lleva su volumen a l
 de §11.1.3.4: si la presión de vapor de equilibrio supera la atmosférica, se resta antes de
 escribirla (en VCF también).
 
+**Volumen** (opcional, en cualquier unidad). En VCF (`v`), el volumen medido a t y P se lleva a la
+base (paso 9 de §11.1.6.1 y §11.1.7.1); la pantalla da también la densidad a t y P en kg/m³ y °API.
+En Densidad en línea (`v`, y `ven` = `densidad` o `medidor` para decir dónde se midió), el volumen
+sale a la base y en la otra condición (§11.1.6.3 y §11.1.7.3, paso 3). Como pide la adenda 2 de
+MPMS 11.1 (2019, §11.1.3.9), volúmenes y densidades se calculan con el CTPL sin redondear; el
+CTPL se sigue mostrando a 5 decimales, y multiplicar a mano por él puede dar una diferencia
+pequeña. Pruebas: los ejemplos de §11.1.6 y §11.1.7 con los valores de la adenda 2, en el núcleo
+y escritos en los formularios.
+
 ### Publicación en GitHub Pages
 
 El trabajo `pages` de CI publica la versión web en `https://willyto3.github.io/calculadora-api/`

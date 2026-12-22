@@ -151,6 +151,16 @@ pub struct Tr {
     pub meter_step_t: &'static str,
     pub meter_step_p: &'static str,
     pub meter_step_rho: &'static str,
+    pub vol_label: &'static str,
+    pub vol_hint: &'static str,
+    pub vol_at_label: &'static str,
+    pub vol_at_density: &'static str,
+    pub vol_at_meter: &'static str,
+    pub vol_base: &'static str,
+    pub vol_meter: &'static str,
+    pub vol_density: &'static str,
+    pub density_tp: &'static str,
+    pub unrounded_note: &'static str,
     pub gravity_api: &'static str,
     /// Botón del resultado que lleva a la pantalla VCF con ese resultado.
     pub send_to_vcf: &'static str,
@@ -325,6 +335,16 @@ pub static ES: Tr = Tr {
     meter_step_t: "Temperatura del medidor, °F",
     meter_step_p: "Presión del medidor, psig",
     meter_step_rho: "Densidad en el medidor, kg/m³ (ρ60 · CTPL)",
+    vol_label: "Volumen medido a t y P (opcional)",
+    vol_hint: "En cualquier unidad: el resultado sale en la misma.",
+    vol_at_label: "El volumen se midió",
+    vol_at_density: "con la densidad",
+    vol_at_meter: "en el medidor",
+    vol_base: "Volumen a la base",
+    vol_meter: "Volumen en el medidor",
+    vol_density: "Volumen con la densidad",
+    density_tp: "Densidad a t y P",
+    unrounded_note: "Volúmenes y densidades se calculan con el CTPL sin redondear (adenda 2 de MPMS 11.1, §11.1.3.9). Multiplicar a mano por el CTPL mostrado puede dar una diferencia pequeña.",
     gravity_api: "Gravedad API a",
 };
 
@@ -450,6 +470,16 @@ pub static EN: Tr = Tr {
     meter_step_t: "Meter temperature, °F",
     meter_step_p: "Meter pressure, psig",
     meter_step_rho: "Density at the meter, kg/m³ (ρ60 · CTPL)",
+    vol_label: "Volume measured at t and P (optional)",
+    vol_hint: "Any unit: the result comes out in the same unit.",
+    vol_at_label: "The volume was measured",
+    vol_at_density: "with the density",
+    vol_at_meter: "at the meter",
+    vol_base: "Volume at base",
+    vol_meter: "Volume at the meter",
+    vol_density: "Volume with the density",
+    density_tp: "Density at t and P",
+    unrounded_note: "Volumes and densities use the unrounded CTPL (MPMS 11.1 Addendum 2, §11.1.3.9). Multiplying by hand with the CTPL shown can give a small difference.",
     gravity_api: "API gravity at",
 };
 
@@ -575,6 +605,16 @@ pub static PT: Tr = Tr {
     meter_step_t: "Temperatura do medidor, °F",
     meter_step_p: "Pressão do medidor, psig",
     meter_step_rho: "Densidade no medidor, kg/m³ (ρ60 · CTPL)",
+    vol_label: "Volume medido a t e P (opcional)",
+    vol_hint: "Em qualquer unidade: o resultado sai na mesma.",
+    vol_at_label: "O volume foi medido",
+    vol_at_density: "com a densidade",
+    vol_at_meter: "no medidor",
+    vol_base: "Volume na base",
+    vol_meter: "Volume no medidor",
+    vol_density: "Volume com a densidade",
+    density_tp: "Densidade a t e P",
+    unrounded_note: "Volumes e densidades usam o CTPL sem arredondar (adenda 2 da MPMS 11.1, §11.1.3.9). Multiplicar à mão pelo CTPL mostrado pode dar uma pequena diferença.",
     gravity_api: "Grau API a",
 };
 
@@ -721,6 +761,9 @@ pub fn error_text(lang: Lang, e: &FormError) -> String {
         (Lang::Es, FormError::MissingBaseDensity) => ES.vcf_needs_base.into(),
         (Lang::En, FormError::MissingBaseDensity) => EN.vcf_needs_base.into(),
         (Lang::Pt, FormError::MissingBaseDensity) => PT.vcf_needs_base.into(),
+        (Lang::Es, FormError::NegativeVolume) => "El volumen no puede ser negativo.".into(),
+        (Lang::En, FormError::NegativeVolume) => "The volume cannot be negative.".into(),
+        (Lang::Pt, FormError::NegativeVolume) => "O volume não pode ser negativo.".into(),
         (Lang::Es, FormError::NotANumber(s)) => {
             format!("«{s}» no es un número. Escríbelo solo con cifras, con coma o punto decimal.")
         }
