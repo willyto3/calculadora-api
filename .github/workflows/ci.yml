@@ -67,9 +67,12 @@ jobs:
               --accept-lang="${LENG:-es-CO}" --virtual-time-budget=8000 --window-size="$2,$3" \
               --screenshot="$PWD/dist/web/capturas/$1.png" "${@:4}" "http://localhost:8080/${URL:-}" 2>/dev/null || true
           }
+          # Sin datos en el enlace, el teléfono abre en el inicio (una tarjeta por calculadora).
           shot 320-claro 320 900
           shot 412-claro 412 915
           shot 412-oscuro 412 915 --force-dark-mode
+          LENG=en-US shot 412-inicio-ingles 412 915
+          LENG=pt-BR shot 412-inicio-portugues 412 915 --force-dark-mode
           shot horizontal 915 412
           shot zoom-200 640 450
           shot escritorio 1280 900
@@ -134,6 +137,18 @@ jobs:
           URL='?ayuda=1' shot 412-ayuda 412 1800
           URL='?ayuda=1' LENG=en-US shot 412-ayuda-ingles 412 1800
           ls -la dist/web/capturas
+      # En un pull request, las capturas quedan también en la rama pruebas-capturas (se
+      # reemplaza en cada corrida), para revisarlas sin bajar los artefactos.
+      - name: Publicar las capturas del pull request
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          cd dist/web/capturas
+          git init -q -b pruebas-capturas
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Screenshots of ${{ github.event.pull_request.head.sha }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" pruebas-capturas
       - uses: actions/upload-artifact@v4
         with:
           name: calculadora-api-web
@@ -359,17 +374,23 @@ jobs:
         with:
           name: calculadora-api-emulador
           path: dist/emulator
-      - name: Publicar resultados en la rama android-emulator
-        if: always() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+      # Resultados en la rama android-emulator (main y versiones) o en pruebas-emulador
+      # (corrida a mano de otra rama, para revisar un cambio antes de unirlo).
+      - name: Publicar resultados del emulador
+        if: always()
         run: |
           test -d dist/emulator || exit 0
+          case "$GITHUB_REF" in
+            refs/heads/main|refs/tags/v*) dest=android-emulator ;;
+            *) dest=pruebas-emulador ;;
+          esac
           cd dist/emulator
-          git init -q -b android-emulator
+          git init -q -b "$dest"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git commit -q -m "Emulator run of ${GITHUB_SHA}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" android-emulator
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "$dest"
 
   # Paquete para Google Play (AAB), firmado con la llave de subida guardada en
   # los secretos del repositorio. Sin esos secretos se firma con una llave de

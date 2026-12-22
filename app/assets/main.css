@@ -353,6 +353,56 @@ p.error {
 .mod-tab.on { color: var(--text); border-bottom-color: var(--accent); }
 .mod-tab:focus-visible { outline-offset: -2px; }
 .mod-icon svg { display: block; }
+
+/* Teléfono y tableta vertical (menos de 900 px): en vez de pestañas, la app abre en un
+   inicio con una tarjeta por calculadora, y dentro de cada una una barra fija con el botón
+   Inicio. En pantalla ancha no hay inicio: se ve Gravedad API con las pestañas. */
+.home, .phone-bar { display: none; }
+@media (max-width: 899px) {
+  .modules { display: none; }
+  .app.at-home .home { display: block; }
+  .app.at-home .home-api, .app.at-home .result-bar { display: none; }
+  .phone-bar {
+    position: sticky; top: var(--inset-top); z-index: 30;
+    display: flex; align-items: center; gap: var(--space-2);
+    margin: 0 0 var(--space-4); background: var(--bg); border-bottom: 1px solid var(--border);
+  }
+}
+.home h2 { font-size: 1.25rem; font-weight: 600; line-height: 1.3; margin: 0 0 var(--space-3); }
+#inicio-titulo:focus { outline: none; }
+#inicio-titulo:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.home-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3);
+  margin: 0; padding: 0; list-style: none;
+}
+.home-grid li { display: flex; }
+.home-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1);
+  width: 100%; min-height: 136px; padding: var(--space-4); margin: 0;
+  font: inherit; text-align: start; color: var(--text); cursor: pointer;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-card);
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
+}
+.home-card:active { background: var(--hover); border-color: var(--control-border); }
+.home-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.home-icon { display: inline-flex; margin-bottom: var(--space-2); color: var(--accent); }
+.home-icon svg { display: block; width: 28px; height: 28px; }
+.home-name { font-weight: 600; font-size: 1.0625rem; line-height: 1.3; overflow-wrap: anywhere; }
+.home-desc { font-size: 0.875rem; line-height: 1.35; color: var(--muted); overflow-wrap: anywhere; }
+.home-btn {
+  flex: none; display: inline-flex; align-items: center; gap: var(--space-2);
+  min-height: var(--target); padding: 0 var(--space-3) 0 var(--space-2);
+  margin-inline-start: calc(-1 * var(--space-2));
+  font: inherit; font-weight: 600; color: var(--text); cursor: pointer;
+  background: transparent; border: none; border-radius: var(--radius-control);
+}
+.home-btn .mod-icon { color: var(--accent); }
+.home-btn:active { background: var(--hover); }
+.home-btn:focus-visible { outline-offset: -2px; }
+.phone-bar-name {
+  min-width: 0; padding-inline-start: var(--space-3); border-inline-start: 1px solid var(--border);
+  color: var(--muted); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .other-densities { margin-top: var(--space-2); }
 .send-vcf { justify-content: center; font: inherit; font-weight: 600; background: transparent; cursor: pointer; }
 /* Pantalla VCF: aire entre la nota o el botón del resultado y el campo que sigue. */

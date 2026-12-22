@@ -5,15 +5,17 @@ que no urge están en [MEJORAS-FUTURAS.md](MEJORAS-FUTURAS.md); lo cerrado, en
 [COMPLETADOS.md](COMPLETADOS.md).
 
 **Decisión pendiente** significa que no se toca hasta que Willy decida. Estado al 22 de diciembre
-de 2026, versión 0.5.6 publicada.
+de 2026, versión 0.6.0 publicada.
 
 ---
 
 ## Siguiente
 
-- [ ] **Calculadora 4: Conversiones**: unidades de §11.1.5.1 y paso de ITS-90 a IPTS-68
-      (§11.1.5.3), en el pull request 11, espera aprobación.
+- [ ] **Pantalla de inicio en el teléfono**: una tarjeta por calculadora en vez de las pestañas,
+      que ya no caben; en computador siguen las pestañas. En su pull request, espera aprobación.
 - [ ] **API MPMS 11.5** dentro de Conversiones: masa, peso y volumen a partir de la densidad.
+- [ ] **Encabezado de la tabla IPTS-68** en Conversiones: dice «Redondeado (§11.1.5.4)», pero esos
+      4 decimales vienen de §11.1.5.2. Va con el pull request de MPMS 11.5.
 
 ## Antes de publicar en Google Play
 
@@ -30,7 +32,7 @@ de 2026, versión 0.5.6 publicada.
 
 ## Falta comprobar
 
-- [ ] **La versión 0.5.6 en un teléfono real**, también «Copiar pasos» en el WebView de Android.
+- [ ] **La versión 0.6.0 en un teléfono real**, también «Copiar pasos» en el WebView de Android.
       En la web pública (navegador de escritorio) el botón copia bien.
 - [ ] **El programa de línea de comandos de la skill de normas** no está en este repo: vive como
       parche fuera de él. Decidir si entra, porque sin él otra sesión no puede rehacer la skill.

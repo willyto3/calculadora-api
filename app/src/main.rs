@@ -37,6 +37,7 @@ const API_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="
 const VCF_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg>"#;
 /// Ícono de Conversiones: flechas en ambos sentidos.
 const CONV_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14"/><path d="M15 5l3 3-3 3"/><path d="M20 16H6"/><path d="M9 13l-3 3 3 3"/></svg>"#;
+const HOME_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>"#;
 const LINE_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4"/><path d="M17 12h4"/><circle cx="12" cy="12" r="5"/><path d="M12 12l2.5-2.5"/></svg>"#;
 /// Íconos del tema: pantalla (según el dispositivo), sol (claro) y luna (oscuro).
 const THEME_SYSTEM_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/></svg>"#;
@@ -55,16 +56,21 @@ fn theme_options(t: &i18n::Tr) -> [(&'static str, &'static str, &'static str); 3
 /// Avisa a Rust cada vez que cambia el historial: "1|vcf" = ayuda abierta sobre la pantalla
 /// VCF; "0|api" = pantalla Gravedad API sin ayuda.
 const JS_LISTEN_BACK: &str = "window.addEventListener('popstate', (e) => { const s = e.state; \
-    dioxus.send((s && s.ayuda ? '1' : '0') + '|' + ((s && s.pantalla) || 'api')); });";
+    dioxus.send((s && s.ayuda ? '1' : '0') + '|' + ((s && s.pantalla) || '')); });";
 /// Al cambiar de pantalla: arriba de todo y el foco en su título (lector de pantalla).
 /// Al abrir un enlace a otra pantalla: solo trae la pestaña activa a la vista, sin mover el
 /// foco (no hay nada que anunciar todavía).
 const JS_TAB_INTO_VIEW: &str = "setTimeout(() => document.querySelector('.mod-tab.on')\
     ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }), 50);";
 /// En el teléfono la barra se desliza: la pestaña activa se trae a la vista.
+/// El foco va al título del inicio si se ve (teléfono) y, si no, al de la calculadora.
 const JS_SCREEN_TOP: &str = "setTimeout(() => { window.scrollTo(0, 0); \
     document.querySelector('.mod-tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); \
-    document.getElementById('pantalla-titulo')?.focus({ preventScroll: true }); }, 50);";
+    const h = document.getElementById('inicio-titulo'); \
+    (h && h.offsetParent ? h : document.getElementById('pantalla-titulo'))?.focus({ preventScroll: true }); }, 50);";
+/// Pantalla angosta (teléfono o tableta vertical): inicio con tarjetas en vez de pestañas.
+/// El mismo corte de 900 px que usa el CSS.
+const JS_NARROW: &str = "return matchMedia('(max-width: 899px)').matches;";
 /// «Volver» hace lo mismo que Atrás; si no hay historial, avisa igual.
 const JS_CLOSE_HELP: &str = "if (history.state && history.state.ayuda) { history.back(); } \
     else { window.dispatchEvent(new PopStateEvent('popstate', { state: null })); }";
@@ -186,7 +192,9 @@ fn main() {
 pub fn App() -> Element {
     let mut obs = use_signal(ObservedForm::default);
     let mut vcf = use_signal(VcfForm::default);
-    let mut screen = use_signal(|| Screen::Api);
+    // En el teléfono la app abre en el inicio; en pantalla ancha el inicio se ve como
+    // Gravedad API con las pestañas (lo decide el CSS, sin parpadeo).
+    let mut screen = use_signal(|| Screen::Home);
     let mut line = use_signal(form::LineForm::default);
     let mut conv = use_signal(conv::ConvForm::default);
     // Datos que trae la dirección: `?tipo=…&valor=…` llena Gravedad API y
@@ -202,31 +210,19 @@ pub fn App() -> Element {
                 let d = form::line_from_query(&q);
                 line.set(d.form);
                 link_problems.set(d.problems);
-                screen.set(Screen::Line);
-                document::eval(
-                    "try { history.replaceState({ pantalla: 'linea' }, ''); } catch (e) {}",
-                );
-                document::eval(JS_TAB_INTO_VIEW);
+                open_linked(screen, Screen::Line).await;
             }
             Ok(Some(Screen::Conv)) => {
                 let (f, problems) = conv::conv_from_query(&q);
                 conv.set(f);
                 link_problems.set(problems);
-                screen.set(Screen::Conv);
-                document::eval(
-                    "try { history.replaceState({ pantalla: 'conversiones' }, ''); } catch (e) {}",
-                );
-                document::eval(JS_TAB_INTO_VIEW);
+                open_linked(screen, Screen::Conv).await;
             }
             Ok(Some(Screen::Vcf)) => {
                 let d = form::vcf_from_query(&q);
                 vcf.set(d.form);
                 link_problems.set(d.problems);
-                screen.set(Screen::Vcf);
-                document::eval(
-                    "try { history.replaceState({ pantalla: 'vcf' }, ''); } catch (e) {}",
-                );
-                document::eval(JS_TAB_INTO_VIEW);
+                open_linked(screen, Screen::Vcf).await;
             }
             other => {
                 let mut problems = if other.is_err() {
@@ -234,11 +230,20 @@ pub fn App() -> Element {
                 } else {
                     Vec::new()
                 };
-                if let Some(d) = form::from_query(&q) {
+                let filled = form::from_query(&q);
+                let linked = filled.is_some();
+                if let Some(d) = filled {
                     obs.set(d.form);
                     problems.extend(d.problems);
                 }
                 link_problems.set(problems);
+                if linked {
+                    open_linked(screen, Screen::Api).await;
+                } else {
+                    document::eval(
+                        "try { history.replaceState({ pantalla: 'inicio' }, ''); } catch (e) {}",
+                    );
+                }
             }
         }
     });
@@ -298,7 +303,7 @@ pub fn App() -> Element {
             let (help, key) = state.split_once('|').unwrap_or(("0", "api"));
             let was_open = *help_open.peek();
             help_open.set(help == "1");
-            screen.set(Screen::from_key(key).unwrap_or(Screen::Api));
+            screen.set(Screen::from_key(key).unwrap_or(Screen::Home));
             if was_open && help != "1" {
                 document::eval(JS_FOCUS_HELP_BTN);
             } else if !was_open {
@@ -337,6 +342,44 @@ pub fn App() -> Element {
         document::eval(&format!("document.documentElement.lang = '{key}';"));
     });
 
+    // Gravedad API. En pantalla ancha también es lo que se ve en el inicio.
+    let api_view = rsx! {
+            div { class: "cols",
+                div { class: "col",
+                    ObservedSection { obs, lang: l }
+                }
+                // Región viva: el lector de pantalla anuncia el resultado y los errores.
+                div { class: "col", aria_live: "polite",
+                    if incomplete {
+                        section { class: "card results empty",
+                            h2 { "{t.results_title}" }
+                            p { class: "hint", "{t.empty_hint}" }
+                        }
+                    } else {
+                        match &result {
+                            Ok(r) => rsx! {
+                                BaseResults {
+                                    r: r.clone(),
+                                    lang: l,
+                                    table: form::table_api(form::kind_from_key(&obs.read().kind), group),
+                                    group,
+                                    on_send: move |_| {
+                                        vcf.write().linked = true;
+                                        go_to(screen, Screen::Vcf);
+                                    },
+                                }
+                            },
+                            Err(e) => rsx! {
+                                section { class: "card error", "{i18n::error_text(l, e)}" }
+                            },
+                        }
+                    }
+                }
+            }
+    };
+    let at_home = screen() == Screen::Home;
+    let shows_api = matches!(screen(), Screen::Api | Screen::Home);
+
     rsx! {
         document::Title { "{t.page_title}" }
         document::Meta { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" }
@@ -348,8 +391,8 @@ pub fn App() -> Element {
         if help_open() {
             HelpScreen { lang, theme }
         }
-        main { class: "app", hidden: help_open(),
-            if let (Screen::Api, false, true, Ok(r)) = (screen(), incomplete, result_hidden(), &result) {
+        main { class: if at_home { "app at-home" } else { "app" }, hidden: help_open(),
+            if let (true, false, true, Ok(r)) = (shows_api, incomplete, result_hidden(), &result) {
                 button {
                     r#type: "button",
                     class: "result-bar",
@@ -394,47 +437,41 @@ pub fn App() -> Element {
                 }
             }
             NavBar { screen, lang: l }
+            if !at_home {
+                PhoneBar { screen, lang: l }
+            }
             match screen() {
-                Screen::Api => rsx! {
-                    div { class: "cols",
-                        div { class: "col",
-                            ObservedSection { obs, lang: l }
-                        }
-                        // Región viva: el lector de pantalla anuncia el resultado y los errores.
-                        div { class: "col", aria_live: "polite",
-                            if incomplete {
-                                section { class: "card results empty",
-                                    h2 { "{t.results_title}" }
-                                    p { class: "hint", "{t.empty_hint}" }
-                                }
-                            } else {
-                                match &result {
-                                    Ok(r) => rsx! {
-                                        BaseResults {
-                                            r: r.clone(),
-                                            lang: l,
-                                            table: form::table_api(form::kind_from_key(&obs.read().kind), group),
-                                            group,
-                                            on_send: move |_| {
-                                                vcf.write().linked = true;
-                                                go_to(screen, Screen::Vcf);
-                                            },
-                                        }
-                                    },
-                                    Err(e) => rsx! {
-                                        section { class: "card error", "{i18n::error_text(l, e)}" }
-                                    },
-                                }
-                            }
-                        }
-                    }
+                Screen::Home => rsx! {
+                    HomeScreen { screen, lang: l }
+                    div { class: "home-api", {api_view} }
                 },
+                Screen::Api => api_view,
                 Screen::Vcf => rsx! { VcfScreen { vcf, from_result, lang: l } },
                 Screen::Line => rsx! { LineScreen { line, lang: l } },
                 Screen::Conv => rsx! { ConvScreen { conv, lang: l } },
             }
         }
     }
+}
+
+/// Abre la pantalla que pide el enlace. En el teléfono queda encima del inicio, para que
+/// Atrás vuelva a él; en pantalla ancha reemplaza la entrada del historial, como antes.
+async fn open_linked(mut screen: Signal<Screen>, to: Screen) {
+    screen.set(to);
+    let narrow = document::eval(JS_NARROW)
+        .join::<bool>()
+        .await
+        .unwrap_or(false);
+    let k = to.key();
+    let js = if narrow {
+        format!(
+            "try {{ history.replaceState({{ pantalla: 'inicio' }}, ''); \
+             history.pushState({{ pantalla: '{k}', pushed: true }}, ''); }} catch (e) {{}}"
+        )
+    } else {
+        format!("try {{ history.replaceState({{ pantalla: '{k}' }}, ''); }} catch (e) {{}}")
+    };
+    document::eval(&format!("{js} {JS_TAB_INTO_VIEW}"));
 }
 
 /// Sección 1: datos de la lectura observada.
@@ -1566,20 +1603,21 @@ fn open_help(mut help_open: Signal<bool>, screen: Screen) {
     ));
 }
 
-/// Cambia de pantalla. Ir a una calculadora deja una entrada en el historial, para que el
-/// botón Atrás de Android o del navegador vuelva a Gravedad API; volver a Gravedad API desde
-/// la barra hace lo mismo que Atrás. Lo escrito en cada pantalla se conserva: los
-/// formularios viven en `App`, no en la pantalla.
+/// Cambia de pantalla. El inicio es la base del historial: ir a una calculadora deja una
+/// entrada encima (o reemplaza la de otra calculadora), para que el botón Atrás de Android o
+/// del navegador vuelva al inicio; volver al inicio desde la app hace lo mismo que Atrás. En
+/// pantalla ancha el inicio se ve como Gravedad API. Lo escrito en cada pantalla se
+/// conserva: los formularios viven en `App`, no en la pantalla.
 fn go_to(mut screen: Signal<Screen>, to: Screen) {
     if screen() == to {
         return;
     }
     screen.set(to);
     let k = to.key();
-    let js = if to == Screen::Api {
+    let js = if to == Screen::Home {
         "const s = history.state; \
          if (s && s.pushed) { history.back(); } \
-         else { try { history.replaceState({ pantalla: 'api' }, ''); } catch (e) {} }"
+         else { try { history.replaceState({ pantalla: 'inicio' }, ''); } catch (e) {} }"
             .to_string()
     } else {
         format!(
@@ -1591,13 +1629,50 @@ fn go_to(mut screen: Signal<Screen>, to: Screen) {
     document::eval(&format!("{js} {JS_SCREEN_TOP}"));
 }
 
-/// Barra de navegación entre calculadoras: una pestaña por pantalla, en una fila que se
-/// desliza de lado cuando no caben (así entran más calculadoras del capítulo 11 sin
-/// rehacerla). Queda fija arriba al bajar, en el teléfono y en pantalla ancha.
+/// Ícono de cada calculadora (pestañas y tarjetas del inicio).
+fn screen_icon(s: Screen) -> &'static str {
+    match s {
+        Screen::Home => HOME_ICON,
+        Screen::Api => API_ICON,
+        Screen::Vcf => VCF_ICON,
+        Screen::Line => LINE_ICON,
+        Screen::Conv => CONV_ICON,
+    }
+}
+
+/// Nombre de cada pantalla.
+fn screen_name(t: &i18n::Tr, s: Screen) -> &'static str {
+    match s {
+        Screen::Home => t.home_btn,
+        Screen::Api => t.nav_api,
+        Screen::Vcf => t.nav_vcf,
+        Screen::Line => t.nav_line,
+        Screen::Conv => t.nav_conv,
+    }
+}
+
+/// Línea corta con la norma, debajo del nombre en las tarjetas del inicio.
+fn screen_desc(t: &i18n::Tr, s: Screen) -> &'static str {
+    match s {
+        Screen::Home => "",
+        Screen::Api => t.home_api,
+        Screen::Vcf => t.home_vcf,
+        Screen::Line => t.home_line,
+        Screen::Conv => t.home_conv,
+    }
+}
+
+/// Barra de navegación entre calculadoras en pantalla ancha: una pestaña por calculadora, en
+/// una fila que se desliza de lado cuando no caben. Queda fija arriba al bajar. En el
+/// teléfono no se muestra: allí se elige en el inicio. La pestaña de Gravedad API lleva al
+/// inicio, que en pantalla ancha es esa misma calculadora.
 #[component]
 fn NavBar(screen: Signal<Screen>, lang: Lang) -> Element {
     let t = lang.tr();
-    let current = screen();
+    let current = match screen() {
+        Screen::Home => Screen::Api,
+        s => s,
+    };
     rsx! {
         nav { class: "modules", aria_label: "{t.nav_aria}",
             for s in Screen::ALL {
@@ -1605,11 +1680,59 @@ fn NavBar(screen: Signal<Screen>, lang: Lang) -> Element {
                     r#type: "button",
                     class: if s == current { "mod-tab on" } else { "mod-tab" },
                     aria_current: if s == current { "page" } else { "false" },
-                    onclick: move |_| go_to(screen, s),
-                    span { class: "mod-icon", aria_hidden: "true",
-                        dangerous_inner_html: match s { Screen::Api => API_ICON, Screen::Vcf => VCF_ICON, Screen::Line => LINE_ICON, Screen::Conv => CONV_ICON },
+                    onclick: move |_| {
+                        if s != current {
+                            go_to(screen, if s == Screen::Api { Screen::Home } else { s });
+                        }
+                    },
+                    span { class: "mod-icon", aria_hidden: "true", dangerous_inner_html: screen_icon(s) }
+                    span { "{screen_name(t, s)}" }
+                }
+            }
+        }
+    }
+}
+
+/// Barra del teléfono dentro de una calculadora: vuelve al inicio con un toque y dice en
+/// qué calculadora se está. Queda fija arriba al bajar.
+#[component]
+fn PhoneBar(screen: Signal<Screen>, lang: Lang) -> Element {
+    let t = lang.tr();
+    let name = screen_name(t, screen());
+    rsx! {
+        nav { class: "phone-bar", aria_label: "{t.nav_aria}",
+            button {
+                r#type: "button",
+                class: "home-btn",
+                onclick: move |_| go_to(screen, Screen::Home),
+                span { class: "mod-icon", aria_hidden: "true", dangerous_inner_html: HOME_ICON }
+                span { "{t.home_btn}" }
+            }
+            span { class: "phone-bar-name", "{name}" }
+        }
+    }
+}
+
+/// Inicio del teléfono: una tarjeta por calculadora, en dos columnas, con su ícono, su
+/// nombre y la norma. Crece sola al sumar calculadoras a `Screen::ALL`.
+#[component]
+fn HomeScreen(screen: Signal<Screen>, lang: Lang) -> Element {
+    let t = lang.tr();
+    rsx! {
+        section { class: "home", aria_labelledby: "inicio-titulo",
+            h2 { id: "inicio-titulo", tabindex: "-1", "{t.home_title}" }
+            ul { class: "home-grid",
+                for s in Screen::ALL {
+                    li {
+                        button {
+                            r#type: "button",
+                            class: "home-card",
+                            onclick: move |_| go_to(screen, s),
+                            span { class: "home-icon", aria_hidden: "true", dangerous_inner_html: screen_icon(s) }
+                            span { class: "home-name", "{screen_name(t, s)}" }
+                            span { class: "home-desc", "{screen_desc(t, s)}" }
+                        }
                     }
-                    span { match s { Screen::Api => t.nav_api, Screen::Vcf => t.nav_vcf, Screen::Line => t.nav_line, Screen::Conv => t.nav_conv } }
                 }
             }
         }
@@ -2304,6 +2427,77 @@ mod tests {
                 html.contains("<details class=\"meter\" open"),
                 "el medidor debe abrirse con datos"
             );
+        }
+    }
+
+    /// La app abre en el inicio: en el teléfono se ven las cuatro tarjetas y, en pantalla
+    /// ancha (el CSS lo decide), Gravedad API con su pestaña activa.
+    #[test]
+    fn app_opens_at_home() {
+        let mut dom = VirtualDom::new(App);
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        assert!(html.contains("class=\"app at-home\""));
+        assert!(html.contains("id=\"inicio-titulo\""));
+        assert!(html.contains("Elige el cálculo"));
+        assert_eq!(
+            html.matches("class=\"home-card\"").count(),
+            Screen::ALL.len()
+        );
+        for s in [
+            "Lectura de hidrómetro, ASTM D1298",
+            "MPMS 11.1, Tipos 1 y 1M",
+            "MPMS 11.1, Tipos 2, 2M, 3 y 3M",
+            "Unidades e IPTS-68, MPMS 11.1",
+        ] {
+            assert!(html.contains(s), "falta la tarjeta «{s}»");
+        }
+        // Detrás del inicio está Gravedad API, que es lo que se ve en pantalla ancha.
+        assert!(html.contains("class=\"home-api\""));
+        assert!(html.contains("id=\"pantalla-titulo\""));
+        assert!(html.contains("class=\"mod-tab on\""));
+        // En el inicio no hay botón para volver al inicio.
+        assert!(!html.contains("class=\"phone-bar\""));
+    }
+
+    #[test]
+    fn home_screen_and_phone_bar_in_three_languages() {
+        #[component]
+        fn In(lang: Lang, at: Screen) -> Element {
+            let screen = use_signal(|| at);
+            rsx! {
+                HomeScreen { screen, lang }
+                PhoneBar { screen, lang }
+            }
+        }
+        let render = |lang, at| {
+            let mut dom = VirtualDom::new_with_props(In, InProps { lang, at });
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        };
+        let es = render(Lang::Es, Screen::Vcf);
+        assert!(es.contains("class=\"home-btn\""));
+        assert!(es.contains(">Inicio<"));
+        assert!(es.contains("class=\"phone-bar-name\">Volumen (VCF)<"));
+        let en = render(Lang::En, Screen::Line);
+        for s in [
+            "Choose a calculation",
+            ">Home<",
+            "Hydrometer reading, ASTM D1298",
+            "MPMS 11.1, Types 2, 2M, 3 and 3M",
+            "Units and IPTS-68, MPMS 11.1",
+        ] {
+            assert!(en.contains(s), "falta «{s}» en inglés");
+        }
+        let pt = render(Lang::Pt, Screen::Conv);
+        for s in [
+            "Escolha o cálculo",
+            ">Início<",
+            "Leitura de densímetro, ASTM D1298",
+            "MPMS 11.1, Tipos 1 e 1M",
+            "class=\"phone-bar-name\">Conversões<",
+        ] {
+            assert!(pt.contains(s), "falta «{s}» en portugués");
         }
     }
 }
