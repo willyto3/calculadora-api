@@ -18,13 +18,14 @@ correcciones. API MPMS 11.1-2004 entra para el paso a condiciones base y el VCF.
 | Densidad observada (°C) → densidad a 15 °C o 20 °C | API MPMS 11.1-2004 §11.1.7.2 (Tipo 2M) |
 | ρ60 → CTL, CPL, CTPL a t y P (base 60 °F) | API MPMS 11.1-2004 §11.1.6.1 (Tipo 1) |
 | ρ15/ρ20 → CTL, CPL, CTPL a t y P (base 15/20 °C) | API MPMS 11.1-2004 §11.1.7.1 (Tipo 1M) |
+| Densidad observada → densidad y CTPL a la condición del medidor, pasando por la base | API MPMS 11.1-2004 §11.1.6.3 (Tipo 3) y §11.1.7.3 (Tipo 3M) |
 | Paso ITS-90 → IPTS-68 y redondeo mitad al par | API MPMS 11.1-2004 §11.1.5.3 y §11.1.5.4 |
 
 Grupos: crudo (tablas A), productos refinados (tablas B, subgrupo por densidad), lubricantes
 (tablas D). El núcleo también acepta α60 dado (aplicaciones especiales, tablas C), aunque la
 interfaz todavía no lo expone.
 
-**No cubre:** GLP y LGN (MPMS 11.2.4), tipos 3 y 3M de MPMS 11.1, MPMS 11.5 (masa y peso).
+**No cubre:** GLP y LGN (MPMS 11.2.4) ni MPMS 11.5 (masa y peso).
 Fuera de los límites de MPMS 11.1 (−50 a 150 °C, 0 a 1500 psig, rangos de densidad de
 §11.1.2) el cálculo devuelve un error de rango; no extrapola.
 
@@ -208,6 +209,37 @@ laboratorio (ASTM D4052; en crudo, D5002) a su temperatura y presión manométri
 (MPMS 11.1 Tipo 2, §11.1.6.2) o a 15/20 °C (Tipo 2M, §11.1.7.2), sin corrección de vidrio. Enlace
 con los nombres de `linea` de la skill: `tipo` (`kgm3`, `dr` o `api`), `valor`, `t`, `ut`, `p`,
 `up`, `grupo` y `base`. Ejemplo: `?pantalla=linea&tipo=kgm3&valor=823.7&t=26.8&ut=C&grupo=crudo&base=15C`.
+
+Con la condición del medidor (opcional: `tm` y `pm`, en las mismas unidades de `ut` y `up`) la
+pantalla da además la densidad en el medidor y el CTPL que lleva su volumen a la base (Tipo 3,
+§11.1.6.3, o 3M, §11.1.7.3), con el ρ60 sin redondear en el camino. Junto a la presión va la nota
+de §11.1.3.4: si la presión de vapor de equilibrio supera la atmosférica, se resta antes de
+escribirla (en VCF también).
+
+**Aviso de zona ampliada** (MPMS 11.1 §11.1.2.3). Cuando la densidad a 60 °F y la temperatura
+caen fuera de los datos originales de 1980, las tres pantallas lo dicen sin bloquear el cálculo:
+extensión de 1980 o de 2000, según las figuras de §11.1.2.3 de cada grupo. Las figuras no traen
+cotas: los bordes son aproximados y, donde son dudosos, se toma el lado que avisa. Con presión
+se avisa también si el CPL queda fuera de sus datos (20 a 76 °API, 32 a 302 °F, hasta 711 psig)
+o del rango de 1984 (0 a 90 °API, −20 a 200 °F, hasta 1500 psig), y siempre en lubricantes, que
+no entraron en los datos de compresibilidad (apéndice B).
+
+**Pasos del cálculo.** VCF y Densidad en línea muestran cada paso: qué se calcula, la sección de
+MPMS 11.1, los datos usados y el resultado sin redondear con su unidad (t en °F, t* en IPTS-68,
+ρ*, α60, Δt, CTL, Fp, CPL, CTPL y, si aplica, volumen y densidad). Sin ecuaciones ni coeficientes
+K: se cita la sección donde están. «Copiar pasos» deja un texto con tabuladores que pega en
+columnas en Excel, con la versión de la app, la norma y los datos; Gravedad API también lo
+tiene. `?pasos=1` abre los pasos de entrada. Pruebas: los intermedios de todos los ejemplos de
+§11.1.6.1 y §11.1.7.1, y los de §11.1.7.2 ej. 2 en Densidad en línea.
+
+**Volumen** (opcional, en cualquier unidad). En VCF (`v`), el volumen medido a t y P se lleva a la
+base (paso 9 de §11.1.6.1 y §11.1.7.1); la pantalla da también la densidad a t y P en kg/m³ y °API.
+En Densidad en línea (`v`, y `ven` = `densidad` o `medidor` para decir dónde se midió), el volumen
+sale a la base y en la otra condición (§11.1.6.3 y §11.1.7.3, paso 3). Como pide la adenda 2 de
+MPMS 11.1 (2019, §11.1.3.9), volúmenes y densidades se calculan con el CTPL sin redondear; el
+CTPL se sigue mostrando a 5 decimales, y multiplicar a mano por él puede dar una diferencia
+pequeña. Pruebas: los ejemplos de §11.1.6 y §11.1.7 con los valores de la adenda 2, en el núcleo
+y escritos en los formularios.
 
 ### Publicación en GitHub Pages
 

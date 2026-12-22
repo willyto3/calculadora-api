@@ -13,5 +13,6 @@
 pub mod calculator;
 pub mod d1298;
 pub mod mpms11_1;
+pub mod zones;
 
 pub use mpms11_1::{Group, OutOfRange, PressureUnit, RangeError};

@@ -20,6 +20,9 @@ Decidido por Willy el 22 de diciembre de 2026, en este orden:
       los valores de la adenda 2.
 - [ ] **Aviso de zona ampliada** (§11.1.2.3), sin bloquear el cálculo · espera las capturas de
       las figuras o el visto bueno de Willy para usar los límites del texto.
+- [ ] **Pasos del cálculo educativos** en VCF y Densidad en línea, y botón de copiar también
+      en Gravedad API (hecho en su pull request, espera aprobación): qué se calcula, sección, datos y resultado sin redondear, y botón para
+      copiarlos a Excel. Sin ecuaciones ni coeficientes K hasta revisar la licencia de API.
 - [ ] **Calculadora 4: Conversiones**: unidades de §11.1.5.1 y paso de ITS-90 a IPTS-68
       (§11.1.5.3). Después entra API MPMS 11.5 en la misma pantalla.
 

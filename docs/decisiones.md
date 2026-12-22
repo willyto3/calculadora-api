@@ -61,3 +61,5 @@ la decidió él en la conversación.
   a API si una app propia que implementa los procedimientos, sin su texto ni sus tablas, lo necesita.
 - **Trailers de atribución en los commits:** en este repo los commits llevan una línea
   `Co-Authored-By`; en PortfolioV2 se decidió no usarlas. Falta definirlo aquí.
+| 2026-12-22 | Aviso de zona ampliada (§11.1.2.3) sin bloquear, con los límites leídos de las figuras que mandó Willy; donde un borde es dudoso, se toma el lado que avisa. La franja de 50 a 100 °API (productos, 85) entre 150 y 200 °F es extensión de 1980. CPL con los números del apéndice B | La norma pide usar con precaución lo calculado en las zonas ampliadas, sin datos para su incertidumbre; las figuras no traen cotas | Willy (figuras), Claude (lectura) |
+| 2026-12-22 | App educativa: «Pasos del cálculo» completos en las tres pantallas, empezando por VCF, con botón para copiarlos con tabuladores | Que cualquiera pueda comprobar el cálculo paso a paso contra una hoja de cálculo. Texto propio: sección, datos y resultado sin redondear; sin ecuaciones ni coeficientes K hasta revisar la licencia de API | Willy |
