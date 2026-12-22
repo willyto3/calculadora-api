@@ -96,6 +96,13 @@ jobs:
           URL="$q" shot 1536x730-api 1536 730 "$desk"
           URL="$v" LENG=en-US shot 1536x730-vcf-ingles 1536 730 "$desk"
           URL="$q" LENG=pt-BR shot 1366x650-api-portugues 1366 650 --force-dark-mode "$desk"
+          # Densidad en línea: ejemplo 2 de MPMS 11.1 §11.1.7.2 y ejemplo 4 (con presión).
+          l='?pantalla=linea&tipo=kgm3&valor=823.7&t=26.8&ut=C&p=0&up=kpa&grupo=crudo&base=15C'
+          l4='?pantalla=linea&tipo=kgm3&valor=865.6&t=20&ut=C&p=11.25&up=bar&grupo=producto&base=15C'
+          URL="$l" shot 1366x650-linea 1366 650 "$desk"
+          URL="$l4" LENG=en-US shot 1536x730-linea-ingles 1536 730 "$desk"
+          URL="$l" shot 412-linea 412 915
+          URL="$l4" shot 412-linea-oscuro 412 915 --force-dark-mode
           ls -la dist/web/capturas
       - uses: actions/upload-artifact@v4
         with:

@@ -733,3 +733,127 @@ fn without_glass_hydrometer_keeps_its_steps() {
     .unwrap();
     assert!(g.d1298.is_some() && g.direct.is_none());
 }
+
+/// Calculadora de densidad en línea: los ejemplos de MPMS 11.1-2004 §11.1.6.2 y §11.1.7.2
+/// salen igual por `line_to_base` (unidad, temperatura y presión como en la norma).
+#[test]
+fn line_density_matches_type2_and_type2m_examples() {
+    use api_core::calculator::{LineInput, line_to_base};
+    let run = |value, unit, t, t_unit, p, p_unit, group, base| {
+        line_to_base(&LineInput {
+            value,
+            unit,
+            t,
+            t_unit,
+            p,
+            p_unit,
+            group,
+            base,
+        })
+        .unwrap()
+    };
+    // §11.1.6.2 ej. 1: 823.7 kg/m³ a 80.3 °F y −5 psig (cuenta como 0), crudo.
+    let r = run(
+        823.7,
+        ReadingUnit::KgM3,
+        80.3,
+        TempUnit::F,
+        -5.0,
+        PressureUnit::Psig,
+        Group::Crude,
+        Base::F60,
+    );
+    near("6.2 ej1 ρ60", r.rho60, 832.048516184234);
+    near("6.2 ej1 CTPL", r.ctpl_rounded, 0.98997);
+    assert_eq!(r.rho_base, r.rho60);
+    // §11.1.6.2 ej. 4: 41.4 °API a 72 °F y 375 psig, productos.
+    let r = run(
+        41.4,
+        ReadingUnit::Api,
+        72.0,
+        TempUnit::F,
+        375.0,
+        PressureUnit::Psig,
+        Group::Product,
+        Base::F60,
+    );
+    near("6.2 ej4 ρ60", r.rho60, 820.670624131605);
+    // §11.1.6.2 ej. 3: DR 0.8665 a 68 °F y 11 psig, productos.
+    let r = run(
+        0.8665,
+        ReadingUnit::RelativeDensity,
+        68.0,
+        TempUnit::F,
+        11.0,
+        PressureUnit::Psig,
+        Group::Product,
+        Base::F60,
+    );
+    near("6.2 ej3 ρ60", r.rho60, 868.722680008428);
+    // §11.1.7.2 ej. 1: 721.1 kg/m³ a 82.35 °C y 10005 kPa, productos, a 15 °C.
+    let r = run(
+        721.1,
+        ReadingUnit::KgM3,
+        82.35,
+        TempUnit::C,
+        10005.0,
+        PressureUnit::Kpa,
+        Group::Product,
+        Base::C15,
+    );
+    near("7.2 ej1 ρ15", r.rho_base, 770.842780077632);
+    near("7.2 ej1 CTPL", r.ctpl, 0.935469615495);
+    close("ρ15 = rho15", r.rho15, r.rho_base, 1e-12);
+    // §11.1.7.2 ej. 2: 823.7 kg/m³ a 26.8 °C y −5 kPa, crudo.
+    let r = run(
+        823.7,
+        ReadingUnit::KgM3,
+        26.8,
+        TempUnit::C,
+        -5.0,
+        PressureUnit::Kpa,
+        Group::Crude,
+        Base::C15,
+    );
+    near("7.2 ej2 ρ15", r.rho_base, 832.434018321149);
+    near("7.2 ej2 CTPL", r.ctpl_rounded, 0.98951);
+    // §11.1.7.2 ej. 4: 865.6 kg/m³ a 20 °C y 11.25 bar, productos.
+    let r = run(
+        865.6,
+        ReadingUnit::KgM3,
+        20.0,
+        TempUnit::C,
+        11.25,
+        PressureUnit::Bar,
+        Group::Product,
+        Base::C15,
+    );
+    near("7.2 ej4 ρ15", r.rho_base, 868.425929024799);
+    near("7.2 ej4 CTPL", r.ctpl_rounded, 0.99675);
+    // Con base 20 °C la densidad a la base es ρ60·CTL(68 °F) (§11.1.3.6).
+    let r = run(
+        823.7,
+        ReadingUnit::KgM3,
+        26.8,
+        TempUnit::C,
+        0.0,
+        PressureUnit::Kpa,
+        Group::Crude,
+        Base::C20,
+    );
+    close("ρ20", r.rho_base, r.rho20, 1e-12);
+    // Fuera de rango (§11.1.6.2 ej. 10): no se calcula.
+    assert!(
+        line_to_base(&LineInput {
+            value: 169.16,
+            unit: ReadingUnit::Api,
+            t: -58.05,
+            t_unit: TempUnit::F,
+            p: 0.0,
+            p_unit: PressureUnit::Psig,
+            group: Group::Crude,
+            base: Base::F60,
+        })
+        .is_err()
+    );
+}

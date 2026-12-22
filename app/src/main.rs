@@ -33,6 +33,7 @@ const BACK_ICON: &str = r#"<svg viewBox="0 0 24 24" width="24" height="24" fill=
 /// Íconos de la barra de navegación, mismo trazo que los demás.
 const API_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>"#;
 const VCF_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg>"#;
+const LINE_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4"/><path d="M17 12h4"/><circle cx="12" cy="12" r="5"/><path d="M12 12l2.5-2.5"/></svg>"#;
 /// Avisa a Rust cada vez que cambia el historial: "1|vcf" = ayuda abierta sobre la pantalla
 /// VCF; "0|api" = pantalla Gravedad API sin ayuda.
 const JS_LISTEN_BACK: &str = "window.addEventListener('popstate', (e) => { const s = e.state; \
@@ -155,6 +156,7 @@ pub fn App() -> Element {
     let mut obs = use_signal(ObservedForm::default);
     let mut vcf = use_signal(VcfForm::default);
     let mut screen = use_signal(|| Screen::Api);
+    let mut line = use_signal(form::LineForm::default);
     // Datos que trae la dirección: `?tipo=…&valor=…` llena Gravedad API y
     // `?pantalla=vcf&d15=…&t=…` abre la pantalla VCF con sus datos.
     let mut link_problems = use_signal(Vec::<&'static str>::new);
@@ -164,6 +166,15 @@ pub fn App() -> Element {
             .await
             .unwrap_or_default();
         match form::screen_from_query(&q) {
+            Ok(Some(Screen::Line)) => {
+                let d = form::line_from_query(&q);
+                line.set(d.form);
+                link_problems.set(d.problems);
+                screen.set(Screen::Line);
+                document::eval(
+                    "try { history.replaceState({ pantalla: 'linea' }, ''); } catch (e) {}",
+                );
+            }
             Ok(Some(Screen::Vcf)) => {
                 let d = form::vcf_from_query(&q);
                 vcf.set(d.form);
@@ -360,6 +371,7 @@ pub fn App() -> Element {
                     }
                 },
                 Screen::Vcf => rsx! { VcfScreen { vcf, from_result, lang: l } },
+                Screen::Line => rsx! { LineScreen { line, lang: l } },
             }
         }
     }
@@ -654,6 +666,205 @@ fn BaseResults(
     }
 }
 
+/// Pantalla de densidad en línea o de densímetro digital: densidad medida a t y P llevada a
+/// la base con MPMS 11.1-2004 Tipo 2 (§11.1.6.2) o Tipo 2M (§11.1.7.2). Sin corrección del
+/// vidrio (no es un hidrómetro; ASTM D4052 §13).
+#[component]
+fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
+    let t = lang.tr();
+    let f = line.read().clone();
+    let base = form::base_from_key(&f.base);
+    let with_p = f.has_pressure();
+    let res = f.compute();
+    let unit_hint = match f.kind.as_str() {
+        "api" => "°API",
+        "dr" => t.rd,
+        _ => "kg/m³",
+    };
+    let t_hint = if f.t_unit == "C" { "°C" } else { "°F" };
+    let typ = t.type_word;
+    let route = match base {
+        Base::F60 => format!("MPMS 11.1-2004 §11.1.6.2 ({typ} 2)"),
+        _ => format!("MPMS 11.1-2004 §11.1.7.2 ({typ} 2M)"),
+    };
+    let table = form::table_line(&f.kind, base, form::group_from_key(&f.group), with_p);
+    rsx! {
+        div { class: "cols",
+            div { class: "col",
+                section { class: "card",
+                    h2 { id: "pantalla-titulo", tabindex: "-1", "{t.line_title}" }
+                    p { class: "hint", "{t.line_hint}" }
+                    div { class: "row",
+                        label { "{t.line_kind}"
+                            select {
+                                value: "{f.kind}",
+                                onchange: move |e| line.write().kind = e.value(),
+                                option { value: "kgm3", selected: f.kind == "kgm3", "{t.line_kind_kgm3}" }
+                                option { value: "dr", selected: f.kind == "dr", "{t.line_kind_dr}" }
+                                option { value: "api", selected: f.kind == "api", "{t.line_kind_api}" }
+                            }
+                        }
+                        label { "{t.line_value} ({unit_hint})"
+                            input {
+                                r#type: "text",
+                                inputmode: "decimal",
+                                value: "{f.value}",
+                                oninput: move |e| line.write().value = e.value(),
+                            }
+                        }
+                    }
+                    label { "{t.group}"
+                        select {
+                            value: "{f.group}",
+                            onchange: move |e| line.write().group = e.value(),
+                            for g in Group::ALL {
+                                option { value: form::group_key(g), selected: form::group_key(g) == f.group,
+                                    "{i18n::group_option(lang, g, form::table_line(&f.kind, base, g, with_p).as_deref())}"
+                                }
+                            }
+                        }
+                    }
+                    div { class: "row",
+                        label { "{t.line_t} ({t_hint})"
+                            div { class: "unit",
+                                input {
+                                    r#type: "text",
+                                    inputmode: "decimal",
+                                    value: "{f.t}",
+                                    oninput: move |e| line.write().t = e.value(),
+                                }
+                                select {
+                                    value: "{f.t_unit}",
+                                    onchange: move |e| line.write().t_unit = e.value(),
+                                    option { value: "C", selected: f.t_unit == "C", "°C" }
+                                    option { value: "F", selected: f.t_unit == "F", "°F" }
+                                }
+                            }
+                        }
+                        label { "{t.pressure}"
+                            div { class: "unit",
+                                input {
+                                    r#type: "text",
+                                    inputmode: "decimal",
+                                    value: "{f.p}",
+                                    oninput: move |e| line.write().p = e.value(),
+                                }
+                                select {
+                                    value: "{f.p_unit}",
+                                    onchange: move |e| line.write().p_unit = e.value(),
+                                    option { value: "kpa", selected: f.p_unit == "kpa", "kPa" }
+                                    option { value: "psig", selected: f.p_unit == "psig", "psig" }
+                                    option { value: "bar", selected: f.p_unit == "bar", "bar" }
+                                }
+                            }
+                        }
+                    }
+                    label { "{t.to_base}"
+                        select {
+                            value: "{f.base}",
+                            onchange: move |e| line.write().base = e.value(),
+                            option { value: "15C", selected: f.base == "15C", "15 °C" }
+                            option { value: "60F", selected: f.base == "60F", "60 °F" }
+                            option { value: "20C", selected: f.base == "20C", "20 °C" }
+                        }
+                    }
+                }
+            }
+            div { class: "col", aria_live: "polite",
+                if f.is_incomplete() {
+                    section { class: "card results empty",
+                        h2 { "{t.line_results_title}" }
+                        p { class: "hint", "{t.line_empty}" }
+                    }
+                } else {
+                    match res {
+                        Ok(r) => rsx! {
+                            section { class: "card results", id: "resultado-linea",
+                                h2 { "{t.line_results_title}" }
+                                div { class: "big-row",
+                                    div { class: "big",
+                                        span { class: "value", "{n(lang, form::fmt_kgm3(r.rho_base))}" }
+                                        span { class: "unit-label", " kg/m³ {t.at_word} {base.label()}" }
+                                    }
+                                }
+                                dl {
+                                    dt { "{t.gravity_api} 60 °F" } dd { "{n(lang, form::fmt_api(r.api60))} °API" }
+                                    dt { "{t.dr60}" } dd { "{n(lang, form::fmt_dr(r.dr60))}" }
+                                    if base != Base::F60 {
+                                        dt { "{t.density_at} 60 °F" } dd { "{n(lang, form::fmt_kgm3(r.rho60))} kg/m³" }
+                                    }
+                                    dt { "{t.line_ctpl}" } dd { class: "strong", "{n(lang, form::fmt_factor(r.ctpl_rounded))}" }
+                                    dt { "{t.subgroup_mpms}" } dd { "{i18n::subgroup_label(lang, r.subgroup)}" }
+                                }
+                                details { class: "other-densities",
+                                    summary {
+                                        span { class: "disc-text",
+                                            span { class: "disc-title", "{t.other_densities}" }
+                                            span { class: "disc-meta",
+                                                match base { Base::F60 => "15 °C · 20 °C", Base::C15 => "20 °C · 60 °F", Base::C20 => "15 °C · 60 °F" }
+                                            }
+                                        }
+                                        span { class: "chevron", aria_hidden: "true", dangerous_inner_html: CHEVRON_ICON }
+                                    }
+                                    dl {
+                                        if base != Base::C15 {
+                                            dt { "{t.density_at} 15 °C" } dd { "{n(lang, form::fmt_kgm3(r.rho15))} kg/m³" }
+                                        }
+                                        if base != Base::C20 {
+                                            dt { "{t.density_at} 20 °C" } dd { "{n(lang, form::fmt_kgm3(r.rho20))} kg/m³" }
+                                        }
+                                        if base == Base::F60 {
+                                            dt { "{t.density_at} 60 °F" } dd { "{n(lang, form::fmt_kgm3(r.rho60))} kg/m³" }
+                                        }
+                                    }
+                                }
+                                if !r.converged {
+                                    p { class: "warn", "{t.not_converged}" }
+                                }
+                                p { class: "cite",
+                                    "{t.calc}: {route}"
+                                    if let Some(tb) = &table {
+                                        " · {t.table_word} {tb}"
+                                    }
+                                }
+                                details {
+                                    summary {
+                                        span { class: "disc-text",
+                                            span { class: "disc-title", "{t.steps_summary}" }
+                                            span { class: "disc-meta", "{t.line_steps_meta}" }
+                                        }
+                                        span { class: "chevron", aria_hidden: "true", dangerous_inner_html: CHEVRON_ICON }
+                                    }
+                                    p { class: "cite", "{t.line_rounding}" }
+                                    dl { class: "steps",
+                                        dt { "{t.line_step_obs}" } dd { "{n(lang, form::fmt_raw(r.rho_obs))}" }
+                                        dt { "{t.line_step_t}" } dd { "{n(lang, form::fmt_raw(r.t_f))}" }
+                                        dt { "{t.line_step_p}" } dd { "{n(lang, form::fmt_raw(r.p_psig))}" }
+                                        match base {
+                                            Base::F60 => rsx! {
+                                                dt { "{t.rho60_type2}" } dd { "{n(lang, form::fmt_raw(r.rho60))}" }
+                                            },
+                                            Base::C15 | Base::C20 => rsx! {
+                                                dt { "{t.density_at} {base.label()}, kg/m³ (MPMS 11.1 §11.1.7.2, {typ} 2M)" } dd { "{n(lang, form::fmt_raw(r.rho_base))}" }
+                                                dt { "{t.rho60_metric}" } dd { "{n(lang, form::fmt_raw(r.rho60))}" }
+                                            },
+                                        }
+                                        dt { "CTL" } dd { "{n(lang, form::fmt_raw(r.ctl))}" }
+                                        dt { "CPL" } dd { "{n(lang, form::fmt_raw(r.cpl))}" }
+                                        dt { "CTPL" } dd { "{n(lang, form::fmt_raw(r.ctpl))}" }
+                                        dt { "{t.api_from_rho60}" } dd { "{n(lang, form::fmt_raw(r.api60))}" }
+                                    }
+                                }
+                            }
+                        },
+                        Err(e) => rsx! { section { class: "card error", "{i18n::error_text(lang, &e)}" } },
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// Pantalla VCF: lleva a la base un volumen medido a t y P (MPMS 11.1-2004 §11.1.6.1,
 /// Tipo 1, y §11.1.7.1, Tipo 1M). Entra con una densidad base escrita (°API, densidad
 /// relativa o kg/m³ a 60 °F, 15 °C o 20 °C) o con el resultado de Gravedad API.
@@ -877,9 +1088,9 @@ fn NavBar(screen: Signal<Screen>, lang: Lang) -> Element {
                     aria_current: if s == current { "page" } else { "false" },
                     onclick: move |_| go_to(screen, s),
                     span { class: "mod-icon", aria_hidden: "true",
-                        dangerous_inner_html: match s { Screen::Api => API_ICON, Screen::Vcf => VCF_ICON },
+                        dangerous_inner_html: match s { Screen::Api => API_ICON, Screen::Vcf => VCF_ICON, Screen::Line => LINE_ICON },
                     }
-                    span { match s { Screen::Api => t.nav_api, Screen::Vcf => t.nav_vcf } }
+                    span { match s { Screen::Api => t.nav_api, Screen::Vcf => t.nav_vcf, Screen::Line => t.nav_line } }
                 }
             }
         }
@@ -1110,6 +1321,60 @@ mod tests {
                 assert!(html.contains(w), "falta «{w}» ({lang:?}, {kind})");
             }
             assert!(!html.contains("D1298 §10, "), "no son pasos de D1298");
+        }
+    }
+
+    /// Pantalla de densidad en línea con el ejemplo 2 de MPMS 11.1 §11.1.7.2, en los tres
+    /// idiomas: 832,4 kg/m³ a 15 °C, CTPL 0,98951 y tabla 53A (sin presión).
+    #[test]
+    fn line_screen_renders_example() {
+        #[component]
+        fn L(lang: Lang) -> Element {
+            let line = use_signal(|| form::LineForm {
+                value: "823.7".into(),
+                t: "26.8".into(),
+                ..form::LineForm::default()
+            });
+            rsx! { LineScreen { line, lang } }
+        }
+        for (lang, want) in [
+            (
+                Lang::Es,
+                [
+                    "832,4",
+                    "0,98951",
+                    "Crudo (tabla 53A)",
+                    "Tabla 53A",
+                    "D4052",
+                ],
+            ),
+            (
+                Lang::En,
+                [
+                    "832.4",
+                    "0.98951",
+                    "Crude oil (Table 53A)",
+                    "Table 53A",
+                    "D4052",
+                ],
+            ),
+            (
+                Lang::Pt,
+                [
+                    "832,4",
+                    "0,98951",
+                    "Petróleo bruto (tabela 53A)",
+                    "Tabela 53A",
+                    "D4052",
+                ],
+            ),
+        ] {
+            let mut dom = VirtualDom::new_with_props(L, LProps { lang });
+            dom.rebuild_in_place();
+            let html = dioxus_ssr::render(&dom);
+            for w in want {
+                assert!(html.contains(w), "falta «{w}» ({lang:?})");
+            }
         }
     }
 

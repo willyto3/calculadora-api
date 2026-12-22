@@ -75,6 +75,12 @@ adb shell input keyevent KEYCODE_BACK; sleep 3
 adb exec-out screencap -p > "$out/9d-atras.png"
 if adb shell pidof "$pkg" > /dev/null; then echo "Atrás desde VCF volvió y la app sigue abierta" >> "$out/notas.txt"
 else echo "Atrás desde VCF cerró la app" >> "$out/notas.txt"; fi
+# Tercera pestaña, Densidad en línea (asoma a la derecha de la barra), y Atrás.
+adb shell input tap 945 315; sleep 3
+adb exec-out screencap -p > "$out/10-linea.png"
+adb shell input keyevent KEYCODE_BACK; sleep 3
+if adb shell pidof "$pkg" > /dev/null; then echo "Atrás desde Densidad en línea volvió y la app sigue abierta" >> "$out/notas.txt"
+else echo "Atrás desde Densidad en línea cerró la app" >> "$out/notas.txt"; fi
 # Teléfono en inglés: la app debe cambiar sola.
 adb shell cmd locale set-app-locales "$pkg" --locales en-US || true
 adb shell am force-stop "$pkg"

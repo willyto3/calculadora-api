@@ -2,9 +2,10 @@
 //! núcleo y los resultados en textos listos para mostrar. Así se prueba sin navegador.
 
 use api_core::calculator::{
-    self, BaseDensities, BaseKind, ObservedInput, ReadingKind, TempUnit, Vcf, VcfInput, report,
+    self, BaseDensities, BaseKind, LineInput, LineResult, ObservedInput, ReadingKind, TempUnit,
+    Vcf, VcfInput, report,
 };
-use api_core::d1298::Base;
+use api_core::d1298::{Base, ReadingUnit};
 use api_core::{Group, OutOfRange, PressureUnit};
 
 /// Error del formulario. El texto lo arma `i18n` en el idioma elegido.
@@ -18,6 +19,10 @@ pub enum FormError {
     MissingLiquidTemp,
     /// Falta la densidad base (pantalla VCF, sin resultado de Gravedad API que usar).
     MissingBaseDensity,
+    /// Falta la densidad medida (pantalla de densidad en línea).
+    MissingMeasuredDensity,
+    /// Falta la temperatura de la medición (pantalla de densidad en línea).
+    MissingMeasuredTemp,
     /// El texto escrito no es un número.
     NotANumber(String),
     /// La norma no define el cálculo con esos datos.
@@ -195,15 +200,18 @@ pub enum Screen {
     Api,
     /// Corrección de volumen (MPMS 11.1 Tipos 1 y 1M) a partir de una densidad base.
     Vcf,
+    /// Densidad en línea o de densímetro digital (MPMS 11.1 Tipos 2 y 2M, con presión).
+    Line,
 }
 
 impl Screen {
-    pub const ALL: [Screen; 2] = [Screen::Api, Screen::Vcf];
+    pub const ALL: [Screen; 3] = [Screen::Api, Screen::Vcf, Screen::Line];
 
     pub fn key(self) -> &'static str {
         match self {
             Screen::Api => "api",
             Screen::Vcf => "vcf",
+            Screen::Line => "linea",
         }
     }
 
@@ -368,6 +376,87 @@ impl VcfForm {
             }
         }
     }
+}
+
+/// Campos de la pantalla de densidad en línea o de densímetro digital. Las claves son las de
+/// `linea` en el programa de la skill: tipo `api`, `dr` o `kgm3`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LineForm {
+    pub kind: String,
+    pub value: String,
+    pub t: String,
+    pub t_unit: String,
+    pub p: String,
+    pub p_unit: String,
+    pub group: String,
+    pub base: String,
+}
+
+impl Default for LineForm {
+    fn default() -> Self {
+        Self {
+            kind: "kgm3".into(),
+            value: String::new(),
+            t: String::new(),
+            t_unit: "C".into(),
+            p: "0".into(),
+            p_unit: "kpa".into(),
+            group: "crudo".into(),
+            base: "15C".into(),
+        }
+    }
+}
+
+pub fn line_unit_from_key(k: &str) -> ReadingUnit {
+    match k {
+        "api" => ReadingUnit::Api,
+        "dr" => ReadingUnit::RelativeDensity,
+        _ => ReadingUnit::KgM3,
+    }
+}
+
+impl LineForm {
+    /// `true` mientras falte la densidad o la temperatura: solo faltan datos.
+    pub fn is_incomplete(&self) -> bool {
+        self.value.trim().is_empty() || self.t.trim().is_empty()
+    }
+
+    /// Presión escrita mayor que cero (con presión no hay tabla histórica).
+    pub fn has_pressure(&self) -> bool {
+        parse_num(&self.p).is_some_and(|p| p > 0.0)
+    }
+
+    pub fn compute(&self) -> Result<LineResult, FormError> {
+        let value = parse_num(&self.value).ok_or(FormError::MissingMeasuredDensity)?;
+        let t = parse_num(&self.t).ok_or(FormError::MissingMeasuredTemp)?;
+        Ok(calculator::line_to_base(&LineInput {
+            value,
+            unit: line_unit_from_key(&self.kind),
+            t,
+            t_unit: temp_unit_from_key(&self.t_unit),
+            p: parse_opt(&self.p)?,
+            p_unit: pressure_unit_from_key(&self.p_unit),
+            group: group_from_key(&self.group),
+            base: base_from_key(&self.base),
+        })?)
+    }
+}
+
+/// Tabla histórica de una densidad medida llevada a la base (Tipos 2 y 2M, §11.1.3.7): 5
+/// (°API a 60 °F), 23 (DR a 60 °F), 53 (kg/m³ a 15 °C) o 59 (kg/m³ a 20 °C). Las tablas son
+/// de temperatura: con presión, u otra combinación, no hay tabla (`None`).
+pub fn table_line(kind_key: &str, base: Base, g: Group, with_pressure: bool) -> Option<String> {
+    if with_pressure {
+        return None;
+    }
+    let n = match (kind_key, base) {
+        ("api", Base::F60) => 5,
+        ("dr", Base::F60) => 23,
+        ("kgm3", Base::C15) => 53,
+        ("kgm3", Base::C20) => 59,
+        _ => return None,
+    };
+    Some(format!("{n}{}", table_letter(g)))
 }
 
 /// Formatos de reporte (redondeo mitad al par, ver `api_core::calculator::report`).
@@ -644,6 +733,98 @@ pub fn vcf_from_query(query: &str) -> VcfLinkData {
     VcfLinkData { form, problems }
 }
 
+/// Parámetros del enlace a la pantalla de densidad en línea, con los nombres de `linea` en el
+/// programa de la skill. Ejemplo:
+/// `?pantalla=linea&tipo=kgm3&valor=823.7&t=26.8&ut=C&p=0&up=kpa&grupo=crudo&base=15C`.
+pub const LINE_LINK_PARAMS: [&str; 8] = ["tipo", "valor", "t", "ut", "p", "up", "grupo", "base"];
+
+/// Datos de un enlace a la pantalla de densidad en línea.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LineLinkData {
+    pub form: LineForm,
+    pub problems: Vec<&'static str>,
+}
+
+/// Lee la parte `?…` de un enlace a la pantalla de densidad en línea. Un valor que no sirve se
+/// reporta por su nombre y deja la densidad vacía, para no calcular otra cosa.
+pub fn line_from_query(query: &str) -> LineLinkData {
+    let mut form = LineForm::default();
+    let mut problems: Vec<&'static str> = Vec::new();
+    for pair in query
+        .trim_start_matches('?')
+        .split('&')
+        .filter(|p| !p.is_empty())
+    {
+        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+        let Some(key) = url_decode(k) else { continue };
+        let Some(name) = LINE_LINK_PARAMS.iter().copied().find(|n| *n == key) else {
+            continue;
+        };
+        let val = url_decode(v).map(|v| v.trim().to_string());
+        let ok = match (name, val) {
+            (_, None) => false,
+            ("tipo", Some(v)) => {
+                let v = v.to_lowercase();
+                let ok = matches!(v.as_str(), "api" | "dr" | "kgm3");
+                if ok {
+                    form.kind = v;
+                }
+                ok
+            }
+            ("grupo", Some(v)) => {
+                let v = v.to_lowercase();
+                let ok = matches!(v.as_str(), "crudo" | "producto" | "lubricante");
+                if ok {
+                    form.group = v;
+                }
+                ok
+            }
+            ("ut", Some(v)) => {
+                let v = v.to_uppercase();
+                let ok = v == "F" || v == "C";
+                if ok {
+                    form.t_unit = v;
+                }
+                ok
+            }
+            ("up", Some(v)) => {
+                let v = v.to_lowercase();
+                let ok = matches!(v.as_str(), "kpa" | "psig" | "bar");
+                if ok {
+                    form.p_unit = v;
+                }
+                ok
+            }
+            ("base", Some(v)) => {
+                let v = v.to_uppercase();
+                let ok = matches!(v.as_str(), "15C" | "20C" | "60F");
+                if ok {
+                    form.base = v;
+                }
+                ok
+            }
+            (field, Some(v)) => {
+                let ok = v.chars().count() <= 24 && parse_num(&v).is_some();
+                if ok {
+                    match field {
+                        "valor" => form.value = v,
+                        "t" => form.t = v,
+                        _ => form.p = v,
+                    }
+                }
+                ok
+            }
+        };
+        if !ok && !problems.contains(&name) {
+            problems.push(name);
+        }
+    }
+    if !problems.is_empty() {
+        form.value.clear();
+    }
+    LineLinkData { form, problems }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -823,6 +1004,33 @@ mod tests {
         );
         assert_eq!(table_vcf("api", Base::C15, Group::Crude), None);
         assert_eq!(table_vcf("d60", Base::F60, Group::Crude), None);
+    }
+
+    /// Pantalla de densidad en línea: el ejemplo 2 de §11.1.7.2 desde el formulario y desde un
+    /// enlace, y la tabla 53A solo sin presión.
+    #[test]
+    fn line_screen_form_and_link() {
+        let q = "?pantalla=linea&tipo=kgm3&valor=823,7&t=26.8&ut=C&p=0&up=kpa&grupo=crudo&base=15c";
+        assert_eq!(screen_from_query(q), Ok(Some(Screen::Line)));
+        let d = line_from_query(q);
+        assert!(d.problems.is_empty(), "{:?}", d.problems);
+        let r = d.form.compute().unwrap();
+        assert_eq!(fmt_factor(r.ctpl_rounded), "0.98951");
+        assert_eq!(fmt_kgm3(r.rho_base), "832.4");
+        assert_eq!(
+            table_line("kgm3", Base::C15, Group::Crude, false).as_deref(),
+            Some("53A")
+        );
+        assert_eq!(table_line("kgm3", Base::C15, Group::Crude, true), None);
+        assert_eq!(
+            table_line("api", Base::F60, Group::Product, false).as_deref(),
+            Some("5B")
+        );
+        assert_eq!(table_line("kgm3", Base::F60, Group::Crude, false), None);
+        assert!(LineForm::default().is_incomplete());
+        let bad = line_from_query("?pantalla=linea&tipo=x&valor=823.7&t=26.8");
+        assert_eq!(bad.problems, vec!["tipo"]);
+        assert!(bad.form.value.is_empty());
     }
 
     #[test]

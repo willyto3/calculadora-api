@@ -341,6 +341,125 @@ pub fn volume_correction(input: &VcfInput) -> Result<Vcf> {
     })
 }
 
+/// Densidad medida por densímetro (en línea o digital de laboratorio) a su temperatura y
+/// presión, para llevarla a la base con MPMS 11.1-2004: Tipo 2 a 60 °F (§11.1.6.2) o Tipo 2M
+/// a 15 o 20 °C (§11.1.7.2). No lleva corrección de vidrio: no es un hidrómetro (D4052 §13).
+#[derive(Debug, Clone, PartialEq)]
+pub struct LineInput {
+    pub value: f64,
+    /// Unidad de la medición: °API, densidad relativa o kg/m³ (§11.1.5.1).
+    pub unit: ReadingUnit,
+    pub t: f64,
+    pub t_unit: TempUnit,
+    /// Presión manométrica; negativa cuenta como 0 (§11.1.6.2, ejemplos con −5 kPa).
+    pub p: f64,
+    pub p_unit: PressureUnit,
+    pub group: Group,
+    pub base: Base,
+}
+
+/// Resultado de una densidad medida llevada a la base. Valores sin redondear.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LineResult {
+    /// Densidad medida en kg/m³.
+    pub rho_obs: f64,
+    /// Temperatura en °F y presión en psig con que se calculó.
+    pub t_f: f64,
+    pub p_psig: f64,
+    pub rho60: f64,
+    /// Densidad a la base pedida (igual a ρ60 con base 60 °F).
+    pub rho_base: f64,
+    pub base: Base,
+    pub rho15: f64,
+    pub rho20: f64,
+    pub api60: f64,
+    pub dr60: f64,
+    /// Factores de la condición medida a la base.
+    pub ctl: f64,
+    pub cpl: f64,
+    pub ctpl: f64,
+    pub ctpl_rounded: f64,
+    pub subgroup: Subgroup,
+    pub converged: bool,
+}
+
+/// Densidad medida a t y P → condiciones base (MPMS 11.1-2004 §11.1.6.2 y §11.1.7.2).
+pub fn line_to_base(input: &LineInput) -> Result<LineResult> {
+    if !input.value.is_finite() || !input.t.is_finite() || !input.p.is_finite() {
+        return Err(OutOfRange(RangeError::MissingValue));
+    }
+    let rho_obs = match input.unit {
+        ReadingUnit::Api if input.value <= -131.5 => {
+            return Err(OutOfRange(RangeError::InvalidReading));
+        }
+        ReadingUnit::Api => mpms11_1::api_to_kgm3(input.value),
+        ReadingUnit::RelativeDensity => mpms11_1::dr_to_kgm3(input.value),
+        ReadingUnit::KgM3 => input.value,
+    };
+    let g = input.group;
+    let t_f = input.t_unit.to_f(input.t);
+    let p_psig = input.p_unit.to_psig(input.p.max(0.0));
+    let (rho60, rho_base, ctl, cpl, ctpl, ctpl_rounded, subgroup, converged) =
+        match input.base.celsius() {
+            None => {
+                let r = mpms11_1::type2(rho_obs, t_f, p_psig, g, None)?;
+                let f = r.factors;
+                (
+                    r.rho60,
+                    r.rho60,
+                    f.ctl,
+                    f.cpl,
+                    f.ctpl,
+                    f.ctpl_rounded,
+                    f.subgroup,
+                    r.converged,
+                )
+            }
+            Some(bc) => {
+                let r = mpms11_1::type2m(
+                    rho_obs,
+                    input.t_unit.to_c(input.t),
+                    bc,
+                    input.p,
+                    input.p_unit,
+                    g,
+                    None,
+                )?;
+                (
+                    r.rho60,
+                    r.rho_base,
+                    r.ctl,
+                    r.cpl,
+                    r.ctpl,
+                    r.ctpl_rounded,
+                    r.subgroup,
+                    r.converged,
+                )
+            }
+        };
+    // ρ15 = ρ60·CTL(59 °F) y ρ20 = ρ60·CTL(68 °F) (§11.1.3.6).
+    let rho15 = rho60 * mpms11_1::type1(rho60, 59.0, 0.0, g, None)?.ctl;
+    let rho20 = rho60 * mpms11_1::type1(rho60, 68.0, 0.0, g, None)?.ctl;
+    Ok(LineResult {
+        rho_obs,
+        t_f,
+        p_psig,
+        rho60,
+        rho_base,
+        base: input.base,
+        rho15,
+        rho20,
+        api60: mpms11_1::kgm3_to_api(rho60),
+        dr60: mpms11_1::kgm3_to_dr(rho60),
+        ctl,
+        cpl,
+        ctpl,
+        ctpl_rounded,
+        subgroup,
+        converged,
+    })
+}
+
 /// Redondeo de reporte: 0.1 °API, 0.0001 DR, 0.1 kg/m³ (D1298 §11, MPMS 11.1 §11.1.5.4).
 pub mod report {
     use crate::mpms11_1::round_increment;

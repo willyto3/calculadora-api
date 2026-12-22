@@ -201,6 +201,12 @@ condiciones base) y **Volumen (VCF)** (MPMS 11.1 Tipos 1 y 1M desde una densidad
 tomada del resultado de Gravedad API sin redondear). Para sumar una calculadora del capítulo 11:
 una variante en `form::Screen` y su pestaña en `NavBar` (`app/src/main.rs`).
 
+**Densidad en línea** (`?pantalla=linea`): densidad medida por densímetro en línea o digital de
+laboratorio (ASTM D4052; en crudo, D5002) a su temperatura y presión manométrica, llevada a 60 °F
+(MPMS 11.1 Tipo 2, §11.1.6.2) o a 15/20 °C (Tipo 2M, §11.1.7.2), sin corrección de vidrio. Enlace
+con los nombres de `linea` de la skill: `tipo` (`kgm3`, `dr` o `api`), `valor`, `t`, `ut`, `p`,
+`up`, `grupo` y `base`. Ejemplo: `?pantalla=linea&tipo=kgm3&valor=823.7&t=26.8&ut=C&grupo=crudo&base=15C`.
+
 ### Publicación en GitHub Pages
 
 El trabajo `pages` de CI publica la versión web en `https://willyto3.github.io/calculadora-api/`
