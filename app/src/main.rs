@@ -256,11 +256,16 @@ pub fn App() -> Element {
     let mut lang = use_signal(|| Lang::Es);
     let mut help_open = use_signal(|| false);
     let mut theme = use_signal(|| "system".to_string());
+    // `?ayuda=1` abre la pantalla de ayuda y `?pasos=1`, los pasos del cálculo (para capturas
+    // y para enlazarlos).
     use_future(move || async move {
         let q = document::eval("return location.search || '';")
             .join::<String>()
             .await
             .unwrap_or_default();
+        if q.trim_start_matches('?').split('&').any(|p| p == "ayuda=1") {
+            open_help(help_open, screen());
+        }
         if q.trim_start_matches('?').split('&').any(|p| p == "pasos=1") {
             *OPEN_STEPS.write() = true;
         }
@@ -944,6 +949,19 @@ fn ZoneWarnings(
     let ctl = i18n::ctl_zone_text(lang, api_core::zones::ctl_zone(group, api60, t_f));
     let cpl = api_core::zones::cpl_zone(group, api60, t_f, p_psig)
         .and_then(|z| i18n::cpl_zone_text(lang, z));
+    // Tras «En el medidor:», el aviso sigue en minúscula.
+    let after_prefix = |w: &str| {
+        if at_meter {
+            let mut c = w.chars();
+            c.next()
+                .map(|f| f.to_lowercase().collect::<String>() + c.as_str())
+                .unwrap_or_default()
+        } else {
+            w.to_string()
+        }
+    };
+    let ctl = ctl.map(after_prefix);
+    let cpl = cpl.map(after_prefix);
     rsx! {
         if let Some(w) = ctl {
             p { class: "warn zone", "{prefix}{w}" }
@@ -1659,7 +1677,9 @@ fn HelpScreen(lang: Signal<Lang>, theme: Signal<String>) -> Element {
                 section { class: "card about",
                     h2 { "{t.author_title}" }
                     p { class: "author-name", "{t.author_name}" }
+                    p { class: "author-role", "{t.author_role}" }
                     p { "{t.author_text}" }
+                    p { "{t.author_text2}" }
                     // Abre el navegador del teléfono (Dioxus manda los enlaces externos fuera de la app).
                     a {
                         class: "link-btn",
@@ -1776,6 +1796,9 @@ mod tests {
             "Supuestos",
             "Autor",
             "Willy Corzo Lubo",
+            "Ingeniero químico, líder de medición y fiscalización",
+            "inspección en terminal de exportación",
+            "esta calculadora es una de ellas",
             "Visitar willycorzo.com",
             "href=\"https://www.willycorzo.com/\"",
             "target=\"_blank\"",
@@ -2135,11 +2158,11 @@ mod tests {
         dom.rebuild_in_place();
         let html = dioxus_ssr::render(&dom);
         assert!(
-            html.contains("En el medidor: Esta densidad"),
+            html.contains("En el medidor: esta densidad"),
             "aviso del medidor"
         );
         assert!(
-            html.contains("Los lubricantes no entraron"),
+            html.contains("En el medidor: los lubricantes no entraron"),
             "aviso de CPL en lubricantes"
         );
     }

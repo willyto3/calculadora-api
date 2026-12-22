@@ -5,27 +5,15 @@ que no urge están en [MEJORAS-FUTURAS.md](MEJORAS-FUTURAS.md); lo cerrado, en
 [COMPLETADOS.md](COMPLETADOS.md).
 
 **Decisión pendiente** significa que no se toca hasta que Willy decida. Estado al 22 de diciembre
-de 2026, versión 0.5.3.
+de 2026, versión 0.5.6 publicada.
 
 ---
 
 ## Siguiente
 
-Decidido por Willy el 22 de diciembre de 2026, en este orden:
-
-- [ ] **Densidad en línea y VCF, revisión completa de MPMS 11.1** (pull request 3, espera
-      aprobación): condición del medidor (tipos 3 y 3M), nota de presión de vapor (§11.1.3.4),
-      resultados con "@ 60 °F" y "@ base y 0 psig", volumen medido llevado a la base y densidad a
-      t y P (paso 9 de §11.1.6.1 y §11.1.7.1). Prueba: los 90 ejemplos de §11.1.6 y §11.1.7, con
-      los valores de la adenda 2.
-- [ ] **Aviso de zona ampliada** (§11.1.2.3), sin bloquear el cálculo · espera las capturas de
-      las figuras o el visto bueno de Willy para usar los límites del texto.
-- [ ] **Pasos del cálculo educativos** en VCF y Densidad en línea, y botón de copiar también
-      en Gravedad API (hecho en su pull request, espera aprobación): qué se calcula, sección, datos y resultado sin redondear, y botón para
-      copiarlos a Excel. Sin ecuaciones ni coeficientes K hasta revisar la licencia de API.
 - [ ] **Calculadora 4: Conversiones**: unidades de §11.1.5.1 y paso de ITS-90 a IPTS-68
-      (§11.1.5.3), hecha en su pull request, espera aprobación. Después entra API MPMS 11.5 en
-      la misma pantalla.
+      (§11.1.5.3), en el pull request 11, espera aprobación.
+- [ ] **API MPMS 11.5** dentro de Conversiones: masa, peso y volumen a partir de la densidad.
 
 ## Antes de publicar en Google Play
 
@@ -42,6 +30,7 @@ Decidido por Willy el 22 de diciembre de 2026, en este orden:
 
 ## Falta comprobar
 
-- [ ] **La versión 0.5.3 en un teléfono real.** Hasta ahora se probó en el emulador de CI.
+- [ ] **La versión 0.5.6 en un teléfono real**, también «Copiar pasos» en el WebView de Android.
+      En la web pública (navegador de escritorio) el botón copia bien.
 - [ ] **El programa de línea de comandos de la skill de normas** no está en este repo: vive como
       parche fuera de él. Decidir si entra, porque sin él otra sesión no puede rehacer la skill.

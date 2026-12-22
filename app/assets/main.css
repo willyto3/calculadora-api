@@ -297,6 +297,7 @@ p.error {
 /* Sobre el autor: texto corto y un botón secundario que abre la página web. */
 .about p { margin: 0 0 var(--space-4); max-width: 65ch; }
 .about .author-name { margin-bottom: var(--space-1); font-size: 1.125rem; font-weight: 600; }
+.about .author-role { margin-top: 0; color: var(--muted); }
 .link-btn {
   display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--target);
   padding: 0 var(--space-4); font-weight: 500; color: var(--text); text-decoration: none;

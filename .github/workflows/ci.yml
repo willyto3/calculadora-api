@@ -129,6 +129,10 @@ jobs:
           URL="$c" shot 1920-conversiones 1920 1080 "$desk"
           URL="$c" shot 412-conversiones 412 2200
           URL="$c" LENG=en-US shot 412-conversiones-ingles 412 2200
+          # Pantalla de ayuda con la sección Autor.
+          URL='?ayuda=1' shot 1366x650-ayuda 1366 650 "$desk"
+          URL='?ayuda=1' shot 412-ayuda 412 1800
+          URL='?ayuda=1' LENG=en-US shot 412-ayuda-ingles 412 1800
           ls -la dist/web/capturas
       - uses: actions/upload-artifact@v4
         with:
