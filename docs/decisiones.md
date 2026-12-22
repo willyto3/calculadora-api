@@ -30,6 +30,7 @@ la decidió él en la conversación.
 
 | Fecha | Decisión | Motivo | Referencia |
 |---|---|---|---|
+| 2026-12-22 | El α60 medido (MPMS 11.1 §11.1.5.2) y el VCF con α60 dado (tablas C) pasan juntos a mejoras futuras | Para crudo la diferencia con el grupo queda dentro de la precisión de la norma (ejemplo de §11.1.5.2 a 104 °F: CTL 0,98023 contra 0,97995; §11.1.4: ±0,05 % a 100 °F); sirve para productos puros o por acuerdo entre las partes (§11.1.2.4.4) | Willy |
 | 2026-12-22 | Claro, oscuro o según el equipo se elige con iconos (sol, luna, pantalla); el idioma sigue en texto | Willy lo aprobó | Willy, `3afb6b3` |
 | 2026-12-22 | El aviso de que las dos temperaturas difieren más de 0,05 °C (D1298-24 §9) va justo debajo de las temperaturas | Donde estaba se veía desconectado | Willy, `c30e948` |
 | 2026-12-22 | Densidad en línea: densidad medida a t y P manométrica → base, MPMS 11.1-2004 Tipo 2 (60 °F, §11.1.6.2) y Tipo 2M (15 y 20 °C, §11.1.7.2), sin corrección de vidrio. Cubre el densímetro digital de laboratorio (ASTM D4052) con presión 0; en crudo la norma es D5002 | Tercera calculadora del orden | Willy, `2669a5a` |
@@ -52,7 +53,7 @@ la decidió él en la conversación.
 ## Por decidir
 
 - **Qué agregar a Densidad en línea:** botón para enviar el resultado al VCF, comprobación de dos
-  determinaciones (D4052: dentro de 0,0002 g/mL), α60 dado (tablas C) o nada.
+  determinaciones (D4052: dentro de 0,0002 g/mL) o nada.
 - **Licencia de las normas antes de publicar en Play:** ninguna norma revisada trae excepción para
   uso educativo o gratuito, y API pide permiso escrito para incorporar su material. Falta preguntarle
   a API si una app propia que implementa los procedimientos, sin su texto ni sus tablas, lo necesita.

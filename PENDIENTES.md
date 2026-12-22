@@ -15,9 +15,9 @@ de 2026, versión 0.5.3.
       de una:
       1. Botón que pasa la densidad base a la pantalla VCF, como en Gravedad API.
       2. Aviso cuando dos determinaciones del densímetro difieren más de 0,0002 g/mL (ASTM D4052).
-      3. α60 dado, aplicaciones especiales de MPMS 11.1 (tablas C). El núcleo ya lo calcula; falta
-         la pantalla.
-      4. Nada por ahora.
+      3. Nada por ahora.
+
+      El α60 dado (tablas C) pasó a MEJORAS-FUTURAS.md.
 - [ ] **Calculadora 4: Conversiones** (API MPMS 11.5 más unidades básicas, en una sola pantalla).
       Empieza cuando se cierre el punto anterior. Antes de portar 11.5 conviene separar en el
       núcleo los errores, el redondeo y las unidades (ver MEJORAS-FUTURAS.md).

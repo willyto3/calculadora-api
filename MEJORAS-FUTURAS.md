@@ -39,6 +39,19 @@ implementación, congelar esos resultados como prueba y agregarlo a la app.
 - **Una *feature* de Cargo por módulo,** para publicar en Play solo los módulos autorizados.
 - **Tipos 3 y 3M de MPMS 11.1** (combinan los tipos 2 y 1).
 
+## α60 medido y su VCF
+
+Pasado a mejoras futuras por decisión de Willy (22 dic 2026), los dos juntos:
+
+- **α60 y ρ60 a partir de mediciones** (MPMS 11.1-2004 §11.1.5.2): 10 o más pares de temperatura
+  y densidad.
+- **VCF con α60 dado** (aplicaciones especiales, tablas C). El núcleo ya lo calcula; falta la
+  pantalla.
+
+Para crudo, la diferencia con el grupo queda dentro de la precisión de la norma: en el ejemplo de
+§11.1.5.2, a 104 °F, el CTL es 0,98023 con α60 medido y 0,97995 con el grupo, y §11.1.4 da
+±0,05 % a 100 °F. Sirve para productos puros o cuando las partes lo acuerdan (§11.1.2.4.4).
+
 ## App
 
 - **Hidrómetro calibrado a otra temperatura** (ASTM D1298-24 Ec. 10): el núcleo ya lo tiene,
