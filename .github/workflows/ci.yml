@@ -103,11 +103,26 @@ jobs:
           URL="$l4" LENG=en-US shot 1536x730-linea-ingles 1536 730 "$desk"
           URL="$l" shot 412-linea 412 915
           URL="$l4" shot 412-linea-oscuro 412 915 --force-dark-mode
-          # Con la condición del medidor (MPMS 11.1 §11.1.7.3 ej. 2, Tipo 3M).
-          l3='?pantalla=linea&tipo=kgm3&valor=758.7&t=-40&ut=C&p=2.15&up=bar&grupo=crudo&base=15C&tm=90&pm=24.35'
+          # Con la condición del medidor y el volumen (MPMS 11.1 §11.1.7.3 ej. 2, Tipo 3M).
+          l3='?pantalla=linea&tipo=kgm3&valor=758.7&t=-40&ut=C&p=2.15&up=bar&grupo=crudo&base=15C&tm=90&pm=24.35&v=1000'
           URL="$l3" shot 1366x650-linea-medidor 1366 650 "$desk"
           URL="$l3" LENG=en-US shot 1536x730-linea-medidor-ingles 1536 730 "$desk"
           URL="$l3" shot 412-linea-medidor 412 1400
+          # VCF con volumen y densidad a t y P (MPMS 11.1 §11.1.7.1 ej. 1).
+          v1='?pantalla=vcf&d15=772.3&t=-32.8&ut=C&p=24.6&up=bar&grupo=crudo&base=15C&v=9885'
+          URL="$v1" shot 1366x650-vcf-volumen 1366 650 "$desk"
+          URL="$v1" LENG=en-US shot 1536x730-vcf-volumen-ingles 1536 730 "$desk"
+          URL="$v1" shot 412-vcf-volumen 412 1400
+          # Aviso de zona ampliada: 70 °API a 175 °F es extensión de 1980 (§11.1.2.3).
+          z='?pantalla=vcf&api=70&t=175&ut=F&p=0&up=psig&grupo=crudo&base=60F'
+          URL="$z" shot 1366x650-vcf-zona 1366 650 "$desk"
+          URL="$z" shot 412-vcf-zona 412 1200
+          # Pasos del cálculo abiertos (§11.1.7.1 ej. 1 con volumen).
+          URL="$v1&pasos=1" shot 1366x650-vcf-pasos 1366 650 "$desk"
+          URL="$v1&pasos=1" shot 412-vcf-pasos 412 3200
+          URL="$v1&pasos=1" LENG=en-US shot 412-vcf-pasos-ingles 412 3200
+          URL="$l3&pasos=1" shot 412-linea-pasos 412 5200
+          URL="$q&pasos=1" shot 412-api-pasos 412 1800
           ls -la dist/web/capturas
       - uses: actions/upload-artifact@v4
         with:

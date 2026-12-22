@@ -133,11 +133,7 @@ pub struct Tr {
     pub line_results_title: &'static str,
     pub line_empty: &'static str,
     pub line_steps_meta: &'static str,
-    pub line_rounding: &'static str,
-    pub line_step_t: &'static str,
-    pub line_step_p: &'static str,
     pub line_ctpl: &'static str,
-    pub line_step_obs: &'static str,
     pub at_word: &'static str,
     pub and_word: &'static str,
     pub vp_note: &'static str,
@@ -148,9 +144,22 @@ pub struct Tr {
     pub meter_p: &'static str,
     pub meter_density: &'static str,
     pub meter_ctpl: &'static str,
-    pub meter_step_t: &'static str,
-    pub meter_step_p: &'static str,
-    pub meter_step_rho: &'static str,
+    pub copy_steps: &'static str,
+    pub copied: &'static str,
+    pub copy_failed: &'static str,
+    pub vcf_steps_meta: &'static str,
+    pub steps_note: &'static str,
+    pub at_meter_prefix: &'static str,
+    pub vol_label: &'static str,
+    pub vol_hint: &'static str,
+    pub vol_at_label: &'static str,
+    pub vol_at_density: &'static str,
+    pub vol_at_meter: &'static str,
+    pub vol_base: &'static str,
+    pub vol_meter: &'static str,
+    pub vol_density: &'static str,
+    pub density_tp: &'static str,
+    pub unrounded_note: &'static str,
     pub gravity_api: &'static str,
     /// Botón del resultado que lleva a la pantalla VCF con ese resultado.
     pub send_to_vcf: &'static str,
@@ -307,11 +316,7 @@ pub static ES: Tr = Tr {
     line_results_title: "Densidad a condiciones base",
     line_empty: "Escribe la densidad medida y su temperatura para ver el resultado.",
     line_steps_meta: "MPMS 11.1, sin redondear",
-    line_rounding: "Redondeo de reporte: 0,1 kg/m³, 0,0001 de densidad relativa, 0,1 °API y CTPL a 5 decimales (MPMS 11.1-2004 §11.1.5.4).",
-    line_step_t: "Temperatura, °F (§11.1.5.1)",
-    line_step_p: "Presión, psig (§11.1.5.1)",
     line_ctpl: "CTPL de la medición a la base",
-    line_step_obs: "Densidad medida, kg/m³ (MPMS 11.1 §11.1.5.1)",
     at_word: "a",
     and_word: "y",
     vp_note: "Si la presión de vapor de equilibrio del líquido supera la atmosférica, réstala de la presión antes de escribirla, en la misma unidad y como manométrica (MPMS 11.1 §11.1.3.4 y Apéndice G).",
@@ -322,9 +327,22 @@ pub static ES: Tr = Tr {
     meter_p: "Presión del medidor",
     meter_density: "Densidad en el medidor",
     meter_ctpl: "CTPL del medidor a la base",
-    meter_step_t: "Temperatura del medidor, °F",
-    meter_step_p: "Presión del medidor, psig",
-    meter_step_rho: "Densidad en el medidor, kg/m³ (ρ60 · CTPL)",
+    copy_steps: "Copiar pasos",
+    copied: "Copiado: pégalo en Excel o en un informe",
+    copy_failed: "No se pudo copiar en este navegador",
+    vcf_steps_meta: "De la densidad base a t y P",
+    steps_note: "Cada paso dice qué se calcula, dónde está en la norma, con qué datos y su resultado sin redondear. Las ecuaciones están en la sección citada.",
+    at_meter_prefix: "En el medidor:",
+    vol_label: "Volumen medido a t y P (opcional)",
+    vol_hint: "En cualquier unidad: el resultado sale en la misma.",
+    vol_at_label: "El volumen se midió",
+    vol_at_density: "con la densidad",
+    vol_at_meter: "en el medidor",
+    vol_base: "Volumen a la base",
+    vol_meter: "Volumen en el medidor",
+    vol_density: "Volumen con la densidad",
+    density_tp: "Densidad a t y P",
+    unrounded_note: "Volúmenes y densidades se calculan con el CTPL sin redondear (adenda 2 de MPMS 11.1, §11.1.3.9). Multiplicar a mano por el CTPL mostrado puede dar una diferencia pequeña.",
     gravity_api: "Gravedad API a",
 };
 
@@ -432,11 +450,7 @@ pub static EN: Tr = Tr {
     line_results_title: "Density at base conditions",
     line_empty: "Enter the measured density and its temperature to see the result.",
     line_steps_meta: "MPMS 11.1, unrounded",
-    line_rounding: "Reporting rounding: 0.1 kg/m³, 0.0001 relative density, 0.1 °API and CTPL to 5 decimals (MPMS 11.1-2004 §11.1.5.4).",
-    line_step_t: "Temperature, °F (§11.1.5.1)",
-    line_step_p: "Pressure, psig (§11.1.5.1)",
     line_ctpl: "CTPL from measurement to base",
-    line_step_obs: "Measured density, kg/m³ (MPMS 11.1 §11.1.5.1)",
     at_word: "at",
     and_word: "and",
     vp_note: "If the liquid's equilibrium vapor pressure is above atmospheric, subtract it from the pressure before entering it, in the same unit and as gauge (MPMS 11.1 §11.1.3.4 and Appendix G).",
@@ -447,9 +461,22 @@ pub static EN: Tr = Tr {
     meter_p: "Meter pressure",
     meter_density: "Density at the meter",
     meter_ctpl: "CTPL from meter to base",
-    meter_step_t: "Meter temperature, °F",
-    meter_step_p: "Meter pressure, psig",
-    meter_step_rho: "Density at the meter, kg/m³ (ρ60 · CTPL)",
+    copy_steps: "Copy steps",
+    copied: "Copied: paste it into Excel or a report",
+    copy_failed: "Could not copy in this browser",
+    vcf_steps_meta: "From base density to t and P",
+    steps_note: "Each step says what is calculated, where it is in the standard, with which data, and its unrounded result. The equations are in the cited section.",
+    at_meter_prefix: "At the meter:",
+    vol_label: "Volume measured at t and P (optional)",
+    vol_hint: "Any unit: the result comes out in the same unit.",
+    vol_at_label: "The volume was measured",
+    vol_at_density: "with the density",
+    vol_at_meter: "at the meter",
+    vol_base: "Volume at base",
+    vol_meter: "Volume at the meter",
+    vol_density: "Volume with the density",
+    density_tp: "Density at t and P",
+    unrounded_note: "Volumes and densities use the unrounded CTPL (MPMS 11.1 Addendum 2, §11.1.3.9). Multiplying by hand with the CTPL shown can give a small difference.",
     gravity_api: "API gravity at",
 };
 
@@ -557,11 +584,7 @@ pub static PT: Tr = Tr {
     line_results_title: "Densidade nas condições base",
     line_empty: "Informe a densidade medida e a sua temperatura para ver o resultado.",
     line_steps_meta: "MPMS 11.1, sem arredondar",
-    line_rounding: "Arredondamento do relatório: 0,1 kg/m³, 0,0001 de densidade relativa, 0,1 °API e CTPL com 5 decimais (MPMS 11.1-2004 §11.1.5.4).",
-    line_step_t: "Temperatura, °F (§11.1.5.1)",
-    line_step_p: "Pressão, psig (§11.1.5.1)",
     line_ctpl: "CTPL da medição à base",
-    line_step_obs: "Densidade medida, kg/m³ (MPMS 11.1 §11.1.5.1)",
     at_word: "a",
     and_word: "e",
     vp_note: "Se a pressão de vapor de equilíbrio do líquido for maior que a atmosférica, subtraia-a da pressão antes de digitá-la, na mesma unidade e como manométrica (MPMS 11.1 §11.1.3.4 e Apêndice G).",
@@ -572,9 +595,22 @@ pub static PT: Tr = Tr {
     meter_p: "Pressão do medidor",
     meter_density: "Densidade no medidor",
     meter_ctpl: "CTPL do medidor à base",
-    meter_step_t: "Temperatura do medidor, °F",
-    meter_step_p: "Pressão do medidor, psig",
-    meter_step_rho: "Densidade no medidor, kg/m³ (ρ60 · CTPL)",
+    copy_steps: "Copiar passos",
+    copied: "Copiado: cole no Excel ou num relatório",
+    copy_failed: "Não foi possível copiar neste navegador",
+    vcf_steps_meta: "Da densidade base a t e P",
+    steps_note: "Cada passo diz o que se calcula, onde está na norma, com quais dados e seu resultado sem arredondar. As equações estão na seção citada.",
+    at_meter_prefix: "No medidor:",
+    vol_label: "Volume medido a t e P (opcional)",
+    vol_hint: "Em qualquer unidade: o resultado sai na mesma.",
+    vol_at_label: "O volume foi medido",
+    vol_at_density: "com a densidade",
+    vol_at_meter: "no medidor",
+    vol_base: "Volume na base",
+    vol_meter: "Volume no medidor",
+    vol_density: "Volume com a densidade",
+    density_tp: "Densidade a t e P",
+    unrounded_note: "Volumes e densidades usam o CTPL sem arredondar (adenda 2 da MPMS 11.1, §11.1.3.9). Multiplicar à mão pelo CTPL mostrado pode dar uma pequena diferença.",
     gravity_api: "Grau API a",
 };
 
@@ -721,6 +757,9 @@ pub fn error_text(lang: Lang, e: &FormError) -> String {
         (Lang::Es, FormError::MissingBaseDensity) => ES.vcf_needs_base.into(),
         (Lang::En, FormError::MissingBaseDensity) => EN.vcf_needs_base.into(),
         (Lang::Pt, FormError::MissingBaseDensity) => PT.vcf_needs_base.into(),
+        (Lang::Es, FormError::NegativeVolume) => "El volumen no puede ser negativo.".into(),
+        (Lang::En, FormError::NegativeVolume) => "The volume cannot be negative.".into(),
+        (Lang::Pt, FormError::NegativeVolume) => "O volume não pode ser negativo.".into(),
         (Lang::Es, FormError::NotANumber(s)) => {
             format!("«{s}» no es un número. Escríbelo solo con cifras, con coma o punto decimal.")
         }
@@ -887,6 +926,67 @@ fn check_text(lang: Lang, c: Check) -> &'static str {
         (Lang::Pt, Check::Temperature) => "Confira a temperatura e a sua unidade.",
         (Lang::Pt, Check::Pressure) => "Confira a pressão e a sua unidade.",
     }
+}
+
+/// Aviso de zona de datos del CTL (MPMS 11.1-2004 §11.1.2.3). `None` dentro de los datos.
+pub fn ctl_zone_text(lang: Lang, z: api_core::zones::CtlZone) -> Option<&'static str> {
+    use api_core::zones::CtlZone::*;
+    Some(match (lang, z) {
+        (_, Original) => return None,
+        (Lang::Es, Extension1980) => {
+            "Esta densidad y temperatura están fuera de los datos de 1980: el CTL sale de la extensión de 1980, sin datos medidos que lo respalden. Úsalo con precaución (MPMS 11.1 §11.1.2.3)."
+        }
+        (Lang::En, Extension1980) => {
+            "This density and temperature are outside the 1980 data: CTL comes from the 1980 extension, with no measured data behind it. Use it with caution (MPMS 11.1 §11.1.2.3)."
+        }
+        (Lang::Pt, Extension1980) => {
+            "Esta densidade e temperatura estão fora dos dados de 1980: o CTL vem da extensão de 1980, sem dados medidos que o sustentem. Use com cautela (MPMS 11.1 §11.1.2.3)."
+        }
+        (Lang::Es, Extension2000) => {
+            "Esta densidad y temperatura están en la extensión de 2000: el CTL no tiene datos medidos que lo respalden. Úsalo con precaución (MPMS 11.1 §11.1.2.3)."
+        }
+        (Lang::En, Extension2000) => {
+            "This density and temperature are in the 2000 extension: CTL has no measured data behind it. Use it with caution (MPMS 11.1 §11.1.2.3)."
+        }
+        (Lang::Pt, Extension2000) => {
+            "Esta densidade e temperatura estão na extensão de 2000: o CTL não tem dados medidos que o sustentem. Use com cautela (MPMS 11.1 §11.1.2.3)."
+        }
+    })
+}
+
+/// Aviso de zona de datos del CPL (MPMS 11.1-2004, apéndice B). `None` dentro de los datos.
+pub fn cpl_zone_text(lang: Lang, z: api_core::zones::CplZone) -> Option<&'static str> {
+    use api_core::zones::CplZone::*;
+    Some(match (lang, z) {
+        (_, Data) => return None,
+        (Lang::Es, Range1984) => {
+            "Fuera de los datos de compresibilidad (20 a 76 °API, 32 a 302 °F, hasta 711 psig): el CPL es extrapolado (MPMS 11.1, apéndice B)."
+        }
+        (Lang::En, Range1984) => {
+            "Outside the compressibility data (20 to 76 °API, 32 to 302 °F, up to 711 psig): CPL is extrapolated (MPMS 11.1, Appendix B)."
+        }
+        (Lang::Pt, Range1984) => {
+            "Fora dos dados de compressibilidade (20 a 76 °API, 32 a 302 °F, até 711 psig): o CPL é extrapolado (MPMS 11.1, apêndice B)."
+        }
+        (Lang::Es, Extension2000) => {
+            "Fuera del rango de compresibilidad de 1984 (0 a 90 °API, −20 a 200 °F, hasta 1500 psig): el CPL sale de la extensión de 2000. Úsalo con precaución (MPMS 11.1 §11.1.2.3)."
+        }
+        (Lang::En, Extension2000) => {
+            "Outside the 1984 compressibility range (0 to 90 °API, −20 to 200 °F, up to 1500 psig): CPL comes from the 2000 extension. Use it with caution (MPMS 11.1 §11.1.2.3)."
+        }
+        (Lang::Pt, Extension2000) => {
+            "Fora da faixa de compressibilidade de 1984 (0 a 90 °API, −20 a 200 °F, até 1500 psig): o CPL vem da extensão de 2000. Use com cautela (MPMS 11.1 §11.1.2.3)."
+        }
+        (Lang::Es, NoLubeData) => {
+            "Los lubricantes no entraron en los datos de compresibilidad: el CPL es extrapolado (MPMS 11.1, apéndice B)."
+        }
+        (Lang::En, NoLubeData) => {
+            "Lube oils were not in the compressibility data: CPL is extrapolated (MPMS 11.1, Appendix B)."
+        }
+        (Lang::Pt, NoLubeData) => {
+            "Os lubrificantes não entraram nos dados de compressibilidade: o CPL é extrapolado (MPMS 11.1, apêndice B)."
+        }
+    })
 }
 
 #[cfg(test)]

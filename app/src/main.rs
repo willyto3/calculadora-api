@@ -5,6 +5,7 @@
 
 mod form;
 mod i18n;
+mod steps;
 
 use api_core::Group;
 use api_core::calculator::{BaseDensities, ReadingKind, T_SPREAD_LIMIT_C};
@@ -90,6 +91,9 @@ const JS_GO_RESULT: &str = "const el = document.getElementById('resultado'); \
 const JS_FOCUS_HELP_BTN: &str =
     "setTimeout(() => document.querySelector('.help-btn')?.focus(), 0);";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// `?pasos=1` abre «Pasos del cálculo» de entrada (para capturas y enlaces de estudio).
+static OPEN_STEPS: GlobalSignal<bool> = Signal::global(|| false);
 /// Tema guardado: "light", "dark" o "system" (por defecto).
 const JS_GET_THEME: &str = "let t = null; try { t = localStorage.getItem('theme'); } catch (e) {} \
      return t || 'system';";
@@ -238,6 +242,15 @@ pub fn App() -> Element {
     let mut lang = use_signal(|| Lang::Es);
     let mut help_open = use_signal(|| false);
     let mut theme = use_signal(|| "system".to_string());
+    use_future(move || async move {
+        let q = document::eval("return location.search || '';")
+            .join::<String>()
+            .await
+            .unwrap_or_default();
+        if q.trim_start_matches('?').split('&').any(|p| p == "pasos=1") {
+            *OPEN_STEPS.write() = true;
+        }
+    });
     // La barra fija aparece solo cuando la cifra del resultado no se ve en pantalla y no
     // hay un campo con el teclado abierto.
     let mut result_hidden = use_signal(|| false);
@@ -382,6 +395,7 @@ pub fn App() -> Element {
                                             r: r.clone(),
                                             lang: l,
                                             table: form::table_api(form::kind_from_key(&obs.read().kind), group),
+                                            group,
                                             on_send: move |_| {
                                                 vcf.write().linked = true;
                                                 go_to(screen, Screen::Vcf);
@@ -556,6 +570,9 @@ fn BaseResults(
     table: String,
     /// Botón para llevar este resultado a la pantalla VCF.
     on_send: Option<EventHandler<()>>,
+    /// Grupo del cálculo, para el aviso de zona ampliada.
+    #[props(default = Group::Crude)]
+    group: Group,
 ) -> Element {
     let t = lang.tr();
     let t_used = n(lang, format!("{:.2}", r.t_used));
@@ -631,6 +648,13 @@ fn BaseResults(
                     }
                 }
             }
+            ZoneWarnings {
+                lang,
+                group,
+                rho60: r.rho60,
+                t_f: if r.base == Base::F60 { r.t_used } else { api_core::mpms11_1::c_to_f(r.t_used) },
+                p_psig: 0.0,
+            }
             if !r.converged {
                 p { class: "warn", "{t.not_converged}" }
             }
@@ -642,7 +666,7 @@ fn BaseResults(
                 }
             }
             if let Some(s) = &r.d1298 {
-                details {
+                details { open: OPEN_STEPS(),
                     summary {
                         span { class: "disc-text",
                             span { class: "disc-title", "{t.steps_summary}" }
@@ -669,10 +693,26 @@ fn BaseResults(
                             dt { "{t.step5}" } dd { "{n(lang, form::fmt_raw(v))}" }
                         }
                     }
+                    {
+                        let mut rows = vec![
+                            (t.corrected_reading, s.corrected_reading),
+                            (t.step1, s.step1_kgm3),
+                            (t.step2, s.step2_hyc),
+                            (t.step3, s.step3_kgm3_hyc),
+                        ];
+                        for (l, v) in [(t.step4a, s.step4a_dr), (t.step4b, s.step4b_dr60), (t.step4c, s.step4c_api60), (t.step5, s.step5_kgm3_base)] {
+                            if let Some(v) = v {
+                                rows.push((l, v));
+                            }
+                        }
+                        let st = steps::simple_steps(&route, &rows);
+                        let tsv = steps::to_tsv(lang, VERSION, &route, &[], &st);
+                        rsx! { CopyButton { lang, tsv } }
+                    }
                 }
             }
             if let Some(s) = &r.direct {
-                details {
+                details { open: OPEN_STEPS(),
                     summary {
                         span { class: "disc-text",
                             span { class: "disc-title", "{t.steps_summary}" }
@@ -699,8 +739,135 @@ fn BaseResults(
                         }
                         dt { "{t.api_from_rho60}" } dd { "{n(lang, form::fmt_raw(r.api60))}" }
                     }
+                    {
+                        let mut rows = vec![(t.corrected_reading, s.corrected_reading), (t.observed_kgm3, s.rho_obs)];
+                        if r.base == Base::F60 {
+                            rows.push((t.rho60_type2, r.rho60));
+                        } else {
+                            rows.push((t.rho60_metric, r.rho60));
+                        }
+                        rows.push((t.api_from_rho60, r.api60));
+                        let st = steps::simple_steps(&route, &rows);
+                        let tsv = steps::to_tsv(lang, VERSION, &route, &[], &st);
+                        rsx! { CopyButton { lang, tsv } }
+                    }
                 }
             }
+        }
+    }
+}
+
+/// Avisos de zona ampliada (MPMS 11.1-2004 §11.1.2.3): CTL por grupo, °API a 60 °F y
+/// temperatura; CPL con presión. No bloquean el cálculo.
+#[component]
+fn ZoneWarnings(
+    lang: Lang,
+    group: Group,
+    rho60: f64,
+    t_f: f64,
+    p_psig: f64,
+    #[props(default)] at_meter: bool,
+) -> Element {
+    let t = lang.tr();
+    let api60 = api_core::mpms11_1::kgm3_to_api(rho60);
+    let prefix = if at_meter {
+        format!("{} ", t.at_meter_prefix)
+    } else {
+        String::new()
+    };
+    let ctl = i18n::ctl_zone_text(lang, api_core::zones::ctl_zone(group, api60, t_f));
+    let cpl = api_core::zones::cpl_zone(group, api60, t_f, p_psig)
+        .and_then(|z| i18n::cpl_zone_text(lang, z));
+    rsx! {
+        if let Some(w) = ctl {
+            p { class: "warn zone", "{prefix}{w}" }
+        }
+        if let Some(w) = cpl {
+            p { class: "warn zone", "{prefix}{w}" }
+        }
+    }
+}
+
+/// Botón que copia los pasos como texto con tabuladores (pega en columnas en Excel).
+#[component]
+fn CopyButton(lang: Lang, tsv: String) -> Element {
+    let t = lang.tr();
+    let mut copied = use_signal(|| None::<bool>);
+    rsx! {
+        button {
+            r#type: "button",
+            class: "link-btn copy-steps",
+            onclick: move |_| {
+                let js = format!(
+                    "const t = {}; try {{ await navigator.clipboard.writeText(t); return true; }} catch (e) {{ \
+                     const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); \
+                     a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); \
+                     let ok = false; try {{ ok = document.execCommand('copy'); }} catch (e2) {{}} a.remove(); return ok; }}",
+                    steps::js_string(&tsv)
+                );
+                spawn(async move {
+                    let ok = document::eval(&js).join::<bool>().await.unwrap_or(false);
+                    copied.set(Some(ok));
+                });
+            },
+            "{t.copy_steps}"
+        }
+        match copied() {
+            Some(true) => rsx! { p { class: "hint", role: "status", "{t.copied}" } },
+            Some(false) => rsx! { p { class: "error", role: "status", "{t.copy_failed}" } },
+            None => rsx! {},
+        }
+    }
+}
+
+/// «Pasos del cálculo» con cada paso explicado y un botón que los copia con tabuladores.
+#[component]
+fn StepsPanel(lang: Lang, meta: String, steps: Vec<steps::Step>, tsv: String) -> Element {
+    let t = lang.tr();
+    rsx! {
+        details { class: "steps-panel", open: OPEN_STEPS(),
+            summary {
+                span { class: "disc-text",
+                    span { class: "disc-title", "{t.steps_summary}" }
+                    span { class: "disc-meta", "{meta}" }
+                }
+                span { class: "chevron", aria_hidden: "true", dangerous_inner_html: CHEVRON_ICON }
+            }
+            p { class: "cite", "{t.steps_note}" }
+            ol { class: "steps-list",
+                for s in steps.iter() {
+                    li {
+                        p { class: "step-what", "{s.what}" }
+                        p { class: "step-sec", "{s.section}" }
+                        p { class: "step-data", "{s.data}" }
+                        p { class: "step-value", "{s.value_text(lang)} {s.unit}" }
+                    }
+                }
+            }
+            CopyButton { lang, tsv }
+        }
+    }
+}
+
+/// Texto de una presión escrita; vacía cuenta como 0.
+fn or_zero(s: &str) -> String {
+    if s.trim().is_empty() {
+        "0".into()
+    } else {
+        s.trim().to_string()
+    }
+}
+
+/// "@ condición": la arroba no se lee; el lector de pantalla dice "a".
+#[component]
+fn AtCond(lang: Lang, cond: String) -> Element {
+    let t = lang.tr();
+    let text = n(lang, &cond);
+    rsx! {
+        span { class: "at-cond",
+            span { aria_hidden: "true", "@" }
+            span { class: "sr-only", "{t.at_word}" }
+            " {text}"
         }
     }
 }
@@ -843,6 +1010,27 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                             }
                         }
                     }
+                    div { class: "row vol-row",
+                        label { "{t.vol_label}"
+                            input {
+                                r#type: "text",
+                                inputmode: "decimal",
+                                value: "{f.vol}",
+                                oninput: move |e| line.write().vol = e.value(),
+                            }
+                        }
+                        if f.has_meter() {
+                            label { "{t.vol_at_label}"
+                                select {
+                                    value: "{f.vol_at}",
+                                    onchange: move |e| line.write().vol_at = e.value(),
+                                    option { value: "densidad", selected: f.vol_at != "medidor", "{t.vol_at_density}" }
+                                    option { value: "medidor", selected: f.vol_at == "medidor", "{t.vol_at_meter}" }
+                                }
+                            }
+                        }
+                    }
+                    p { class: "hint", "{t.vol_hint}" }
                 }
             }
             div { class: "col", aria_live: "polite",
@@ -880,6 +1068,26 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                                     }
                                     dt { "{t.subgroup_mpms}" } dd { "{i18n::subgroup_label(lang, r.subgroup)}" }
                                 }
+                                match f.volumes(&r) {
+                                    None => rsx! {},
+                                    Some(Err(e)) => rsx! { p { class: "error", "{i18n::error_text(lang, &e)}" } },
+                                    Some(Ok(v)) => {
+                                        let obs = format!("{} {t_hint} {} {} {p_hint}", f.t.trim(), t.and_word, or_zero(&f.p));
+                                        let met = format!("{} {t_hint} {} {} {p_hint}", f.mt.trim(), t.and_word, or_zero(&f.mp));
+                                        let (other_label, other_cond) = if v.at_meter { (t.vol_density, obs) } else { (t.vol_meter, met) };
+                                        rsx! {
+                                            dl { class: "volumes",
+                                                dt { "{t.vol_base}" }
+                                                dd { class: "strong", "{n(lang, form::fmt_volume(v.at_base))} " AtCond { lang, cond: format!("{} {} 0 psig", base.label(), t.and_word) } }
+                                                if let Some(o) = v.other {
+                                                    dt { "{other_label}" }
+                                                    dd { "{n(lang, form::fmt_volume(o))} " AtCond { lang, cond: other_cond } }
+                                                }
+                                            }
+                                            p { class: "hint", "{t.unrounded_note}" }
+                                        }
+                                    }
+                                }
                                 details { class: "other-densities",
                                     summary {
                                         span { class: "disc-text",
@@ -902,6 +1110,10 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                                         }
                                     }
                                 }
+                                ZoneWarnings { lang, group: form::group_from_key(&f.group), rho60: r.rho60, t_f: r.t_f, p_psig: r.p_psig }
+                                if let Some(m) = &r.meter {
+                                    ZoneWarnings { lang, group: form::group_from_key(&f.group), rho60: r.rho60, t_f: m.t_f, p_psig: m.p_psig, at_meter: true }
+                                }
                                 if !r.converged {
                                     p { class: "warn", "{t.not_converged}" }
                                 }
@@ -911,41 +1123,26 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                                         " · {t.table_word} {tb}"
                                     }
                                 }
-                                details {
-                                    summary {
-                                        span { class: "disc-text",
-                                            span { class: "disc-title", "{t.steps_summary}" }
-                                            span { class: "disc-meta", "{t.line_steps_meta}" }
-                                        }
-                                        span { class: "chevron", aria_hidden: "true", dangerous_inner_html: CHEVRON_ICON }
+                                {
+                                    let vols = f.volumes(&r).and_then(|x| x.ok());
+                                    let st = steps::line_steps(lang, &f, &r, vols.as_ref());
+                                    let unit = match f.kind.as_str() { "api" => "°API", "dr" => t.rd, _ => "kg/m³" };
+                                    let mut inputs = vec![
+                                        (t.line_value.to_string(), format!("{} {unit}", n(lang, f.value.trim()))),
+                                        (t.line_t.to_string(), format!("{} {t_hint}", n(lang, f.t.trim()))),
+                                        (t.pressure.to_string(), format!("{} {p_hint}", n(lang, or_zero(&f.p)))),
+                                        (t.group.to_string(), i18n::group_label(lang, form::group_from_key(&f.group)).to_string()),
+                                        (t.to_base.to_string(), base.label().to_string()),
+                                    ];
+                                    if f.has_meter() {
+                                        inputs.push((t.meter_t.to_string(), format!("{} {t_hint}", n(lang, f.mt.trim()))));
+                                        inputs.push((t.meter_p.to_string(), format!("{} {p_hint}", n(lang, or_zero(&f.mp)))));
                                     }
-                                    p { class: "cite", "{t.line_rounding}" }
-                                    dl { class: "steps",
-                                        dt { "{t.line_step_obs}" } dd { "{n(lang, form::fmt_raw(r.rho_obs))}" }
-                                        dt { "{t.line_step_t}" } dd { "{n(lang, form::fmt_raw(r.t_f))}" }
-                                        dt { "{t.line_step_p}" } dd { "{n(lang, form::fmt_raw(r.p_psig))}" }
-                                        match base {
-                                            Base::F60 => rsx! {
-                                                dt { "{t.rho60_type2}" } dd { "{n(lang, form::fmt_raw(r.rho60))}" }
-                                            },
-                                            Base::C15 | Base::C20 => rsx! {
-                                                dt { "{t.density_at} {base.label()}, kg/m³ (MPMS 11.1 §11.1.7.2, {typ} 2M)" } dd { "{n(lang, form::fmt_raw(r.rho_base))}" }
-                                                dt { "{t.rho60_metric}" } dd { "{n(lang, form::fmt_raw(r.rho60))}" }
-                                            },
-                                        }
-                                        dt { "CTL" } dd { "{n(lang, form::fmt_raw(r.ctl))}" }
-                                        dt { "CPL" } dd { "{n(lang, form::fmt_raw(r.cpl))}" }
-                                        dt { "CTPL" } dd { "{n(lang, form::fmt_raw(r.ctpl))}" }
-                                        dt { "{t.api_from_rho60}" } dd { "{n(lang, form::fmt_raw(r.api60))}" }
-                                        if let Some(m) = &r.meter {
-                                            dt { "{t.meter_step_t}" } dd { "{n(lang, form::fmt_raw(m.t_f))}" }
-                                            dt { "{t.meter_step_p}" } dd { "{n(lang, form::fmt_raw(m.p_psig))}" }
-                                            dt { "CTL ({t.meter_title})" } dd { "{n(lang, form::fmt_raw(m.ctl))}" }
-                                            dt { "CPL ({t.meter_title})" } dd { "{n(lang, form::fmt_raw(m.cpl))}" }
-                                            dt { "CTPL ({t.meter_title})" } dd { "{n(lang, form::fmt_raw(m.ctpl))}" }
-                                            dt { "{t.meter_step_rho}" } dd { "{n(lang, form::fmt_raw(m.rho))}" }
-                                        }
+                                    if !f.vol.trim().is_empty() {
+                                        inputs.push((t.vol_label.to_string(), n(lang, f.vol.trim())));
                                     }
+                                    let tsv = steps::to_tsv(lang, VERSION, &format!("API {route}"), &inputs, &st);
+                                    rsx! { StepsPanel { lang, meta: t.line_steps_meta.to_string(), steps: st, tsv } }
                                 }
                             }
                         },
@@ -1100,6 +1297,15 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                             option { value: "20C", selected: f.base == "20C", "20 °C" }
                         }
                     }
+                    label { "{t.vol_label}"
+                        input {
+                            r#type: "text",
+                            inputmode: "decimal",
+                            value: "{f.vol}",
+                            oninput: move |e| vcf.write().vol = e.value(),
+                        }
+                    }
+                    p { class: "hint", "{t.vol_hint}" }
                 }
             }
             div { class: "col", aria_live: "polite",
@@ -1115,10 +1321,46 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                                     dt { "CPL" } dd { "{n(lang, form::fmt_factor(v.vcf.cpl))}" }
                                     dt { "CTPL (VCF)" } dd { class: "strong", "{n(lang, form::fmt_factor(v.vcf.ctpl_rounded))}" }
                                 }
+                                {
+                                    let tu = if f.t_unit == "C" { "°C" } else { "°F" };
+                                    let pu = match f.p_unit.as_str() { "psig" => "psig", "bar" => "bar", _ => "kPa" };
+                                    let tp = format!("{} {tu} {} {} {pu}", f.t.trim(), t.and_word, or_zero(&f.p));
+                                    let vol = f.volume(&v.vcf);
+                                    rsx! {
+                                        dl { class: "volumes",
+                                            dt { "{t.density_tp}" }
+                                            dd { "{n(lang, form::fmt_kgm3(v.vcf.rho_tp))} kg/m³ " AtCond { lang, cond: tp.clone() } }
+                                            dt { "{t.density_tp}" }
+                                            dd { "{n(lang, form::fmt_api(api_core::mpms11_1::kgm3_to_api(v.vcf.rho_tp)))} °API " AtCond { lang, cond: tp } }
+                                            if let Some(Ok(vb)) = vol {
+                                                dt { "{t.vol_base}" }
+                                                dd { class: "strong", "{n(lang, form::fmt_volume(vb))} " AtCond { lang, cond: format!("{} {} 0 psig", form::base_from_key(&f.base).label(), t.and_word) } }
+                                            }
+                                        }
+                                        if let Some(Err(e)) = vol {
+                                            p { class: "error", "{i18n::error_text(lang, &e)}" }
+                                        }
+                                        p { class: "hint", "{t.unrounded_note}" }
+                                    }
+                                }
+                                ZoneWarnings { lang, group: v.group, rho60: v.rho60, t_f: v.vcf.t_f, p_psig: v.vcf.p_psig }
                                 if !v.converged {
                                     p { class: "warn", "{t.not_converged}" }
                                 }
                                 p { class: "cite", "{t.calc}: {cite}, {t.subgroup_word} {i18n::subgroup_label(lang, v.vcf.subgroup)}. {t.vcf_rounding}" }
+                                {
+                                    let vb = f.volume(&v.vcf).and_then(|x| x.ok());
+                                    let st = steps::vcf_steps(lang, &f, &v, vb);
+                                    let inputs = vec![
+                                        (t.liquid_t.to_string(), format!("{} {}", n(lang, f.t.trim()), if f.t_unit == "C" { "°C" } else { "°F" })),
+                                        (t.pressure.to_string(), format!("{} {}", n(lang, or_zero(&f.p)), match f.p_unit.as_str() { "psig" => "psig", "bar" => "bar", _ => "kPa" })),
+                                        ("ρ60".to_string(), format!("{} kg/m³", n(lang, form::fmt_raw(v.rho60)))),
+                                        (t.group.to_string(), i18n::group_label(lang, v.group).to_string()),
+                                        (t.to_base.to_string(), form::base_from_key(&f.base).label().to_string()),
+                                    ];
+                                    let tsv = steps::to_tsv(lang, VERSION, &format!("API MPMS 11.1-2004, {cite}"), &inputs, &st);
+                                    rsx! { StepsPanel { lang, meta: t.vcf_steps_meta.to_string(), steps: st, tsv } }
+                                }
                             },
                             Err(form::FormError::MissingBaseDensity) => rsx! { p { class: "hint", "{t.vcf_needs_base}" } },
                             Err(e) => rsx! { p { class: "error", "{i18n::error_text(lang, &e)}" } },
@@ -1540,6 +1782,221 @@ mod tests {
 
     /// Densidad en línea con la condición del medidor (§11.1.7.3 ej. 2) y la nota de presión
     /// de vapor (§11.1.3.4), en los tres idiomas.
+    #[test]
+    fn steps_panels_explain_each_step() {
+        #[component]
+        fn V(lang: Lang) -> Element {
+            let vcf = use_signal(|| VcfForm {
+                linked: false,
+                kind: "d15".into(),
+                value: "772.3".into(),
+                t: "-32.8".into(),
+                p: "24.6".into(),
+                p_unit: "bar".into(),
+                vol: "9885".into(),
+                ..VcfForm::default()
+            });
+            let line = use_signal(|| form::LineForm {
+                value: "823.7".into(),
+                t: "26.8".into(),
+                p: "-5".into(),
+                ..form::LineForm::default()
+            });
+            rsx! {
+                VcfScreen { vcf, from_result: None, lang }
+                LineScreen { line, lang }
+            }
+        }
+        for (lang, want) in [
+            (
+                Lang::Es,
+                [
+                    "Copiar pasos",
+                    "Coeficiente de expansión térmica a 60 °F (α60)",
+                    "MPMS 11.1 §11.1.7.1, paso 3 (§11.1.6.1 paso 4)",
+                    "0,000572529607",
+                    "por iteración",
+                    "0,989507855128",
+                ],
+            ),
+            (
+                Lang::En,
+                [
+                    "Copy steps",
+                    "Thermal expansion coefficient at 60 °F (α60)",
+                    "MPMS 11.1 §11.1.7.1, step 3 (§11.1.6.1 step 4)",
+                    "0.000572529607",
+                    "by iteration",
+                    "0.989507855128",
+                ],
+            ),
+            (
+                Lang::Pt,
+                [
+                    "Copiar passos",
+                    "Coeficiente de expansão térmica a 60 °F (α60)",
+                    "MPMS 11.1 §11.1.7.1, passo 3 (§11.1.6.1 passo 4)",
+                    "0,000572529607",
+                    "por iteração",
+                    "0,989507855128",
+                ],
+            ),
+        ] {
+            let mut dom = VirtualDom::new_with_props(V, VProps { lang });
+            dom.rebuild_in_place();
+            let html = dioxus_ssr::render(&dom);
+            for w in want {
+                assert!(html.contains(w), "falta «{w}» ({lang:?})");
+            }
+        }
+    }
+
+    #[test]
+    fn zone_warnings_on_screens() {
+        // 70 °API a 175 °F: franja de extensión de 1980 (§11.1.2.3); 30 °API a 60 °F: datos.
+        #[component]
+        fn V(lang: Lang, api: String, t: String, p: String) -> Element {
+            let vcf = use_signal(|| VcfForm {
+                linked: false,
+                kind: "api".into(),
+                value: api.clone(),
+                t: t.clone(),
+                t_unit: "F".into(),
+                p: p.clone(),
+                p_unit: "psig".into(),
+                base: "60F".into(),
+                ..VcfForm::default()
+            });
+            rsx! { VcfScreen { vcf, from_result: None, lang } }
+        }
+        let render = |lang, api: &str, t: &str, p: &str| {
+            let mut dom = VirtualDom::new_with_props(
+                V,
+                VProps {
+                    lang,
+                    api: api.into(),
+                    t: t.into(),
+                    p: p.into(),
+                },
+            );
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        };
+        assert!(render(Lang::Es, "70", "175", "0").contains("extensión de 1980"));
+        assert!(render(Lang::En, "70", "175", "0").contains("1980 extension"));
+        assert!(render(Lang::Pt, "30", "-10", "0").contains("extensão de 2000"));
+        let ok = render(Lang::Es, "30", "60", "0");
+        assert!(!ok.contains("warn zone"), "sin aviso dentro de los datos");
+        let cpl = render(Lang::Es, "30", "100", "800");
+        assert!(cpl.contains("CPL es extrapolado") && !cpl.contains("CTL sale"));
+
+        // Densidad en línea, en el medidor (lubricante con presión).
+        #[component]
+        fn L(lang: Lang) -> Element {
+            let line = use_signal(|| form::LineForm {
+                kind: "api".into(),
+                value: "20".into(),
+                t: "100".into(),
+                t_unit: "F".into(),
+                p_unit: "psig".into(),
+                group: "lubricante".into(),
+                base: "60F".into(),
+                mt: "200".into(),
+                mp: "50".into(),
+                ..form::LineForm::default()
+            });
+            rsx! { LineScreen { line, lang } }
+        }
+        let mut dom = VirtualDom::new_with_props(L, LProps { lang: Lang::Es });
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        assert!(
+            html.contains("En el medidor: Esta densidad"),
+            "aviso del medidor"
+        );
+        assert!(
+            html.contains("Los lubricantes no entraron"),
+            "aviso de CPL en lubricantes"
+        );
+    }
+
+    #[test]
+    fn screens_show_volumes_with_conditions() {
+        // §11.1.7.3 ej. 2 con su volumen observado, y §11.1.7.1 ej. 1 en VCF.
+        #[component]
+        fn L(lang: Lang) -> Element {
+            let line = use_signal(|| form::LineForm {
+                value: "758.7".into(),
+                t: "-40".into(),
+                p: "2.15".into(),
+                p_unit: "bar".into(),
+                mt: "90".into(),
+                mp: "24.35".into(),
+                vol: "1000".into(),
+                ..form::LineForm::default()
+            });
+            let vcf = use_signal(|| VcfForm {
+                linked: false,
+                kind: "d15".into(),
+                value: "772.3".into(),
+                t: "-32.8".into(),
+                p: "24.6".into(),
+                p_unit: "bar".into(),
+                vol: "9885".into(),
+                ..VcfForm::default()
+            });
+            rsx! {
+                LineScreen { line, lang }
+                VcfScreen { vcf, from_result: None, lang }
+            }
+        }
+        for (lang, want) in [
+            (
+                Lang::Es,
+                [
+                    "1065,255",
+                    "1167,511",
+                    "90 °C y 24,35 bar",
+                    "10380,758",
+                    "811,0",
+                    "-32,8 °C y 24,6 bar",
+                    "sin redondear",
+                ],
+            ),
+            (
+                Lang::En,
+                [
+                    "1065.255",
+                    "1167.511",
+                    "90 °C and 24.35 bar",
+                    "10380.758",
+                    "811.0",
+                    "-32.8 °C and 24.6 bar",
+                    "unrounded",
+                ],
+            ),
+            (
+                Lang::Pt,
+                [
+                    "1065,255",
+                    "1167,511",
+                    "90 °C e 24,35 bar",
+                    "10380,758",
+                    "811,0",
+                    "-32,8 °C e 24,6 bar",
+                    "sem arredondar",
+                ],
+            ),
+        ] {
+            let mut dom = VirtualDom::new_with_props(L, LProps { lang });
+            dom.rebuild_in_place();
+            let html = dioxus_ssr::render(&dom);
+            for w in want {
+                assert!(html.contains(w), "falta «{w}» ({lang:?})");
+            }
+        }
+    }
+
     #[test]
     fn line_screen_with_meter_condition() {
         #[component]
