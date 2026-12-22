@@ -1,0 +1,47 @@
+# Mejoras futuras
+
+Ideas y cambios que no urgen: la app funciona sin ellos. Cuando Willy elige uno, pasa a
+[PENDIENTES.md](PENDIENTES.md). Lo cerrado está en [COMPLETADOS.md](COMPLETADOS.md).
+
+**Decisión pendiente** significa que hay que elegir entre opciones antes de empezar.
+
+---
+
+## Calculadoras, después de la 4
+
+En el orden acordado (ver `docs/decisiones.md`):
+
+- **5. GLP y LGN:** MPMS 11.2.4 (tablas 23E, 24E, 53E, 54E, 59E y 60E), 11.2.5 (presión de
+  vapor) y 11.2.2/11.2.2M (CPL). Van juntas: el CPL necesita la presión de vapor.
+- **6. Agua y etanol:** MPMS 11.4.1, 11.3.3 y 11.3.4.
+
+Después, según el plan de una sola app, cálculos de cantidades y medición:
+
+- **MPMS 12.1.1** (tanque y buque) y **12.2** (tiquete de medidor y probador): usan 11.1 y 11.5.
+- **MPMS 12.2.4** (volumen base de probador), **13.2** y **13.3** (factores de medidor e
+  incertidumbre), **17.9** y **17.4** (medición marina).
+- **MPMS 11.3.3/11.3.4, 18.2, 23.1, 16.2 y 2.2A**, de uso más específico.
+- **MPMS 19.1** (pérdidas) al final: necesita las tablas de propiedades de 19.4.
+- **ASTM D3230 e ISO 13528** · **decisión pendiente**: no son normas API; decidir si entran.
+
+Cada módulo sigue los mismos pasos: portar, pasar los ejemplos de la norma, comparar con otra
+implementación, congelar esos resultados como prueba y agregarlo a la app.
+
+## Núcleo
+
+- **Error común con norma, sección y motivo.** Hoy `OutOfRange` y `RangeError` son de MPMS 11.1.
+- **Módulo de redondeo** con mitad al par y mitad hacia arriba, y reglas por norma: 12.1.1 y 12.2
+  redondean factores dentro de la cadena.
+- **Módulo de unidades** con tipos para densidad, temperatura, presión y volumen, para no mezclar
+  °F con °C o bbl con m³.
+- **Cada resultado con su cita** (norma, edición y sección) desde el núcleo, para que la app y la
+  skill citen igual.
+- **Una *feature* de Cargo por módulo,** para publicar en Play solo los módulos autorizados.
+- **Tipos 3 y 3M de MPMS 11.1** (combinan los tipos 2 y 1).
+
+## App
+
+- **Hidrómetro calibrado a otra temperatura** (ASTM D1298-24 Ec. 10): el núcleo ya lo tiene,
+  falta en la pantalla.
+- **Reporte de D4052 a 4 cifras significativas** con la temperatura de ensayo, en Densidad en
+  línea.
