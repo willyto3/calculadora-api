@@ -123,6 +123,10 @@ jobs:
           URL="$v1&pasos=1" LENG=en-US shot 412-vcf-pasos-ingles 412 3200
           URL="$l3&pasos=1" shot 412-linea-pasos 412 5200
           URL="$q&pasos=1" shot 412-api-pasos 412 1800
+          # Pantalla de ayuda con la sección Autor.
+          URL='?ayuda=1' shot 1366x650-ayuda 1366 650 "$desk"
+          URL='?ayuda=1' shot 412-ayuda 412 1800
+          URL='?ayuda=1' LENG=en-US shot 412-ayuda-ingles 412 1800
           ls -la dist/web/capturas
       - uses: actions/upload-artifact@v4
         with:
