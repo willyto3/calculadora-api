@@ -316,6 +316,10 @@ pub struct Vcf {
     /// Temperatura en °F y presión en psig con que se calculó.
     pub t_f: f64,
     pub p_psig: f64,
+    /// Intermedios de 60 °F a t y P (§11.1.6.1 pasos 2 a 8): t*, ρ*, α60, CTL*, Fp, CPL y CTPL*.
+    pub alt: mpms11_1::Type1,
+    /// Con base métrica, CTL de 60 °F a la base (§11.1.7.1 paso 2, «Ctl,60»).
+    pub ctl_base: Option<f64>,
 }
 
 /// Volumen medido a t y P llevado a la base: V · CTPL (§11.1.6.1 y §11.1.7.1, paso 9; §11.1.6.3
@@ -352,13 +356,13 @@ pub fn volume_correction(input: &VcfInput) -> Result<Vcf> {
     let p_psig = input.p_unit.to_psig(input.p.max(0.0));
     mpms11_1::check_t_p(t_f, p_psig)?;
     let alt = mpms11_1::type1(input.rho60, t_f, p_psig, input.group, None)?;
-    let ctl = match input.base.celsius() {
-        None => alt.ctl,
+    let ctl_base = match input.base.celsius() {
+        None => None,
         Some(bc) => {
-            alt.ctl
-                / mpms11_1::type1(input.rho60, mpms11_1::c_to_f(bc), 0.0, input.group, None)?.ctl
+            Some(mpms11_1::type1(input.rho60, mpms11_1::c_to_f(bc), 0.0, input.group, None)?.ctl)
         }
     };
+    let ctl = alt.ctl / ctl_base.unwrap_or(1.0);
     let ctpl = ctl * alt.cpl;
     Ok(Vcf {
         ctl,
@@ -370,6 +374,8 @@ pub fn volume_correction(input: &VcfInput) -> Result<Vcf> {
         rho_tp: alt.rho_tp,
         t_f,
         p_psig,
+        alt,
+        ctl_base,
     })
 }
 

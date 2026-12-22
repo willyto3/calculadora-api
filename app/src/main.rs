@@ -5,6 +5,7 @@
 
 mod form;
 mod i18n;
+mod steps;
 
 use api_core::Group;
 use api_core::calculator::{BaseDensities, ReadingKind, T_SPREAD_LIMIT_C};
@@ -90,6 +91,9 @@ const JS_GO_RESULT: &str = "const el = document.getElementById('resultado'); \
 const JS_FOCUS_HELP_BTN: &str =
     "setTimeout(() => document.querySelector('.help-btn')?.focus(), 0);";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// `?pasos=1` abre «Pasos del cálculo» de entrada (para capturas y enlaces de estudio).
+static OPEN_STEPS: GlobalSignal<bool> = Signal::global(|| false);
 /// Tema guardado: "light", "dark" o "system" (por defecto).
 const JS_GET_THEME: &str = "let t = null; try { t = localStorage.getItem('theme'); } catch (e) {} \
      return t || 'system';";
@@ -238,6 +242,15 @@ pub fn App() -> Element {
     let mut lang = use_signal(|| Lang::Es);
     let mut help_open = use_signal(|| false);
     let mut theme = use_signal(|| "system".to_string());
+    use_future(move || async move {
+        let q = document::eval("return location.search || '';")
+            .join::<String>()
+            .await
+            .unwrap_or_default();
+        if q.trim_start_matches('?').split('&').any(|p| p == "pasos=1") {
+            *OPEN_STEPS.write() = true;
+        }
+    });
     // La barra fija aparece solo cuando la cifra del resultado no se ve en pantalla y no
     // hay un campo con el teclado abierto.
     let mut result_hidden = use_signal(|| false);
@@ -743,6 +756,58 @@ fn ZoneWarnings(
         }
         if let Some(w) = cpl {
             p { class: "warn zone", "{prefix}{w}" }
+        }
+    }
+}
+
+/// «Pasos del cálculo» con cada paso explicado y un botón que los copia con tabuladores.
+#[component]
+fn StepsPanel(lang: Lang, meta: String, steps: Vec<steps::Step>, tsv: String) -> Element {
+    let t = lang.tr();
+    let mut copied = use_signal(|| None::<bool>);
+    rsx! {
+        details { class: "steps-panel", open: OPEN_STEPS(),
+            summary {
+                span { class: "disc-text",
+                    span { class: "disc-title", "{t.steps_summary}" }
+                    span { class: "disc-meta", "{meta}" }
+                }
+                span { class: "chevron", aria_hidden: "true", dangerous_inner_html: CHEVRON_ICON }
+            }
+            p { class: "cite", "{t.steps_note}" }
+            ol { class: "steps-list",
+                for s in steps.iter() {
+                    li {
+                        p { class: "step-what", "{s.what}" }
+                        p { class: "step-sec", "{s.section}" }
+                        p { class: "step-data", "{s.data}" }
+                        p { class: "step-value", "{s.value_text(lang)} {s.unit}" }
+                    }
+                }
+            }
+            button {
+                r#type: "button",
+                class: "link-btn copy-steps",
+                onclick: move |_| {
+                    let js = format!(
+                        "const t = {}; try {{ await navigator.clipboard.writeText(t); return true; }} catch (e) {{ \
+                         const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); \
+                         a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); \
+                         let ok = false; try {{ ok = document.execCommand('copy'); }} catch (e2) {{}} a.remove(); return ok; }}",
+                        steps::js_string(&tsv)
+                    );
+                    spawn(async move {
+                        let ok = document::eval(&js).join::<bool>().await.unwrap_or(false);
+                        copied.set(Some(ok));
+                    });
+                },
+                "{t.copy_steps}"
+            }
+            match copied() {
+                Some(true) => rsx! { p { class: "hint", role: "status", "{t.copied}" } },
+                Some(false) => rsx! { p { class: "error", role: "status", "{t.copy_failed}" } },
+                None => rsx! {},
+            }
         }
     }
 }
@@ -1261,6 +1326,19 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                                     p { class: "warn", "{t.not_converged}" }
                                 }
                                 p { class: "cite", "{t.calc}: {cite}, {t.subgroup_word} {i18n::subgroup_label(lang, v.vcf.subgroup)}. {t.vcf_rounding}" }
+                                {
+                                    let vb = f.volume(&v.vcf).and_then(|x| x.ok());
+                                    let st = steps::vcf_steps(lang, &f, &v, vb);
+                                    let inputs = vec![
+                                        (t.liquid_t.to_string(), format!("{} {}", n(lang, f.t.trim()), if f.t_unit == "C" { "°C" } else { "°F" })),
+                                        (t.pressure.to_string(), format!("{} {}", n(lang, or_zero(&f.p)), match f.p_unit.as_str() { "psig" => "psig", "bar" => "bar", _ => "kPa" })),
+                                        ("ρ60".to_string(), format!("{} kg/m³", n(lang, form::fmt_raw(v.rho60)))),
+                                        (t.group.to_string(), i18n::group_label(lang, v.group).to_string()),
+                                        (t.to_base.to_string(), form::base_from_key(&f.base).label().to_string()),
+                                    ];
+                                    let tsv = steps::to_tsv(lang, VERSION, &format!("API MPMS 11.1-2004, {cite}"), &inputs, &st);
+                                    rsx! { StepsPanel { lang, meta: t.vcf_steps_meta.to_string(), steps: st, tsv } }
+                                }
                             },
                             Err(form::FormError::MissingBaseDensity) => rsx! { p { class: "hint", "{t.vcf_needs_base}" } },
                             Err(e) => rsx! { p { class: "error", "{i18n::error_text(lang, &e)}" } },
