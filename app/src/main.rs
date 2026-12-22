@@ -238,6 +238,16 @@ pub fn App() -> Element {
     let mut lang = use_signal(|| Lang::Es);
     let mut help_open = use_signal(|| false);
     let mut theme = use_signal(|| "system".to_string());
+    // `?ayuda=1` abre la pantalla de ayuda (para capturas y para enlazarla).
+    use_future(move || async move {
+        let q = document::eval("return location.search || '';")
+            .join::<String>()
+            .await
+            .unwrap_or_default();
+        if q.trim_start_matches('?').split('&').any(|p| p == "ayuda=1") {
+            open_help(help_open, screen());
+        }
+    });
     // La barra fija aparece solo cuando la cifra del resultado no se ve en pantalla y no
     // hay un campo con el teclado abierto.
     let mut result_hidden = use_signal(|| false);
@@ -1192,7 +1202,9 @@ fn HelpScreen(lang: Signal<Lang>, theme: Signal<String>) -> Element {
                 section { class: "card about",
                     h2 { "{t.author_title}" }
                     p { class: "author-name", "{t.author_name}" }
+                    p { class: "author-role", "{t.author_role}" }
                     p { "{t.author_text}" }
+                    p { "{t.author_text2}" }
                     // Abre el navegador del teléfono (Dioxus manda los enlaces externos fuera de la app).
                     a {
                         class: "link-btn",
@@ -1309,6 +1321,9 @@ mod tests {
             "Supuestos",
             "Autor",
             "Willy Corzo Lubo",
+            "Ingeniero químico, líder de medición y fiscalización",
+            "inspección en terminal de exportación",
+            "esta calculadora es una de ellas",
             "Visitar willycorzo.com",
             "href=\"https://www.willycorzo.com/\"",
             "target=\"_blank\"",

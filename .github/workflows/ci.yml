@@ -103,6 +103,10 @@ jobs:
           URL="$l4" LENG=en-US shot 1536x730-linea-ingles 1536 730 "$desk"
           URL="$l" shot 412-linea 412 915
           URL="$l4" shot 412-linea-oscuro 412 915 --force-dark-mode
+          # Pantalla de ayuda con la sección Autor.
+          URL='?ayuda=1' shot 1366x650-ayuda 1366 650 "$desk"
+          URL='?ayuda=1' shot 412-ayuda 412 1800
+          URL='?ayuda=1' LENG=en-US shot 412-ayuda-ingles 412 1800
           ls -la dist/web/capturas
       - uses: actions/upload-artifact@v4
         with:
