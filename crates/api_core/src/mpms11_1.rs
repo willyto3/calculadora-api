@@ -579,3 +579,103 @@ pub fn type1m(
         subgroup: alt.subgroup,
     })
 }
+
+// ---------- §11.1.6.3 Tipo 3 y §11.1.7.3 Tipo 3M ----------
+
+/// Resultado del Tipo 3: de la condición observada a la alterna pasando por 60 °F.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Type3 {
+    /// Densidad a 60 °F y 0 psig, kg/m³, sin redondear (paso 1).
+    pub rho60: f64,
+    pub converged: bool,
+    /// Factores de la condición observada a la base (paso 1).
+    pub observed: Type1,
+    /// Factores de la base a la condición alterna (paso 2). Su CTPL lleva un volumen
+    /// a la condición alterna a la base.
+    pub alternate: Type1,
+    /// Densidad a la condición alterna, kg/m³.
+    pub rho_tp: f64,
+}
+
+/// §11.1.6.3: densidad observada a `to_f` y `po_psig` → densidad y factores a la condición
+/// alterna `t_f` y `p_psig`. Usa el ρ60 del paso 1 sin redondear en el paso 2.
+pub fn type3(
+    rho_obs: f64,
+    to_f: f64,
+    po_psig: f64,
+    t_f: f64,
+    p_psig: f64,
+    group: Group,
+    alpha60: Option<f64>,
+) -> Result<Type3> {
+    let obs = type2(rho_obs, to_f, po_psig, group, alpha60)?;
+    let p_psig = p_psig.max(0.0);
+    check_t_p(t_f, p_psig)?;
+    let alternate = type1(obs.rho60, t_f, p_psig, group, alpha60)?;
+    Ok(Type3 {
+        rho60: obs.rho60,
+        converged: obs.converged,
+        rho_tp: alternate.rho_tp,
+        observed: obs.factors,
+        alternate,
+    })
+}
+
+/// Resultado del Tipo 3M. Los factores van referidos a la base métrica (15 o 20 °C).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Type3M {
+    pub rho60: f64,
+    /// Densidad a la base métrica y 0 kPa, kg/m³.
+    pub rho_base: f64,
+    pub converged: bool,
+    /// De la condición observada a la base métrica.
+    pub ctpl_obs: f64,
+    pub ctpl_obs_rounded: f64,
+    /// De la base métrica a la condición alterna.
+    pub ctl: f64,
+    pub cpl: f64,
+    pub ctpl: f64,
+    pub ctpl_rounded: f64,
+    /// Densidad a la condición alterna, kg/m³.
+    pub rho_tp: f64,
+    pub subgroup: Subgroup,
+}
+
+/// §11.1.7.3: densidad observada a `to_c` (°C) y `po` → densidad y factores a la condición
+/// alterna `t_c` y `p`, con base `base_c` (15 o 20 °C). Pasos 2 a 5: ρ60 sin redondear,
+/// CTL = CTL*/CTL,60 y CTPL = CTL·CPL.
+#[allow(clippy::too_many_arguments)]
+pub fn type3m(
+    rho_obs: f64,
+    to_c: f64,
+    po: f64,
+    t_c: f64,
+    p: f64,
+    p_unit: PressureUnit,
+    base_c: f64,
+    group: Group,
+    alpha60: Option<f64>,
+) -> Result<Type3M> {
+    let to_f = c_to_f(to_c);
+    let po_psig = p_unit.to_psig(po.max(0.0));
+    let t_f = c_to_f(t_c);
+    let p_psig = p_unit.to_psig(p.max(0.0));
+    let r = type3(rho_obs, to_f, po_psig, t_f, p_psig, group, alpha60)?;
+    let ctl60 = type1(r.rho60, c_to_f(base_c), 0.0, group, alpha60)?.ctl;
+    let ctpl_obs = r.observed.ctl / ctl60 * r.observed.cpl;
+    let ctl = r.alternate.ctl / ctl60;
+    let ctpl = ctl * r.alternate.cpl;
+    Ok(Type3M {
+        rho60: r.rho60,
+        rho_base: r.rho60 * ctl60,
+        converged: r.converged,
+        ctpl_obs,
+        ctpl_obs_rounded: round_increment(ctpl_obs, 1e-5),
+        ctl,
+        cpl: r.alternate.cpl,
+        ctpl,
+        ctpl_rounded: round_increment(ctpl, 1e-5),
+        rho_tp: r.rho_tp,
+        subgroup: r.alternate.subgroup,
+    })
+}

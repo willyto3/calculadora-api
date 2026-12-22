@@ -749,6 +749,7 @@ fn line_density_matches_type2_and_type2m_examples() {
             p_unit,
             group,
             base,
+            meter: None,
         })
         .unwrap()
     };
@@ -853,7 +854,646 @@ fn line_density_matches_type2_and_type2m_examples() {
             p_unit: PressureUnit::Psig,
             group: Group::Crude,
             base: Base::F60,
+            meter: None,
         })
         .is_err()
     );
+}
+
+// ---------- §11.1.6.3 Tipo 3 ----------
+#[test]
+fn type3_examples_11_1_6_3() {
+    // (ej, grupo, α60, ρ obs, unidad, to °F, Po psig, t °F, P psig,
+    //  ρ60, CTPL,o, CTL, CPL, CTPL, CTPL redondeado, ρ a t y P)
+    #[allow(clippy::type_complexity)]
+    let cases: &[(
+        u8,
+        Group,
+        Option<f64>,
+        f64,
+        &str,
+        f64,
+        f64,
+        f64,
+        f64,
+        f64,
+        f64,
+        f64,
+        f64,
+        f64,
+        f64,
+        f64,
+    )] = &[
+        (
+            1,
+            Group::Crude,
+            None,
+            823.7,
+            "kgm3",
+            80.25,
+            -5.0,
+            -57.9,
+            0.0,
+            832.028099977475,
+            0.989990602513,
+            1.056966235844,
+            1.0,
+            1.056966235844,
+            1.05697,
+            879.425608949795,
+        ),
+        (
+            2,
+            Group::Crude,
+            None,
+            0.7233,
+            "dr",
+            -57.95,
+            113.5,
+            301.95,
+            1342.0,
+            663.423272118035,
+            1.089181376610,
+            0.805983918837,
+            1.060408035597,
+            0.854671824096,
+            0.85467,
+            567.009178129011,
+        ),
+        (
+            3,
+            Group::Product,
+            None,
+            0.8665,
+            "dr",
+            68.02,
+            11.0,
+            150.3,
+            534.0,
+            868.730481427765,
+            0.996451008114,
+            0.959034901244,
+            1.003385106716,
+            0.962281336729,
+            0.96228,
+            835.963128925946,
+        ),
+        (
+            4,
+            Group::Product,
+            None,
+            41.4,
+            "api",
+            72.04,
+            375.0,
+            -58.0,
+            47.75,
+            820.686533964218,
+            0.996223043130,
+            1.056751557035,
+            1.000171507890,
+            1.056932798265,
+            1.05693,
+            867.410514841381,
+        ),
+        (
+            5,
+            Group::Product,
+            None,
+            790.53,
+            "kgm3",
+            35.34,
+            38.4,
+            127.98,
+            121.8,
+            779.174880755919,
+            1.014573262475,
+            0.959835974243,
+            1.001018993536,
+            0.960814040896,
+            0.96081,
+            748.642165743914,
+        ),
+        (
+            6,
+            Group::Product,
+            None,
+            602.6,
+            "kgm3",
+            74.33,
+            2.0,
+            -50.0,
+            -2.33,
+            610.620806310613,
+            0.986864505365,
+            1.097026730683,
+            1.0,
+            1.097026730683,
+            1.09703,
+            669.867346834158,
+        ),
+        (
+            7,
+            Group::Crude,
+            Some(0.00057634),
+            853.7,
+            "kgm3",
+            84.5,
+            157.0,
+            97.4,
+            0.0,
+            865.279061018129,
+            0.986618119472,
+            0.978305995393,
+            1.0,
+            0.978305995393,
+            0.97831,
+            846.507693082447,
+        ),
+        (
+            8,
+            Group::Lubricant,
+            None,
+            -14.1,
+            "api",
+            -57.9,
+            233.0,
+            60.0,
+            245.0,
+            1162.81779744,
+            1.035497647478,
+            1.000000000001,
+            1.000670651388,
+            1.000670651389,
+            1.00067,
+            1163.59764281,
+        ),
+        (
+            9,
+            Group::Lubricant,
+            None,
+            36.43,
+            "api",
+            302.0,
+            1499.97,
+            98.65,
+            568.33,
+            917.505498028854,
+            0.917470101411,
+            0.985240961815,
+            1.002649703018,
+            0.987851557765,
+            0.98785,
+            906.359235485755,
+        ),
+        (
+            12,
+            Group::Crude,
+            None,
+            -9.1,
+            "api",
+            89.08,
+            0.43,
+            97.06,
+            27.75,
+            1163.45298090,
+            0.992655673734,
+            0.990633258118,
+            1.000081252422,
+            0.990713749470,
+            0.99071,
+            1152.64886504,
+        ),
+        (
+            13,
+            Group::Crude,
+            None,
+            105.3,
+            "api",
+            87.9,
+            172.34,
+            237.8,
+            0.0,
+            610.603878491534,
+            0.977659505442,
+            0.832034523163,
+            1.0,
+            0.832034523163,
+            0.83203,
+            508.043506882197,
+        ),
+        (
+            18,
+            Group::Lubricant,
+            None,
+            -14.15,
+            "api",
+            -57.95,
+            233.7,
+            60.0,
+            245.66,
+            1163.31178744,
+            1.035498945797,
+            1.000000000001,
+            1.000672064910,
+            1.000672064911,
+            1.00067,
+            1164.09360847,
+        ),
+    ];
+    for &(ex, g, a, d, u, to, po, t, p, rho60, ctpl_o, ctl, cpl, ctpl, ctpl_r, rho_tp) in cases {
+        let r = m::type3(to_kgm3(d, u), to, po, t, p, g, a).unwrap();
+        let rel = 5e-9;
+        close(&format!("6.3 ej{ex} ρ60"), r.rho60, rho60, rel);
+        near(&format!("6.3 ej{ex} CTPL,o"), r.observed.ctpl, ctpl_o);
+        near(&format!("6.3 ej{ex} CTL"), r.alternate.ctl, ctl);
+        near(&format!("6.3 ej{ex} CPL"), r.alternate.cpl, cpl);
+        near(&format!("6.3 ej{ex} CTPL"), r.alternate.ctpl, ctpl);
+        assert_eq!(
+            r.alternate.ctpl_rounded, ctpl_r,
+            "6.3 ej{ex} CTPL redondeado"
+        );
+        close(&format!("6.3 ej{ex} ρ a t y P"), r.rho_tp, rho_tp, rel);
+    }
+}
+
+#[test]
+fn type3_out_of_range_examples_10_11_14_to_17() {
+    // (ej, grupo, ρ obs, unidad, to °F, Po psig, t °F, P psig)
+    let cases: &[(u8, Group, f64, &str, f64, f64, f64, f64)] = &[
+        (10, Group::Crude, 169.16, "api", -58.05, -5.0, -58.05, -5.0),
+        (
+            11,
+            Group::Crude,
+            -13.87,
+            "api",
+            302.08,
+            1500.43,
+            302.06,
+            0.0,
+        ),
+        (14, Group::Product, 470.17, "kgm3", -58.05, 0.0, -58.05, 0.0),
+        (
+            15,
+            Group::Product,
+            1209.56,
+            "kgm3",
+            302.08,
+            1500.5,
+            302.05,
+            0.0,
+        ),
+        (
+            16,
+            Group::Lubricant,
+            -10.05,
+            "api",
+            -58.05,
+            0.0,
+            -58.05,
+            0.0,
+        ),
+        (
+            17,
+            Group::Lubricant,
+            45.08,
+            "api",
+            302.05,
+            1500.5,
+            302.05,
+            0.0,
+        ),
+    ];
+    for &(ex, g, d, u, to, po, t, p) in cases {
+        assert!(
+            m::type3(to_kgm3(d, u), to, po, t, p, g, None).is_err(),
+            "6.3 ej{ex} debe salir de rango"
+        );
+    }
+    // Solo la condición alterna fuera de los límites de §11.1.2.3 (ejemplo propio).
+    assert!(m::type3(823.7, 80.25, 0.0, 302.1, 0.0, Group::Crude, None).is_err());
+    assert!(m::type3(823.7, 80.25, 0.0, 80.0, 1500.1, Group::Crude, None).is_err());
+    assert!(m::type3(823.7, 80.25, 0.0, 302.0, 1500.0, Group::Crude, None).is_ok());
+}
+
+// ---------- §11.1.7.3 Tipo 3M ----------
+#[test]
+fn type3m_examples_11_1_7_3() {
+    // (ej, grupo, α60, ρ obs kg/m³, to °C, Po, t °C, P, unidad P, base °C,
+    //  ρ60, CTPL,o redondeado, CTL, CPL, CTPL, CTPL redondeado, ρ a t y P)
+    #[allow(clippy::type_complexity)]
+    let cases: &[(
+        u8,
+        Group,
+        Option<f64>,
+        f64,
+        f64,
+        f64,
+        f64,
+        f64,
+        PressureUnit,
+        f64,
+        f64,
+        f64,
+        f64,
+        f64,
+        f64,
+        f64,
+        f64,
+    )] = &[
+        (
+            1,
+            Group::Crude,
+            None,
+            823.687,
+            26.82,
+            -5.0,
+            90.0,
+            0.0,
+            PressureUnit::Kpa,
+            15.0,
+            832.025846221517,
+            0.98949,
+            0.932371562866,
+            1.0,
+            0.932371562866,
+            0.93237,
+            776.139511645102,
+        ),
+        (
+            2,
+            Group::Crude,
+            None,
+            758.7,
+            -40.0,
+            2.15,
+            90.0,
+            24.35,
+            PressureUnit::Bar,
+            15.0,
+            711.744696439390,
+            1.06525,
+            0.907158012893,
+            1.005795323575,
+            0.912415287111,
+            0.91242,
+            649.844027971673,
+        ),
+        (
+            3,
+            Group::Crude,
+            None,
+            823.687,
+            26.82,
+            -5.0,
+            68.45,
+            0.0,
+            PressureUnit::Kpa,
+            20.0,
+            832.025846221517,
+            0.99390,
+            0.956254897955,
+            1.0,
+            0.956254897955,
+            0.95625,
+            792.488117922186,
+        ),
+        (
+            4,
+            Group::Product,
+            None,
+            817.55,
+            22.25,
+            2585.0,
+            102.35,
+            3505.0,
+            PressureUnit::Kpa,
+            15.0,
+            820.654110634883,
+            0.99573,
+            0.921427460327,
+            1.004908884069,
+            0.925950640907,
+            0.92595,
+            760.257920070010,
+        ),
+        (
+            5,
+            Group::Product,
+            None,
+            799.0,
+            1.85,
+            1835.0,
+            45.95,
+            10342.0,
+            PressureUnit::Kpa,
+            20.0,
+            787.495951332206,
+            1.01896,
+            0.974768180331,
+            1.011597508944,
+            0.986073063021,
+            0.98607,
+            773.214087124006,
+        ),
+        (
+            6,
+            Group::Product,
+            None,
+            779.6,
+            5.45,
+            1708.0,
+            -44.95,
+            348.0,
+            PressureUnit::Kpa,
+            15.0,
+            769.455206492347,
+            1.01253,
+            1.067555939919,
+            1.000215226551,
+            1.067785706302,
+            1.06779,
+            822.140705395444,
+        ),
+        (
+            7,
+            Group::Crude,
+            Some(0.00057634),
+            853.7,
+            29.2,
+            395.0,
+            55.05,
+            6505.0,
+            PressureUnit::Kpa,
+            15.0,
+            865.756106602179,
+            0.98551,
+            0.958004304551,
+            1.005692042841,
+            0.963457306095,
+            0.96346,
+            834.599824066622,
+        ),
+        (
+            8,
+            Group::Lubricant,
+            None,
+            1204.65,
+            -49.95,
+            31.1,
+            67.65,
+            13.65,
+            PressureUnit::Bar,
+            15.0,
+            1162.79156929,
+            1.03569,
+            0.971351374304,
+            1.000644899286,
+            0.971977798112,
+            0.97198,
+            1130.54665144,
+        ),
+    ];
+    for &(ex, g, a, d, to, po, t, p, pu, base, rho60, ctpl_o_r, ctl, cpl, ctpl, ctpl_r, rho_tp) in
+        cases
+    {
+        let r = m::type3m(d, to, po, t, p, pu, base, g, a).unwrap();
+        let rel = 5e-9;
+        close(&format!("7.3 ej{ex} ρ60"), r.rho60, rho60, rel);
+        assert_eq!(r.ctpl_obs_rounded, ctpl_o_r, "7.3 ej{ex} CTPL,o redondeado");
+        near(&format!("7.3 ej{ex} CTL"), r.ctl, ctl);
+        near(&format!("7.3 ej{ex} CPL"), r.cpl, cpl);
+        near(&format!("7.3 ej{ex} CTPL"), r.ctpl, ctpl);
+        assert_eq!(r.ctpl_rounded, ctpl_r, "7.3 ej{ex} CTPL redondeado");
+        close(&format!("7.3 ej{ex} ρ a t y P"), r.rho_tp, rho_tp, rel);
+    }
+}
+
+#[test]
+fn type3m_out_of_range_examples_9_to_13() {
+    // (ej, grupo, ρ obs, to °C, Po, t °C, P, unidad P)
+    let cases: &[(u8, Group, f64, f64, f64, f64, f64, PressureUnit)] = &[
+        (
+            9,
+            Group::Lubricant,
+            734.29,
+            35.8,
+            140.0,
+            150.0,
+            10340.0,
+            PressureUnit::Kpa,
+        ),
+        (
+            10,
+            Group::Crude,
+            470.27,
+            -50.05,
+            0.0,
+            -50.05,
+            0.0,
+            PressureUnit::Kpa,
+        ),
+        (
+            11,
+            Group::Crude,
+            1201.85,
+            150.03,
+            103.425,
+            150.03,
+            103.425,
+            PressureUnit::Bar,
+        ),
+        (
+            12,
+            Group::Product,
+            1209.56,
+            150.02,
+            10342.5,
+            150.02,
+            10342.5,
+            PressureUnit::Kpa,
+        ),
+        (
+            13,
+            Group::Lubricant,
+            1208.52,
+            25.56,
+            10342.5,
+            36.85,
+            0.0,
+            PressureUnit::Kpa,
+        ),
+    ];
+    for &(ex, g, d, to, po, t, p, pu) in cases {
+        assert!(
+            m::type3m(d, to, po, t, p, pu, 15.0, g, None).is_err(),
+            "7.3 ej{ex} debe salir de rango"
+        );
+    }
+}
+
+#[test]
+fn line_density_with_meter_matches_type3_and_type3m_examples() {
+    use api_core::calculator::{LineInput, MeterCondition, line_to_base};
+    // §11.1.6.3 ej. 4: 41.4 °API a 72.04 °F y 375 psig; medidor a −58 °F y 47.75 psig.
+    let r = line_to_base(&LineInput {
+        value: 41.4,
+        unit: ReadingUnit::Api,
+        t: 72.04,
+        t_unit: TempUnit::F,
+        p: 375.0,
+        p_unit: PressureUnit::Psig,
+        group: Group::Product,
+        base: Base::F60,
+        meter: Some(MeterCondition { t: -58.0, p: 47.75 }),
+    })
+    .unwrap();
+    near("6.3 ej4 ρ60", r.rho60, 820.686533964218);
+    let mr = r.meter.unwrap();
+    near("6.3 ej4 CTPL", mr.ctpl, 1.056932798265);
+    assert_eq!(mr.ctpl_rounded, 1.05693);
+    near("6.3 ej4 ρ medidor", mr.rho, 867.410514841381);
+    // §11.1.7.3 ej. 2: 758.7 kg/m³ a −40 °C y 2.15 bar; medidor a 90 °C y 24.35 bar; base 15 °C.
+    let r = line_to_base(&LineInput {
+        value: 758.7,
+        unit: ReadingUnit::KgM3,
+        t: -40.0,
+        t_unit: TempUnit::C,
+        p: 2.15,
+        p_unit: PressureUnit::Bar,
+        group: Group::Crude,
+        base: Base::C15,
+        meter: Some(MeterCondition { t: 90.0, p: 24.35 }),
+    })
+    .unwrap();
+    near("7.3 ej2 ρ60", r.rho60, 711.744696439390);
+    let mr = r.meter.unwrap();
+    near("7.3 ej2 CTL", mr.ctl, 0.907158012893);
+    near("7.3 ej2 CPL", mr.cpl, 1.005795323575);
+    near("7.3 ej2 CTPL", mr.ctpl, 0.912415287111);
+    assert_eq!(mr.ctpl_rounded, 0.91242);
+    near("7.3 ej2 ρ medidor", mr.rho, 649.844027971673);
+    // Sin medidor queda igual que antes; el medidor fuera de límites da error.
+    let base = LineInput {
+        value: 758.7,
+        unit: ReadingUnit::KgM3,
+        t: -40.0,
+        t_unit: TempUnit::C,
+        p: 2.15,
+        p_unit: PressureUnit::Bar,
+        group: Group::Crude,
+        base: Base::C15,
+        meter: None,
+    };
+    let sin = line_to_base(&base).unwrap();
+    assert!(sin.meter.is_none());
+    near("ρ60 igual con y sin medidor", sin.rho60, 711.744696439390);
+    for (t, p) in [(150.1, 0.0), (-50.1, 0.0), (20.0, 103.5)] {
+        let mut i = base.clone();
+        i.meter = Some(MeterCondition { t, p });
+        assert!(line_to_base(&i).is_err(), "medidor a {t} °C y {p} bar");
+    }
+    let mut i = base.clone();
+    i.meter = Some(MeterCondition { t: 150.0, p: 103.4 });
+    assert!(line_to_base(&i).is_ok());
 }

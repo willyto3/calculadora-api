@@ -2,8 +2,8 @@
 //! núcleo y los resultados en textos listos para mostrar. Así se prueba sin navegador.
 
 use api_core::calculator::{
-    self, BaseDensities, BaseKind, LineInput, LineResult, ObservedInput, ReadingKind, TempUnit,
-    Vcf, VcfInput, report,
+    self, BaseDensities, BaseKind, LineInput, LineResult, MeterCondition, ObservedInput,
+    ReadingKind, TempUnit, Vcf, VcfInput, report,
 };
 use api_core::d1298::{Base, ReadingUnit};
 use api_core::{Group, OutOfRange, PressureUnit};
@@ -390,6 +390,10 @@ pub struct LineForm {
     pub p_unit: String,
     pub group: String,
     pub base: String,
+    /// Condición del medidor (alterna), opcional, en las mismas unidades de la medición.
+    /// Vacía: la pantalla calcula solo la base.
+    pub mt: String,
+    pub mp: String,
 }
 
 impl Default for LineForm {
@@ -403,6 +407,8 @@ impl Default for LineForm {
             p_unit: "kpa".into(),
             group: "crudo".into(),
             base: "15C".into(),
+            mt: String::new(),
+            mp: String::new(),
         }
     }
 }
@@ -426,9 +432,24 @@ impl LineForm {
         parse_num(&self.p).is_some_and(|p| p > 0.0)
     }
 
+    /// `true` si se escribió la temperatura del medidor: se calcula también esa condición.
+    pub fn has_meter(&self) -> bool {
+        !self.mt.trim().is_empty()
+    }
+
     pub fn compute(&self) -> Result<LineResult, FormError> {
         let value = parse_num(&self.value).ok_or(FormError::MissingMeasuredDensity)?;
         let t = parse_num(&self.t).ok_or(FormError::MissingMeasuredTemp)?;
+        let meter = if self.has_meter() {
+            let mt = parse_num(&self.mt)
+                .ok_or_else(|| FormError::NotANumber(self.mt.trim().to_string()))?;
+            Some(MeterCondition {
+                t: mt,
+                p: parse_opt(&self.mp)?,
+            })
+        } else {
+            None
+        };
         Ok(calculator::line_to_base(&LineInput {
             value,
             unit: line_unit_from_key(&self.kind),
@@ -438,6 +459,7 @@ impl LineForm {
             p_unit: pressure_unit_from_key(&self.p_unit),
             group: group_from_key(&self.group),
             base: base_from_key(&self.base),
+            meter,
         })?)
     }
 }
@@ -736,7 +758,9 @@ pub fn vcf_from_query(query: &str) -> VcfLinkData {
 /// Parámetros del enlace a la pantalla de densidad en línea, con los nombres de `linea` en el
 /// programa de la skill. Ejemplo:
 /// `?pantalla=linea&tipo=kgm3&valor=823.7&t=26.8&ut=C&p=0&up=kpa&grupo=crudo&base=15C`.
-pub const LINE_LINK_PARAMS: [&str; 8] = ["tipo", "valor", "t", "ut", "p", "up", "grupo", "base"];
+pub const LINE_LINK_PARAMS: [&str; 10] = [
+    "tipo", "valor", "t", "ut", "p", "up", "grupo", "base", "tm", "pm",
+];
 
 /// Datos de un enlace a la pantalla de densidad en línea.
 #[derive(Debug, Clone, PartialEq)]
@@ -809,6 +833,8 @@ pub fn line_from_query(query: &str) -> LineLinkData {
                     match field {
                         "valor" => form.value = v,
                         "t" => form.t = v,
+                        "tm" => form.mt = v,
+                        "pm" => form.mp = v,
                         _ => form.p = v,
                     }
                 }
@@ -1031,6 +1057,27 @@ mod tests {
         let bad = line_from_query("?pantalla=linea&tipo=x&valor=823.7&t=26.8");
         assert_eq!(bad.problems, vec!["tipo"]);
         assert!(bad.form.value.is_empty());
+    }
+
+    #[test]
+    fn line_link_with_meter_condition() {
+        // §11.1.7.3 ej. 2: 758.7 kg/m³ a −40 °C y 2.15 bar; medidor a 90 °C y 24.35 bar.
+        let q = "?pantalla=linea&tipo=kgm3&valor=758,7&t=-40&ut=C&p=2.15&up=bar&grupo=crudo&base=15C&tm=90&pm=24,35";
+        let d = line_from_query(q);
+        assert!(d.problems.is_empty(), "{:?}", d.problems);
+        assert!(d.form.has_meter());
+        let m = d.form.compute().unwrap().meter.unwrap();
+        assert_eq!(fmt_factor(m.ctpl_rounded), "0.91242");
+        assert_eq!(fmt_kgm3(m.rho), "649.8");
+        // Sin temperatura del medidor no hay condición del medidor.
+        let mut f = d.form.clone();
+        f.mt.clear();
+        assert!(f.compute().unwrap().meter.is_none());
+        // Medidor fuera de los límites de §11.1.2.3: error, no se calcula.
+        f.mt = "150.1".into();
+        assert!(f.compute().is_err());
+        let bad = line_from_query("?pantalla=linea&valor=823.7&t=26.8&tm=x");
+        assert_eq!(bad.problems, vec!["tm"]);
     }
 
     #[test]
