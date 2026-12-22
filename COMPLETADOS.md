@@ -1,0 +1,35 @@
+# Completados
+
+Trabajo cerrado, lo más reciente primero. Lo que sigue abierto está en
+[PENDIENTES.md](PENDIENTES.md) y las ideas, en [MEJORAS-FUTURAS.md](MEJORAS-FUTURAS.md).
+
+Cada pull request agrega aquí una línea con lo que cerró. El detalle queda en el propio pull
+request o en el commit. Fechas de los commits (UTC).
+
+---
+
+## Del 17 al 22 de diciembre de 2026
+
+| Fecha | Qué quedó | Versión | Referencia |
+|---|---|---|---|
+| 22 dic | Guía del repo, listas de trabajo y registro de decisiones, para seguir el proyecto desde cualquier sesión | — | este PR |
+| 22 dic | Tema con iconos (pantalla, sol y luna) en el encabezado y en Ayuda, con nombre visible en el teléfono | 0.5.3 | `3afb6b3` |
+| 22 dic | En Gravedad API, el aviso de temperaturas va justo debajo de las temperaturas | 0.5.2 | `c30e948` |
+| 22 dic | En el teléfono la pestaña activa queda a la vista | 0.5.1 | `b3ec638` |
+| 22 dic | Calculadora 3, Densidad en línea (MPMS 11.1 Tipos 2 y 2M, también D4052). Coincide con §11.1.6.2 ej. 1, 3 y 4 y §11.1.7.2 ej. 1, 2 y 4; el ej. 10 da error de rango | 0.5.0 | `2669a5a` |
+| 21 dic | Computador: controles de 40 px, cabe sin desplazamiento a 1366 × 650, idioma y tema en el encabezado | 0.4.5 | `b58c04e`, `1ca41ac` |
+| 21 dic | Botón que envía el resultado de Gravedad API al VCF, nombre exacto de la tabla y Gravedad API solo con hidrómetro de vidrio | 0.4.4 | `cd90e6e` |
+| 21 dic | Gravedad API y VCF en dos pantallas con pestañas | 0.4.0 a 0.4.3 | `187a43b` a `bfe44e0` |
+| 21 dic | Tres columnas en pantallas anchas y orden lectura, VCF y resultado | 0.3.8, 0.3.9 | `b4b13ce`, `113dbd3` |
+| 21 dic | Promedio de temperaturas redondeado a 0,1 (D1298-24 §10.1) | 0.3.8 | `635afa7` |
+| 21 dic | ρ60 recortado en el límite del grupo da error de rango (MPMS 11.1 §11.1.6.2 pasos 6 y 7). La web carga los datos desde la dirección | 0.3.6, 0.3.7 | `4e1dabd`, `faf4a20` |
+| 21 dic | Publicación en GitHub Pages | — | `f7de0d8`, `492872f` |
+| 21 dic | Sección «Autor» en Ayuda | 0.3.3 a 0.3.5 | `85f29c1`, `18cc6ad` |
+| 20 dic | Firma estable de los APK de prueba, barra de resultado fija, pantalla de Ayuda y una sola pantalla de carga | 0.2.0 a 0.3.2 | `aa4d24a` a `7f514c2` |
+| 20 dic | Guía de diseño de Black Dog Solutions, diseño compacto en el teléfono e idioma del equipo | — | `0721b3b`, `1792ed9` |
+| 20 dic | Inglés y portugués; modo oscuro del equipo también en Android | — | `4ebfe0e`, `530bf15` |
+| 20 dic | AAB para Google Play en CI, recursos de la ficha de Play y jobs de Android solo a mano | — | `dc45cad`, `294682b`, `04d65f4` |
+| 19 dic | Logo, ícono de Android, pantalla de carga y prueba en el emulador (Android 16) | — | `2f8ab51` a `1c54a43` |
+| 18 dic | Certificado del termómetro, temperatura inicial y final, espacio para el logo, D1298 primero y cuadrícula de lectura | — | `8265366` a `4e38295` |
+| 18 dic | Web compilada en CI, con `dx` igual a Dioxus 0.7.10, y rama `web-build` | — | `6a897ab`, `7c04e4a` |
+| 17 dic | Primera versión: núcleo D1298-24 §10 y MPMS 11.1-2004, app Dioxus y CI | 0.1.0 | `baa7ae4` |

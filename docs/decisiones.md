@@ -1,0 +1,63 @@
+# Decisiones
+
+Lo que ya se decidió y sigue vigente, para que cualquier sesión parta de lo mismo. El trabajo
+abierto está en [`PENDIENTES.md`](../PENDIENTES.md).
+
+## Cómo anotar una decisión
+
+Una fila por decisión, la más reciente arriba, en el mismo pull request que la aplica. Si una
+decisión cambia, se agrega la nueva y en la anterior se escribe «reemplazada por» y la fecha. El
+motivo se anota solo si consta; si no, se deja «no consta». «Willy» en Referencia quiere decir que
+la decidió él en la conversación.
+
+## Producto y plataforma
+
+| Fecha | Decisión | Motivo | Referencia |
+|---|---|---|---|
+| 2026-12-21 | Una sola app que crece por módulos con los cálculos de las normas API, gratuita y de estudio, para publicar en Google Play | Que haga «todos los cálculos de API» que presentan las normas | Willy |
+| 2026-12-21 | Se sigue con Rust. La comparación de VCF con Rattle y Python dio el mismo CTPL a 5 decimales; Rattle se vuelve a probar cuando esté más avanzado | Rattle aún no demostraba nada propio | Willy |
+| 2026-12-21 | La web pública va en GitHub Pages | Willy la eligió entre las opciones de publicación | Willy, `f7de0d8` |
+| 2026-12-20 | El repo es público | Minutos de Actions gratis | Willy |
+| 2026-12-20 | Español, inglés y portugués; abre en el idioma del equipo y se cambia en la app. Claro u oscuro según el equipo, con opción en la app | No consta | Willy, `4ebfe0e`, `1792ed9` |
+| 2026-12-20 | Los jobs de Android, emulador y Play corren solo a mano o con una etiqueta `v*` | Ahorrar minutos de Actions | `04d65f4` |
+| 2026-12-20 | Los APK de prueba se firman con una llave creada por CI y guardada en la caché de Actions, una por arquitectura | Que cada APK se instale encima del anterior sin desinstalar | `7f514c2` |
+| 2026-12-20 | Sigue la Guía de diseño de Black Dog Solutions en modo Operar (ver `DESIGN.md`) | No consta | `0721b3b` |
+| 2026-12-18 | `dx` (Dioxus CLI) va en la misma versión que el crate `dioxus` del `Cargo.lock`: hoy 0.7.10 | Con versiones distintas `dx` no compila la web | `6a897ab` |
+| 2026-12-18 | Se compila en GitHub Actions | En el entorno de trabajo no se pueden instalar los targets de Rust ni el SDK de Android | Willy |
+| 2026-12-17 | Todo en Rust: núcleo de cálculo sin dependencias (`api_core`) y app en Dioxus 0.7 para web (WASM) y Android | Willy quería probar Rust y una sola base para web y Android | Willy, `baa7ae4` |
+
+## Calculadoras y pantallas
+
+| Fecha | Decisión | Motivo | Referencia |
+|---|---|---|---|
+| 2026-12-22 | El α60 medido (MPMS 11.1 §11.1.5.2) y el VCF con α60 dado (tablas C) pasan juntos a mejoras futuras | Para crudo la diferencia con el grupo queda dentro de la precisión de la norma (ejemplo de §11.1.5.2 a 104 °F: CTL 0,98023 contra 0,97995; §11.1.4: ±0,05 % a 100 °F); sirve para productos puros o por acuerdo entre las partes (§11.1.2.4.4) | Willy |
+| 2026-12-22 | No se generan las tablas completas de §11.1.8; la tabla pequeña alrededor del valor escrito, en VCF, pasa a mejoras futuras | La norma deja las tablas como formato impreso de comodidad y el cálculo directo es la forma prevista; son millones de valores y su publicación complica la revisión de licencia. En el repositorio solo se prueban valores sueltos de las páginas de ejemplo | Willy |
+| 2026-12-22 | Volúmenes y densidades finales con el CTPL sin redondear; en pantalla el CTPL sigue a 5 decimales | La adenda 2 (2019) de MPMS 11.1, §11.1.3.9, cambió a CTPL sin redondear y actualizó los ejemplos; multiplicar a mano por el CTPL mostrado da una diferencia pequeña, por eso la pantalla lo dice junto al resultado | Claude, avisado a Willy |
+| 2026-12-22 | Claro, oscuro o según el equipo se elige con iconos (sol, luna, pantalla); el idioma sigue en texto | Willy lo aprobó | Willy, `3afb6b3` |
+| 2026-12-22 | El aviso de que las dos temperaturas difieren más de 0,05 °C (D1298-24 §9) va justo debajo de las temperaturas | Donde estaba se veía desconectado | Willy, `c30e948` |
+| 2026-12-22 | Densidad en línea: densidad medida a t y P manométrica → base, MPMS 11.1-2004 Tipo 2 (60 °F, §11.1.6.2) y Tipo 2M (15 y 20 °C, §11.1.7.2), sin corrección de vidrio. Cubre el densímetro digital de laboratorio (ASTM D4052) con presión 0; en crudo la norma es D5002 | Tercera calculadora del orden | Willy, `2669a5a` |
+| 2026-12-21 | En computador los controles miden 40 px y cada pantalla cabe sin desplazamiento a 1366 × 650; idioma y tema van en el encabezado. En el teléfono los controles siguen en 48 px | Ocupaba más de una pantalla | Willy, `b58c04e` |
+| 2026-12-21 | El resultado muestra el nombre exacto de la tabla histórica (§11.1.3.7): 5, 23, 53 y 59 para lecturas; 6, 24, 54 y 60 para VCF; letra A crudo, B productos, D lubricantes. En Densidad en línea solo sin presión | En el gremio se nombran por la tabla | Willy, `cd90e6e` |
+| 2026-12-21 | Botón «Calcular VCF con este resultado» que pasa el resultado de Gravedad API sin redondear | Encadenar los dos cálculos | Willy, `cd90e6e` |
+| 2026-12-21 | Gravedad API es solo ASTM D1298 con hidrómetro de vidrio: siempre aplica la corrección del vidrio (HYC, §10.4) y no tiene casilla para quitarla. Un enlace con `sin-vidrio=1` muestra un aviso y no calcula | D1298 solo usa hidrómetro de vidrio | Willy, `cd90e6e` |
+| 2026-12-21 | Una pantalla por calculadora, con pestañas arriba en web y en Android | La pantalla de API solo necesita la lectura observada y el resultado | Willy |
+| 2026-12-21 | Orden de las calculadoras del capítulo 11: 1 Gravedad API (D1298 y 11.1), 2 VCF (11.1), 3 Densidad en línea (11.1, con D4052), 4 Conversiones (11.5 más unidades básicas, en una sola), 5 GLP y LGN (11.2.2, 11.2.4 y 11.2.5), 6 Agua y etanol (11.4.1, 11.3.3 y 11.3.4) | No consta | Willy |
+| 2026-12-21 | Fuera del rango de MPMS 11.1 el cálculo da error y no extrapola; si ρ60 queda recortado en el límite del grupo sin converger, también es error (§11.1.6.2, pasos 6 y 7) | La norma no define el caso | `4e1dabd`, `faf4a20` |
+| 2026-12-18 | La lectura lleva temperatura inicial y final (D1298-24 §9) y se usa su promedio | No consta | Willy, `699b159` |
+
+## Redondeo
+
+| Fecha | Decisión | Motivo | Referencia |
+|---|---|---|---|
+| 2026-12-21 | El promedio de las dos temperaturas corregidas se redondea a 0,1 °C (D1298-24 §10.1), o a 0,1 °F si se leyó en °F; la mitad exacta va al par (MPMS 11.1-2004 §11.1.5.4). Con una sola temperatura no se redondea | Willy eligió 0,1 °C | Willy, `635afa7` |
+| 2026-12-17 | Cálculo en doble precisión sin redondear intermedios; solo el CTPL se redondea, a 5 decimales (MPMS 11.1-2004 §11.1.5.4). Al mostrar: 0,1 °API, 0,0001 de densidad relativa y 0,1 kg/m³, con mitad al par | Lo que pide la norma | `baa7ae4` |
+
+## Por decidir
+
+- **Qué agregar a Densidad en línea:** botón para enviar el resultado al VCF, comprobación de dos
+  determinaciones (D4052: dentro de 0,0002 g/mL) o nada.
+- **Licencia de las normas antes de publicar en Play:** ninguna norma revisada trae excepción para
+  uso educativo o gratuito, y API pide permiso escrito para incorporar su material. Falta preguntarle
+  a API si una app propia que implementa los procedimientos, sin su texto ni sus tablas, lo necesita.
+- **Trailers de atribución en los commits:** en este repo los commits llevan una línea
+  `Co-Authored-By`; en PortfolioV2 se decidió no usarlas. Falta definirlo aquí.
