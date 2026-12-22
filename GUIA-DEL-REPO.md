@@ -30,6 +30,20 @@ tiene que bastar para retomarlo: lo que no esté aquí no lo sabe la otra sesió
   en `docs/decisiones.md` lo que la otra sesión deba saber y actualizar el `README.md` si cambió algo
   de lo que describe.
 
+## Qué va en el repo y qué en Drive
+
+- **En el repo:** el código, sus pruebas, la guía, las listas de trabajo, las decisiones y lo
+  público de la ficha de Play (`play/`). Es la única copia: no se duplica en Drive.
+- **En la carpeta de Drive «Calculadora API»,** dentro de «02 Black Dog Solutions»: lo que no va
+  en un repo público o que el repo no guarda, con un `LEEME.md` que dice qué es cada archivo. Hoy:
+  el APK vigente para teléfono y para emulador, la hoja de ruta con el análisis de licencias de las
+  normas y la calculadora anterior en Python, que solo sirve para la prueba cruzada
+  (`tools/cross_check.py`). Al publicar una versión se reemplaza el APK de esa carpeta.
+- **En ninguno de los dos:** llaves de firma y contraseñas. La llave de subida de Play va solo en
+  los secretos de Actions.
+- Si la carpeta de Drive no está disponible en la sesión, decirlo antes de tocar algo que dependa
+  de ella.
+
 ## Normas y cálculos
 
 - Cada cálculo sale de una norma: ASTM D1298-24 (API MPMS 9.1) y API MPMS 11.1-2004 por ahora. Se
