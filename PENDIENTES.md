@@ -11,16 +11,17 @@ de 2026, versión 0.5.3.
 
 ## Siguiente
 
-- [ ] **Qué agregar a Densidad en línea** · **decisión pendiente**. Opciones, se puede elegir más
-      de una:
-      1. Botón que pasa la densidad base a la pantalla VCF, como en Gravedad API.
-      2. Aviso cuando dos determinaciones del densímetro difieren más de 0,0002 g/mL (ASTM D4052).
-      3. Nada por ahora.
+Decidido por Willy el 22 de diciembre de 2026, en este orden:
 
-      El α60 dado (tablas C) pasó a MEJORAS-FUTURAS.md.
-- [ ] **Calculadora 4: Conversiones** (API MPMS 11.5 más unidades básicas, en una sola pantalla).
-      Empieza cuando se cierre el punto anterior. Antes de portar 11.5 conviene separar en el
-      núcleo los errores, el redondeo y las unidades (ver MEJORAS-FUTURAS.md).
+- [ ] **Densidad en línea y VCF, revisión completa de MPMS 11.1** (pull request 3, espera
+      aprobación): condición del medidor (tipos 3 y 3M), nota de presión de vapor (§11.1.3.4),
+      resultados con "@ 60 °F" y "@ base y 0 psig", volumen medido llevado a la base y densidad a
+      t y P (paso 9 de §11.1.6.1 y §11.1.7.1). Prueba: los 90 ejemplos de §11.1.6 y §11.1.7, con
+      los valores de la adenda 2.
+- [ ] **Aviso de zona ampliada** (§11.1.2.3), sin bloquear el cálculo · espera las capturas de
+      las figuras o el visto bueno de Willy para usar los límites del texto.
+- [ ] **Calculadora 4: Conversiones**: unidades de §11.1.5.1 y paso de ITS-90 a IPTS-68
+      (§11.1.5.3). Después entra API MPMS 11.5 en la misma pantalla.
 
 ## Antes de publicar en Google Play
 
