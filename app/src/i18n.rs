@@ -151,6 +151,7 @@ pub struct Tr {
     pub meter_step_t: &'static str,
     pub meter_step_p: &'static str,
     pub meter_step_rho: &'static str,
+    pub at_meter_prefix: &'static str,
     pub vol_label: &'static str,
     pub vol_hint: &'static str,
     pub vol_at_label: &'static str,
@@ -335,6 +336,7 @@ pub static ES: Tr = Tr {
     meter_step_t: "Temperatura del medidor, °F",
     meter_step_p: "Presión del medidor, psig",
     meter_step_rho: "Densidad en el medidor, kg/m³ (ρ60 · CTPL)",
+    at_meter_prefix: "En el medidor:",
     vol_label: "Volumen medido a t y P (opcional)",
     vol_hint: "En cualquier unidad: el resultado sale en la misma.",
     vol_at_label: "El volumen se midió",
@@ -470,6 +472,7 @@ pub static EN: Tr = Tr {
     meter_step_t: "Meter temperature, °F",
     meter_step_p: "Meter pressure, psig",
     meter_step_rho: "Density at the meter, kg/m³ (ρ60 · CTPL)",
+    at_meter_prefix: "At the meter:",
     vol_label: "Volume measured at t and P (optional)",
     vol_hint: "Any unit: the result comes out in the same unit.",
     vol_at_label: "The volume was measured",
@@ -605,6 +608,7 @@ pub static PT: Tr = Tr {
     meter_step_t: "Temperatura do medidor, °F",
     meter_step_p: "Pressão do medidor, psig",
     meter_step_rho: "Densidade no medidor, kg/m³ (ρ60 · CTPL)",
+    at_meter_prefix: "No medidor:",
     vol_label: "Volume medido a t e P (opcional)",
     vol_hint: "Em qualquer unidade: o resultado sai na mesma.",
     vol_at_label: "O volume foi medido",
@@ -930,6 +934,67 @@ fn check_text(lang: Lang, c: Check) -> &'static str {
         (Lang::Pt, Check::Temperature) => "Confira a temperatura e a sua unidade.",
         (Lang::Pt, Check::Pressure) => "Confira a pressão e a sua unidade.",
     }
+}
+
+/// Aviso de zona de datos del CTL (MPMS 11.1-2004 §11.1.2.3). `None` dentro de los datos.
+pub fn ctl_zone_text(lang: Lang, z: api_core::zones::CtlZone) -> Option<&'static str> {
+    use api_core::zones::CtlZone::*;
+    Some(match (lang, z) {
+        (_, Original) => return None,
+        (Lang::Es, Extension1980) => {
+            "Esta densidad y temperatura están fuera de los datos de 1980: el CTL sale de la extensión de 1980, sin datos medidos que lo respalden. Úsalo con precaución (MPMS 11.1 §11.1.2.3)."
+        }
+        (Lang::En, Extension1980) => {
+            "This density and temperature are outside the 1980 data: CTL comes from the 1980 extension, with no measured data behind it. Use it with caution (MPMS 11.1 §11.1.2.3)."
+        }
+        (Lang::Pt, Extension1980) => {
+            "Esta densidade e temperatura estão fora dos dados de 1980: o CTL vem da extensão de 1980, sem dados medidos que o sustentem. Use com cautela (MPMS 11.1 §11.1.2.3)."
+        }
+        (Lang::Es, Extension2000) => {
+            "Esta densidad y temperatura están en la extensión de 2000: el CTL no tiene datos medidos que lo respalden. Úsalo con precaución (MPMS 11.1 §11.1.2.3)."
+        }
+        (Lang::En, Extension2000) => {
+            "This density and temperature are in the 2000 extension: CTL has no measured data behind it. Use it with caution (MPMS 11.1 §11.1.2.3)."
+        }
+        (Lang::Pt, Extension2000) => {
+            "Esta densidade e temperatura estão na extensão de 2000: o CTL não tem dados medidos que o sustentem. Use com cautela (MPMS 11.1 §11.1.2.3)."
+        }
+    })
+}
+
+/// Aviso de zona de datos del CPL (MPMS 11.1-2004, apéndice B). `None` dentro de los datos.
+pub fn cpl_zone_text(lang: Lang, z: api_core::zones::CplZone) -> Option<&'static str> {
+    use api_core::zones::CplZone::*;
+    Some(match (lang, z) {
+        (_, Data) => return None,
+        (Lang::Es, Range1984) => {
+            "Fuera de los datos de compresibilidad (20 a 76 °API, 32 a 302 °F, hasta 711 psig): el CPL es extrapolado (MPMS 11.1, apéndice B)."
+        }
+        (Lang::En, Range1984) => {
+            "Outside the compressibility data (20 to 76 °API, 32 to 302 °F, up to 711 psig): CPL is extrapolated (MPMS 11.1, Appendix B)."
+        }
+        (Lang::Pt, Range1984) => {
+            "Fora dos dados de compressibilidade (20 a 76 °API, 32 a 302 °F, até 711 psig): o CPL é extrapolado (MPMS 11.1, apêndice B)."
+        }
+        (Lang::Es, Extension2000) => {
+            "Fuera del rango de compresibilidad de 1984 (0 a 90 °API, −20 a 200 °F, hasta 1500 psig): el CPL sale de la extensión de 2000. Úsalo con precaución (MPMS 11.1 §11.1.2.3)."
+        }
+        (Lang::En, Extension2000) => {
+            "Outside the 1984 compressibility range (0 to 90 °API, −20 to 200 °F, up to 1500 psig): CPL comes from the 2000 extension. Use it with caution (MPMS 11.1 §11.1.2.3)."
+        }
+        (Lang::Pt, Extension2000) => {
+            "Fora da faixa de compressibilidade de 1984 (0 a 90 °API, −20 a 200 °F, até 1500 psig): o CPL vem da extensão de 2000. Use com cautela (MPMS 11.1 §11.1.2.3)."
+        }
+        (Lang::Es, NoLubeData) => {
+            "Los lubricantes no entraron en los datos de compresibilidad: el CPL es extrapolado (MPMS 11.1, apéndice B)."
+        }
+        (Lang::En, NoLubeData) => {
+            "Lube oils were not in the compressibility data: CPL is extrapolated (MPMS 11.1, Appendix B)."
+        }
+        (Lang::Pt, NoLubeData) => {
+            "Os lubrificantes não entraram nos dados de compressibilidade: o CPL é extrapolado (MPMS 11.1, apêndice B)."
+        }
+    })
 }
 
 #[cfg(test)]
