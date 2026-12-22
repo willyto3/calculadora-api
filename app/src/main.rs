@@ -39,6 +39,10 @@ const LINE_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill=
 const JS_LISTEN_BACK: &str = "window.addEventListener('popstate', (e) => { const s = e.state; \
     dioxus.send((s && s.ayuda ? '1' : '0') + '|' + ((s && s.pantalla) || 'api')); });";
 /// Al cambiar de pantalla: arriba de todo y el foco en su título (lector de pantalla).
+/// Al abrir un enlace a otra pantalla: solo trae la pestaña activa a la vista, sin mover el
+/// foco (no hay nada que anunciar todavía).
+const JS_TAB_INTO_VIEW: &str = "setTimeout(() => document.querySelector('.mod-tab.on')\
+    ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }), 50);";
 /// En el teléfono la barra se desliza: la pestaña activa se trae a la vista.
 const JS_SCREEN_TOP: &str = "setTimeout(() => { window.scrollTo(0, 0); \
     document.querySelector('.mod-tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); \
@@ -176,7 +180,7 @@ pub fn App() -> Element {
                 document::eval(
                     "try { history.replaceState({ pantalla: 'linea' }, ''); } catch (e) {}",
                 );
-                document::eval(JS_SCREEN_TOP);
+                document::eval(JS_TAB_INTO_VIEW);
             }
             Ok(Some(Screen::Vcf)) => {
                 let d = form::vcf_from_query(&q);
@@ -186,7 +190,7 @@ pub fn App() -> Element {
                 document::eval(
                     "try { history.replaceState({ pantalla: 'vcf' }, ''); } catch (e) {}",
                 );
-                document::eval(JS_SCREEN_TOP);
+                document::eval(JS_TAB_INTO_VIEW);
             }
             other => {
                 let mut problems = if other.is_err() {
@@ -393,6 +397,12 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
         ReadingKind::Density15 | ReadingKind::Density20 => "kg/m³",
     };
     let t_hint = if f.t_unit == "C" { "°C" } else { "°F" };
+    // Diferencia entre la temperatura inicial y la final, si pasa el límite de D1298 §9.
+    let spread = f
+        .compute()
+        .ok()
+        .and_then(|r| r.t_spread_c)
+        .filter(|d| *d > T_SPREAD_LIMIT_C + 1e-9);
     // Correcciones con valor distinto de cero: se cuentan aunque la sección esté cerrada.
     let applied = [&f.meniscus, &f.cert, &f.therm]
         .iter()
@@ -462,7 +472,12 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                     }
                 }
             }
-            p { class: "hint", "{t.temps_hint}" }
+            // El aviso de temperaturas va justo debajo de ellas (D1298 §9); mientras se ve,
+            // reemplaza la nota del promedio, que dice lo mismo de otra forma.
+            match spread {
+                Some(d) => rsx! { p { class: "warn temps-warn", role: "status", "{i18n::spread_warning(lang, d)}" } },
+                None => rsx! { p { class: "hint", "{t.temps_hint}" } },
+            }
             // ASTM D1298 es solo para hidrómetro de vidrio: aquí siempre se aplica HYC
             // (§10). El camino sin vidrio queda en el núcleo para la calculadora de
             // densímetro digital y de línea.
@@ -592,9 +607,6 @@ fn BaseResults(
                         dt { "{t.density_at} 20 °C" } dd { "{n(lang, form::fmt_kgm3(r.rho20))} kg/m³" }
                     }
                 }
-            }
-            if let Some(d) = r.t_spread_c.filter(|d| *d > T_SPREAD_LIMIT_C + 1e-9) {
-                p { class: "warn", "{i18n::spread_warning(lang, d)}" }
             }
             if !r.converged {
                 p { class: "warn", "{t.not_converged}" }
@@ -1326,6 +1338,27 @@ mod tests {
             }
             assert!(!html.contains("D1298 §10, "), "no son pasos de D1298");
         }
+    }
+
+    /// El aviso de temperaturas sale debajo de ellas, en la sección de la lectura, en lugar de
+    /// la nota del promedio.
+    #[test]
+    fn temperature_warning_sits_under_the_temperatures() {
+        #[component]
+        fn W() -> Element {
+            let obs = use_signal(|| ObservedForm {
+                t2: "77.2".into(),
+                ..ObservedForm::default()
+            });
+            rsx! { ObservedSection { obs, lang: Lang::Es } }
+        }
+        let mut dom = VirtualDom::new(W);
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        let grid = html.find("obs-grid").unwrap();
+        let warn = html.find("temps-warn").expect("falta el aviso");
+        assert!(grid < warn);
+        assert!(!html.contains("se usa el promedio de las dos"));
     }
 
     /// Pantalla de densidad en línea con el ejemplo 2 de MPMS 11.1 §11.1.7.2, en los tres
