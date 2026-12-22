@@ -39,8 +39,10 @@ const LINE_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill=
 const JS_LISTEN_BACK: &str = "window.addEventListener('popstate', (e) => { const s = e.state; \
     dioxus.send((s && s.ayuda ? '1' : '0') + '|' + ((s && s.pantalla) || 'api')); });";
 /// Al cambiar de pantalla: arriba de todo y el foco en su título (lector de pantalla).
+/// En el teléfono la barra se desliza: la pestaña activa se trae a la vista.
 const JS_SCREEN_TOP: &str = "setTimeout(() => { window.scrollTo(0, 0); \
-    document.getElementById('pantalla-titulo')?.focus({ preventScroll: true }); }, 0);";
+    document.querySelector('.mod-tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); \
+    document.getElementById('pantalla-titulo')?.focus({ preventScroll: true }); }, 50);";
 /// «Volver» hace lo mismo que Atrás; si no hay historial, avisa igual.
 const JS_CLOSE_HELP: &str = "if (history.state && history.state.ayuda) { history.back(); } \
     else { window.dispatchEvent(new PopStateEvent('popstate', { state: null })); }";
@@ -174,6 +176,7 @@ pub fn App() -> Element {
                 document::eval(
                     "try { history.replaceState({ pantalla: 'linea' }, ''); } catch (e) {}",
                 );
+                document::eval(JS_SCREEN_TOP);
             }
             Ok(Some(Screen::Vcf)) => {
                 let d = form::vcf_from_query(&q);
@@ -183,6 +186,7 @@ pub fn App() -> Element {
                 document::eval(
                     "try { history.replaceState({ pantalla: 'vcf' }, ''); } catch (e) {}",
                 );
+                document::eval(JS_SCREEN_TOP);
             }
             other => {
                 let mut problems = if other.is_err() {
@@ -691,7 +695,7 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
     rsx! {
         div { class: "cols",
             div { class: "col",
-                section { class: "card",
+                section { class: "card vcf-in",
                     h2 { id: "pantalla-titulo", tabindex: "-1", "{t.line_title}" }
                     p { class: "hint", "{t.line_hint}" }
                     div { class: "row",

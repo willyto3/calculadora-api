@@ -309,6 +309,8 @@ p.error {
 /* Teléfonos angostos */
 @media (max-width: 420px) {
   .app { padding-inline: var(--space-3); }
+  /* Pestañas más juntas para que se vean más; la que no cabe asoma a la derecha. */
+  .mod-tab { padding-inline: var(--space-2); }
   .row { grid-template-columns: 1fr; }
   /* Lectura a lo ancho, temperaturas en una fila y °F/°C como selector horizontal. */
   .obs-grid { grid-template-columns: 1fr 1fr; grid-template-areas: "read read" "t1 t2" "unit unit"; }
