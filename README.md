@@ -224,6 +224,14 @@ se avisa también si el CPL queda fuera de sus datos (20 a 76 °API, 32 a 302 °
 o del rango de 1984 (0 a 90 °API, −20 a 200 °F, hasta 1500 psig), y siempre en lubricantes, que
 no entraron en los datos de compresibilidad (apéndice B).
 
+**Pasos del cálculo.** VCF y Densidad en línea muestran cada paso: qué se calcula, la sección de
+MPMS 11.1, los datos usados y el resultado sin redondear con su unidad (t en °F, t* en IPTS-68,
+ρ*, α60, Δt, CTL, Fp, CPL, CTPL y, si aplica, volumen y densidad). Sin ecuaciones ni coeficientes
+K: se cita la sección donde están. «Copiar pasos» deja un texto con tabuladores que pega en
+columnas en Excel, con la versión de la app, la norma y los datos; Gravedad API también lo
+tiene. `?pasos=1` abre los pasos de entrada. Pruebas: los intermedios de todos los ejemplos de
+§11.1.6.1 y §11.1.7.1, y los de §11.1.7.2 ej. 2 en Densidad en línea.
+
 **Volumen** (opcional, en cualquier unidad). En VCF (`v`), el volumen medido a t y P se lleva a la
 base (paso 9 de §11.1.6.1 y §11.1.7.1); la pantalla da también la densidad a t y P en kg/m³ y °API.
 En Densidad en línea (`v`, y `ven` = `densidad` o `medidor` para decir dónde se midió), el volumen

@@ -117,6 +117,12 @@ jobs:
           z='?pantalla=vcf&api=70&t=175&ut=F&p=0&up=psig&grupo=crudo&base=60F'
           URL="$z" shot 1366x650-vcf-zona 1366 650 "$desk"
           URL="$z" shot 412-vcf-zona 412 1200
+          # Pasos del cálculo abiertos (§11.1.7.1 ej. 1 con volumen).
+          URL="$v1&pasos=1" shot 1366x650-vcf-pasos 1366 650 "$desk"
+          URL="$v1&pasos=1" shot 412-vcf-pasos 412 3200
+          URL="$v1&pasos=1" LENG=en-US shot 412-vcf-pasos-ingles 412 3200
+          URL="$l3&pasos=1" shot 412-linea-pasos 412 5200
+          URL="$q&pasos=1" shot 412-api-pasos 412 1800
           ls -la dist/web/capturas
       - uses: actions/upload-artifact@v4
         with:

@@ -316,6 +316,10 @@ pub struct Vcf {
     /// Temperatura en °F y presión en psig con que se calculó.
     pub t_f: f64,
     pub p_psig: f64,
+    /// Intermedios de 60 °F a t y P (§11.1.6.1 pasos 2 a 8): t*, ρ*, α60, CTL*, Fp, CPL y CTPL*.
+    pub alt: mpms11_1::Type1,
+    /// Con base métrica, CTL de 60 °F a la base (§11.1.7.1 paso 2, «Ctl,60»).
+    pub ctl_base: Option<f64>,
 }
 
 /// Volumen medido a t y P llevado a la base: V · CTPL (§11.1.6.1 y §11.1.7.1, paso 9; §11.1.6.3
@@ -352,13 +356,13 @@ pub fn volume_correction(input: &VcfInput) -> Result<Vcf> {
     let p_psig = input.p_unit.to_psig(input.p.max(0.0));
     mpms11_1::check_t_p(t_f, p_psig)?;
     let alt = mpms11_1::type1(input.rho60, t_f, p_psig, input.group, None)?;
-    let ctl = match input.base.celsius() {
-        None => alt.ctl,
+    let ctl_base = match input.base.celsius() {
+        None => None,
         Some(bc) => {
-            alt.ctl
-                / mpms11_1::type1(input.rho60, mpms11_1::c_to_f(bc), 0.0, input.group, None)?.ctl
+            Some(mpms11_1::type1(input.rho60, mpms11_1::c_to_f(bc), 0.0, input.group, None)?.ctl)
         }
     };
+    let ctl = alt.ctl / ctl_base.unwrap_or(1.0);
     let ctpl = ctl * alt.cpl;
     Ok(Vcf {
         ctl,
@@ -370,6 +374,8 @@ pub fn volume_correction(input: &VcfInput) -> Result<Vcf> {
         rho_tp: alt.rho_tp,
         t_f,
         p_psig,
+        alt,
+        ctl_base,
     })
 }
 
@@ -407,6 +413,8 @@ pub struct MeterCondition {
 pub struct MeterResult {
     pub t_f: f64,
     pub p_psig: f64,
+    /// Intermedios de 60 °F al medidor (Tipo 1 con el ρ60 sin redondear).
+    pub alt: mpms11_1::Type1,
     /// Densidad en el medidor, kg/m³.
     pub rho: f64,
     pub ctl: f64,
@@ -440,6 +448,13 @@ pub struct LineResult {
     pub converged: bool,
     /// Condición del medidor, si se dio.
     pub meter: Option<MeterResult>,
+    /// Intermedios de la condición medida a 60 °F con el ρ60 final (§11.1.6.2): t*, ρ*,
+    /// α60, CTL*, Fp, CPL y CTPL*.
+    pub observed: mpms11_1::Type1,
+    /// Iteraciones de §11.1.6.2 hasta converger.
+    pub iterations: u32,
+    /// Con base métrica, CTL de 60 °F a la base (§11.1.7.2 paso 3, «Ctl,60»).
+    pub ctl_base: Option<f64>,
 }
 
 /// Densidad medida a t y P → condiciones base (MPMS 11.1-2004 §11.1.6.2 y §11.1.7.2) y, si
@@ -512,6 +527,7 @@ pub fn line_to_base(input: &LineInput) -> Result<LineResult> {
                     MeterResult {
                         t_f: mt_f,
                         p_psig: mp_psig,
+                        alt: a.clone(),
                         rho: r.rho_tp,
                         ctl: a.ctl,
                         cpl: a.cpl,
@@ -534,6 +550,7 @@ pub fn line_to_base(input: &LineInput) -> Result<LineResult> {
                     MeterResult {
                         t_f: mt_f,
                         p_psig: mp_psig,
+                        alt: mpms11_1::type1(r.rho60, mt_f, mp_psig, g, None)?,
                         rho: r.rho_tp,
                         ctl: r.ctl,
                         cpl: r.cpl,
@@ -543,6 +560,13 @@ pub fn line_to_base(input: &LineInput) -> Result<LineResult> {
                 }
             })
         }
+    };
+    // Intermedios para «Pasos del cálculo»: el Tipo 2 a la condición medida (en métrico es el
+    // mismo paso 2 de §11.1.7.2) y el CTL de 60 °F a la base métrica.
+    let obs = mpms11_1::type2(rho_obs, t_f, p_psig, g, None)?;
+    let ctl_base = match input.base.celsius() {
+        None => None,
+        Some(bc) => Some(mpms11_1::type1(rho60, mpms11_1::c_to_f(bc), 0.0, g, None)?.ctl),
     };
     // ρ15 = ρ60·CTL(59 °F) y ρ20 = ρ60·CTL(68 °F) (§11.1.3.6).
     let rho15 = rho60 * mpms11_1::type1(rho60, 59.0, 0.0, g, None)?.ctl;
@@ -565,6 +589,9 @@ pub fn line_to_base(input: &LineInput) -> Result<LineResult> {
         subgroup,
         converged,
         meter,
+        observed: obs.factors,
+        iterations: obs.iterations,
+        ctl_base,
     })
 }
 

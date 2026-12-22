@@ -430,3 +430,12 @@ p.error {
 .volumes {
   margin-top: 0.75rem;
 }
+
+/* Pasos del cálculo educativos: un paso por renglón, con su sección, datos y resultado. */
+.steps-list { margin: 0.5rem 0; padding-left: 1.5rem; }
+.steps-list li { margin-bottom: 0.75rem; }
+.steps-list p { margin: 0; }
+.steps-list .step-what { font-weight: 600; }
+.steps-list .step-sec, .steps-list .step-data { color: var(--muted); font-size: 0.875rem; }
+.steps-list .step-value { font-family: ui-monospace, monospace; font-size: 0.9375rem; overflow-wrap: anywhere; }
+.copy-steps { margin-top: 0.25rem; }
