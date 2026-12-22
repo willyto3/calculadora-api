@@ -84,7 +84,6 @@ pub fn vcf_steps(lang: Lang, f: &VcfForm, r: &VcfResult, volume: Option<f64>) ->
         }
     };
     let num = |x: f64, d: usize| n(lang, format!("{x:.d$}"));
-    let group = i18n::group_label(lang, r.group);
     let subgroup = i18n::subgroup_label(lang, v.subgroup);
     let mut s = vec![
         Step {
@@ -156,7 +155,7 @@ pub fn vcf_steps(lang: Lang, f: &VcfForm, r: &VcfResult, volume: Option<f64>) ->
                 "ρ60 na escala IPTS-68 (ρ*)",
             ),
             section: step(3),
-            data: format!("ρ60 = {} kg/m³, {group}, {subgroup}", num(r.rho60, 4)),
+            data: format!("ρ60 = {} kg/m³, {subgroup}", num(r.rho60, 4)),
             value: a.rho60_68,
             digits: RAW,
             unit: "kg/m³".into(),

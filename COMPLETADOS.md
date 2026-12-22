@@ -12,7 +12,11 @@ request o en el commit. Fechas de los commits (UTC).
 
 | Fecha | Qué quedó | Versión | Referencia |
 |---|---|---|---|
-| 22 dic | Guía del repo, listas de trabajo y registro de decisiones, para seguir el proyecto desde cualquier sesión | — | este PR |
+| 22 dic | Sección Autor con el texto aprobado y solo el enlace a willycorzo.com; `?ayuda=1` abre la ayuda | 0.5.6 | PR 7 |
+| 22 dic | Pasos del cálculo educativos en VCF y Densidad en línea (sección, datos y resultado sin redondear) y botón «Copiar pasos» para Excel en las tres pantallas. Intermedios iguales a los ejemplos de §11.1.6.1 y §11.1.7.1 | 0.5.6 | PR 9 |
+| 22 dic | Aviso de zona ampliada de MPMS 11.1 §11.1.2.3 (CTL de las figuras, CPL del apéndice B), sin bloquear | 0.5.5 | PR 5 |
+| 22 dic | Densidad en línea con condición del medidor (tipos 3 y 3M), nota de presión de vapor, resultados con «@», volumen a la base en VCF y Densidad en línea y densidad a t y P. Pasan los 90 ejemplos de §11.1.6 y §11.1.7 con los valores de la adenda 2 | 0.5.4 | PR 3 |
+| 22 dic | Guía del repo, listas de trabajo y registro de decisiones, para seguir el proyecto desde cualquier sesión | — | PR 1 |
 | 22 dic | Tema con iconos (pantalla, sol y luna) en el encabezado y en Ayuda, con nombre visible en el teléfono | 0.5.3 | `3afb6b3` |
 | 22 dic | En Gravedad API, el aviso de temperaturas va justo debajo de las temperaturas | 0.5.2 | `c30e948` |
 | 22 dic | En el teléfono la pestaña activa queda a la vista | 0.5.1 | `b3ec638` |

@@ -123,6 +123,12 @@ jobs:
           URL="$v1&pasos=1" LENG=en-US shot 412-vcf-pasos-ingles 412 3200
           URL="$l3&pasos=1" shot 412-linea-pasos 412 5200
           URL="$q&pasos=1" shot 412-api-pasos 412 1800
+          # Conversiones (§11.1.5.1 y §11.1.5.3): 14,9 °C de §11.1.5.2 y 17,785 °API de §11.1.6.1 ej. 1.
+          c='?pantalla=conversiones&t=14.9&ut=C&p=24.6&up=bar&d=17.785&ud=api&a=500&ua=F'
+          URL="$c" shot 1366x650-conversiones 1366 650 "$desk"
+          URL="$c" shot 1920-conversiones 1920 1080 "$desk"
+          URL="$c" shot 412-conversiones 412 2200
+          URL="$c" LENG=en-US shot 412-conversiones-ingles 412 2200
           # Pantalla de ayuda con la sección Autor.
           URL='?ayuda=1' shot 1366x650-ayuda 1366 650 "$desk"
           URL='?ayuda=1' shot 412-ayuda 412 1800

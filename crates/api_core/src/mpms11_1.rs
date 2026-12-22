@@ -218,12 +218,21 @@ impl PressureUnit {
         }
     }
 
+    /// Pasa una presión en psig a esta unidad (§11.1.5.1, al revés).
+    pub fn from_psig(self, p: f64) -> f64 {
+        match self {
+            PressureUnit::Psig => p,
+            PressureUnit::Kpa => psi_to_kpa(p),
+            PressureUnit::Bar => psi_to_bar(p),
+        }
+    }
+
     /// Factor para pasar Fp de 1/psi a la unidad pedida.
     fn fp_divisor(self) -> f64 {
         match self {
             PressureUnit::Psig => 1.0,
-            PressureUnit::Kpa => 6.894757,
-            PressureUnit::Bar => 0.06894757,
+            PressureUnit::Kpa => KPA_PER_PSI,
+            PressureUnit::Bar => BAR_PER_PSI,
         }
     }
 }
@@ -240,12 +249,34 @@ pub fn f_to_c(tf: f64) -> f64 {
     (tf - 32.0) / 1.8
 }
 
+/// kPa por psi y bar por psi (§11.1.5.1).
+pub const KPA_PER_PSI: f64 = 6.894757;
+pub const BAR_PER_PSI: f64 = 0.06894757;
+
 pub fn kpa_to_psi(p: f64) -> f64 {
-    p / 6.894757
+    p / KPA_PER_PSI
 }
 
 pub fn bar_to_psi(p: f64) -> f64 {
-    p / 0.06894757
+    p / BAR_PER_PSI
+}
+
+pub fn psi_to_kpa(p: f64) -> f64 {
+    p * KPA_PER_PSI
+}
+
+pub fn psi_to_bar(p: f64) -> f64 {
+    p * BAR_PER_PSI
+}
+
+/// α60 en 1/°F → 1/°C (§11.1.5.1).
+pub fn alpha_per_f_to_per_c(a: f64) -> f64 {
+    a * 1.8
+}
+
+/// α60 en 1/°C → 1/°F (§11.1.5.1).
+pub fn alpha_per_c_to_per_f(a: f64) -> f64 {
+    a / 1.8
 }
 
 /// °API → kg/m³ a 60 °F.

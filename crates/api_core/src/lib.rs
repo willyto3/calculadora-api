@@ -8,9 +8,12 @@
 //! - ASTM D1298-24 / API MPMS 9.1, §10: corrección de la lectura del hidrómetro y paso
 //!   a la base ([`d1298`]).
 //!
+//! [`conversions`] cambia unidades (§11.1.5.1) y pasa temperaturas a IPTS-68 (§11.1.5.3).
+//!
 //! [`calculator`] reúne ambos en las dos operaciones que usa la interfaz.
 
 pub mod calculator;
+pub mod conversions;
 pub mod d1298;
 pub mod mpms11_1;
 pub mod zones;
