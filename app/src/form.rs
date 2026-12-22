@@ -204,16 +204,19 @@ pub enum Screen {
     Vcf,
     /// Densidad en línea o de densímetro digital (MPMS 11.1 Tipos 2 y 2M, con presión).
     Line,
+    /// Conversiones de unidades (MPMS 11.1 §11.1.5.1) y paso a IPTS-68 (§11.1.5.3).
+    Conv,
 }
 
 impl Screen {
-    pub const ALL: [Screen; 3] = [Screen::Api, Screen::Vcf, Screen::Line];
+    pub const ALL: [Screen; 4] = [Screen::Api, Screen::Vcf, Screen::Line, Screen::Conv];
 
     pub fn key(self) -> &'static str {
         match self {
             Screen::Api => "api",
             Screen::Vcf => "vcf",
             Screen::Line => "linea",
+            Screen::Conv => "conversiones",
         }
     }
 
@@ -617,7 +620,7 @@ pub const LINK_PARAMS: [&str; 10] = [
 
 /// Decodifica `%XX` y `+` de un componente de la dirección. Devuelve `None` si queda texto
 /// que no es UTF-8 válido.
-fn url_decode(s: &str) -> Option<String> {
+pub fn url_decode(s: &str) -> Option<String> {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;

@@ -133,3 +133,131 @@ pub fn to_c(f: f64) -> f64 {
 pub fn to_f(c: f64) -> f64 {
     c_to_f(c)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn close(what: &str, a: f64, b: f64, tol: f64) {
+        assert!((a - b).abs() <= tol, "{what}: {a} ≠ {b}");
+    }
+
+    /// §11.1.5.2, tabla de datos: °C → °F y su t* en IPTS-68 (4 decimales en la norma).
+    #[test]
+    fn temperatures_of_11_1_5_2() {
+        let rows = [
+            (14.9, 58.82, 58.8266),
+            (15.9, 60.62, 60.6270),
+            (20.2, 68.36, 68.3690),
+            (25.0, 77.00, 77.0113),
+            (29.6, 85.28, 85.2934),
+            (32.9, 91.22, 91.2350),
+            (35.4, 95.72, 95.7362),
+            (40.2, 104.36, 104.3785),
+            (42.0, 107.60, 107.6194),
+            (44.9, 112.82, 112.8408),
+        ];
+        for (c, f, f68) in rows {
+            let t = temperature(c, TempUnit::C).unwrap();
+            close(&format!("{c} °C en °F"), t.f, f, 1e-9);
+            close(&format!("{c} °C en IPTS-68"), t.ipts68_f, f68, 5e-5);
+            assert!(t.in_limits);
+        }
+    }
+
+    /// 60 °F en ITS-90 es 60,0068749 °F en IPTS-68 (la base de §11.1.6.1 paso 5).
+    #[test]
+    fn sixty_f_to_ipts68() {
+        let t = temperature(60.0, TempUnit::F).unwrap();
+        // La norma da 60,0068749 °F a 7 decimales.
+        close("60 °F", t.ipts68_f, m::T60_68, 5e-8);
+        close("diferencia", t.shift_f, 0.0068749, 5e-8);
+    }
+
+    #[test]
+    fn round_trips() {
+        for c in [-50.0, -12.3, 0.0, 15.0, 87.32, 150.0] {
+            let t = temperature(c, TempUnit::C).unwrap();
+            close(
+                "°C ida y vuelta",
+                temperature(t.f, TempUnit::F).unwrap().c,
+                c,
+                1e-12,
+            );
+        }
+        for psig in [0.0, 14.7, 356.792849987316, 1500.0] {
+            let p = pressure(psig, PressureUnit::Psig).unwrap();
+            close(
+                "kPa",
+                pressure(p.kpa, PressureUnit::Kpa).unwrap().psig,
+                psig,
+                1e-9,
+            );
+            close(
+                "bar",
+                pressure(p.bar, PressureUnit::Bar).unwrap().psig,
+                psig,
+                1e-9,
+            );
+        }
+        for api in [-10.0, 0.0, 17.785, 32.0, 100.0] {
+            let d = density60(api, ReadingUnit::Api).unwrap();
+            close(
+                "°API",
+                density60(d.kgm3, ReadingUnit::KgM3).unwrap().api,
+                api,
+                1e-9,
+            );
+            close(
+                "DR",
+                density60(d.dr, ReadingUnit::RelativeDensity).unwrap().api,
+                api,
+                1e-9,
+            );
+        }
+        let a = alpha60(500e-6, false).unwrap();
+        close("α60", alpha60(a.per_c, true).unwrap().per_f, 500e-6, 1e-18);
+    }
+
+    /// Límites equivalentes de §11.1.2.3 en otras unidades.
+    #[test]
+    fn limits_of_11_1_2_3() {
+        // 0 a 1500 psig = 0 a 1,034×10⁴ kPa = 0 a 103,4 bar.
+        let p = pressure(1500.0, PressureUnit::Psig).unwrap();
+        close("1500 psig en kPa", p.kpa, 10342.1, 0.1);
+        close("1500 psig en bar", p.bar, 103.42, 0.01);
+        assert!(p.in_limits && !pressure(1501.0, PressureUnit::Psig).unwrap().in_limits);
+        // −58 a 302 °F = −50 a 150 °C.
+        assert!(temperature(-50.0, TempUnit::C).unwrap().in_limits);
+        assert!(!temperature(150.1, TempUnit::C).unwrap().in_limits);
+        // 610,6 a 1163,5 kg/m³ = 100,0 a −10,0 °API aproximadamente.
+        let lo = density60(610.6, ReadingUnit::KgM3).unwrap();
+        let hi = density60(1163.5, ReadingUnit::KgM3).unwrap();
+        close("610,6 kg/m³ en °API", lo.api, 100.0, 0.05);
+        close("1163,5 kg/m³ en °API", hi.api, -10.0, 0.05);
+        close("1163,5 kg/m³ en DR", hi.dr, 1.16464, 5e-5);
+        assert!(
+            lo.in_limits && hi.in_limits && !density60(600.0, ReadingUnit::KgM3).unwrap().in_limits
+        );
+        // α60: 230×10⁻⁶ a 930×10⁻⁶ 1/°F = 414×10⁻⁶ a 1674×10⁻⁶ 1/°C.
+        close(
+            "230e-6 1/°F en 1/°C",
+            alpha60(230e-6, false).unwrap().per_c,
+            414e-6,
+            1e-12,
+        );
+        close(
+            "930e-6 1/°F en 1/°C",
+            alpha60(930e-6, false).unwrap().per_c,
+            1674e-6,
+            1e-12,
+        );
+    }
+
+    #[test]
+    fn invalid_inputs() {
+        assert!(temperature(f64::NAN, TempUnit::C).is_err());
+        assert!(density60(-131.5, ReadingUnit::Api).is_err());
+        assert!(density60(0.0, ReadingUnit::KgM3).is_err());
+    }
+}

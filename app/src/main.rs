@@ -3,6 +3,7 @@
 //! Interfaz en Dioxus 0.7 para web (WASM) y Android, sobre el núcleo `api_core`
 //! (ASTM D1298-24 §10, con el paso a base de API MPMS 11.1-2004).
 
+mod conv;
 mod form;
 mod i18n;
 mod steps;
@@ -34,6 +35,8 @@ const BACK_ICON: &str = r#"<svg viewBox="0 0 24 24" width="24" height="24" fill=
 /// Íconos de la barra de navegación, mismo trazo que los demás.
 const API_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>"#;
 const VCF_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg>"#;
+/// Ícono de Conversiones: flechas en ambos sentidos.
+const CONV_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14"/><path d="M15 5l3 3-3 3"/><path d="M20 16H6"/><path d="M9 13l-3 3 3 3"/></svg>"#;
 const LINE_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4"/><path d="M17 12h4"/><circle cx="12" cy="12" r="5"/><path d="M12 12l2.5-2.5"/></svg>"#;
 /// Íconos del tema: pantalla (según el dispositivo), sol (claro) y luna (oscuro).
 const THEME_SYSTEM_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/></svg>"#;
@@ -185,6 +188,7 @@ pub fn App() -> Element {
     let mut vcf = use_signal(VcfForm::default);
     let mut screen = use_signal(|| Screen::Api);
     let mut line = use_signal(form::LineForm::default);
+    let mut conv = use_signal(conv::ConvForm::default);
     // Datos que trae la dirección: `?tipo=…&valor=…` llena Gravedad API y
     // `?pantalla=vcf&d15=…&t=…` abre la pantalla VCF con sus datos.
     let mut link_problems = use_signal(Vec::<&'static str>::new);
@@ -201,6 +205,16 @@ pub fn App() -> Element {
                 screen.set(Screen::Line);
                 document::eval(
                     "try { history.replaceState({ pantalla: 'linea' }, ''); } catch (e) {}",
+                );
+                document::eval(JS_TAB_INTO_VIEW);
+            }
+            Ok(Some(Screen::Conv)) => {
+                let (f, problems) = conv::conv_from_query(&q);
+                conv.set(f);
+                link_problems.set(problems);
+                screen.set(Screen::Conv);
+                document::eval(
+                    "try { history.replaceState({ pantalla: 'conversiones' }, ''); } catch (e) {}",
                 );
                 document::eval(JS_TAB_INTO_VIEW);
             }
@@ -412,6 +426,7 @@ pub fn App() -> Element {
                 },
                 Screen::Vcf => rsx! { VcfScreen { vcf, from_result, lang: l } },
                 Screen::Line => rsx! { LineScreen { line, lang: l } },
+                Screen::Conv => rsx! { ConvScreen { conv, lang: l } },
             }
         }
     }
@@ -750,6 +765,157 @@ fn BaseResults(
                         let st = steps::simple_steps(&route, &rows);
                         let tsv = steps::to_tsv(lang, VERSION, &route, &[], &st);
                         rsx! { CopyButton { lang, tsv } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Tabla de un bloque de Conversiones: unidad, redondeado y sin redondear.
+#[component]
+fn ConvRows(lang: Lang, rows: Vec<conv::Row>) -> Element {
+    let c = conv::texts(lang);
+    rsx! {
+        table { class: "conv-table",
+            thead {
+                tr {
+                    th { scope: "col", "" }
+                    th { scope: "col", "{c.rounded}" }
+                    th { scope: "col", "{c.raw}" }
+                }
+            }
+            tbody {
+                for r in rows.iter() {
+                    tr {
+                        th { scope: "row", "{r.unit}" }
+                        td { class: "strong", "{r.rounded}" }
+                        td { class: "raw", "{r.raw}" }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Mensaje de un bloque que no se puede calcular.
+fn conv_problem<T>(lang: Lang, out: &conv::Out<T>) -> Option<String> {
+    match out {
+        conv::Out::NotANumber(s) => Some(i18n::error_text(
+            lang,
+            &form::FormError::NotANumber(s.clone()),
+        )),
+        conv::Out::Invalid => Some(conv::texts(lang).invalid.to_string()),
+        _ => None,
+    }
+}
+
+/// Pantalla 4, Conversiones (MPMS 11.1 §11.1.5.1, §11.1.5.3 y §11.1.5.4).
+#[component]
+fn ConvScreen(conv: Signal<conv::ConvForm>, lang: Lang) -> Element {
+    let t = lang.tr();
+    let c = conv::texts(lang);
+    let f = conv.read().clone();
+    let (temp, pres, dens, alpha) = (f.temperature(), f.pressure(), f.density(), f.alpha());
+    let unit_select = |value: String,
+                       opts: Vec<(&'static str, &'static str)>,
+                       set: fn(&mut conv::ConvForm, String)| {
+        rsx! {
+            select {
+                value: "{value}",
+                onchange: move |e| set(&mut conv.write(), e.value()),
+                for (k, label) in opts {
+                    option { value: k, selected: k == value, "{label}" }
+                }
+            }
+        }
+    };
+    rsx! {
+        div { class: "cols conv",
+            div { class: "col",
+                section { class: "card",
+                    h2 { id: "pantalla-titulo", tabindex: "-1", "{c.title}" }
+                    p { class: "hint", "{c.hint}" }
+                    p { class: "cite", "{c.cite}" }
+                }
+                section { class: "card",
+                    h2 { "{c.temperature}" }
+                    label { "{c.value}"
+                        div { class: "unit",
+                            input { r#type: "text", inputmode: "decimal", value: "{f.t}", oninput: move |e| conv.write().t = e.value() }
+                            {unit_select(f.t_unit.clone(), vec![("C", "°C"), ("F", "°F")], |c, v| c.t_unit = v)}
+                        }
+                    }
+                    if let conv::Out::Ok(x) = &temp {
+                        ConvRows { lang, rows: conv::temperature_rows(lang, x) }
+                        if !x.in_limits {
+                            p { class: "warn", "{c.out_t}" }
+                        }
+                        h3 { "{c.ipts68}" }
+                        ConvRows { lang, rows: conv::ipts68_rows(lang, x) }
+                        p { class: "hint", "{c.ipts68_hint}" }
+                    }
+                    if let Some(e) = conv_problem(lang, &temp) {
+                        p { class: "error", "{e}" }
+                    }
+                }
+                section { class: "card",
+                    h2 { "{c.pressure}" }
+                    label { "{c.value}"
+                        div { class: "unit",
+                            input { r#type: "text", inputmode: "decimal", value: "{f.p}", oninput: move |e| conv.write().p = e.value() }
+                            {unit_select(f.p_unit.clone(), vec![("psig", "psig"), ("kpa", "kPa"), ("bar", "bar")], |c, v| c.p_unit = v)}
+                        }
+                    }
+                    p { class: "hint", "{c.pressure_hint}" }
+                    if let conv::Out::Ok(x) = &pres {
+                        ConvRows { lang, rows: conv::pressure_rows(lang, x) }
+                        if !x.in_limits {
+                            p { class: "warn", "{c.out_p}" }
+                        }
+                    }
+                    if let Some(e) = conv_problem(lang, &pres) {
+                        p { class: "error", "{e}" }
+                    }
+                }
+            }
+            div { class: "col",
+                section { class: "card",
+                    h2 { "{c.density}" }
+                    label { "{c.value}"
+                        div { class: "unit",
+                            input { r#type: "text", inputmode: "decimal", value: "{f.d}", oninput: move |e| conv.write().d = e.value() }
+                            {unit_select(f.d_unit.clone(), vec![("api", "°API"), ("dr", t.rd), ("kgm3", "kg/m³")], |c, v| c.d_unit = v)}
+                        }
+                    }
+                    p { class: "hint", "{c.density_hint}" }
+                    if let conv::Out::Ok(x) = &dens {
+                        ConvRows { lang, rows: conv::density_rows(lang, x, t.rd) }
+                        if !x.in_limits {
+                            p { class: "warn", "{c.out_d}" }
+                        }
+                    }
+                    if let Some(e) = conv_problem(lang, &dens) {
+                        p { class: "error", "{e}" }
+                    }
+                }
+                section { class: "card",
+                    h2 { "{c.alpha}" }
+                    label { "{c.value}"
+                        div { class: "unit",
+                            input { r#type: "text", inputmode: "decimal", value: "{f.a}", oninput: move |e| conv.write().a = e.value() }
+                            {unit_select(f.a_unit.clone(), vec![("F", "×10⁻⁶ 1/°F"), ("C", "×10⁻⁶ 1/°C")], |c, v| c.a_unit = v)}
+                        }
+                    }
+                    p { class: "hint", "{c.alpha_hint}" }
+                    if let conv::Out::Ok(x) = &alpha {
+                        ConvRows { lang, rows: conv::alpha_rows(lang, x) }
+                        if !x.in_limits {
+                            p { class: "warn", "{c.out_a}" }
+                        }
+                    }
+                    if let Some(e) = conv_problem(lang, &alpha) {
+                        p { class: "error", "{e}" }
                     }
                 }
             }
@@ -1423,9 +1589,9 @@ fn NavBar(screen: Signal<Screen>, lang: Lang) -> Element {
                     aria_current: if s == current { "page" } else { "false" },
                     onclick: move |_| go_to(screen, s),
                     span { class: "mod-icon", aria_hidden: "true",
-                        dangerous_inner_html: match s { Screen::Api => API_ICON, Screen::Vcf => VCF_ICON, Screen::Line => LINE_ICON },
+                        dangerous_inner_html: match s { Screen::Api => API_ICON, Screen::Vcf => VCF_ICON, Screen::Line => LINE_ICON, Screen::Conv => CONV_ICON },
                     }
-                    span { match s { Screen::Api => t.nav_api, Screen::Vcf => t.nav_vcf, Screen::Line => t.nav_line } }
+                    span { match s { Screen::Api => t.nav_api, Screen::Vcf => t.nav_vcf, Screen::Line => t.nav_line, Screen::Conv => t.nav_conv } }
                 }
             }
         }
@@ -1782,6 +1948,64 @@ mod tests {
 
     /// Densidad en línea con la condición del medidor (§11.1.7.3 ej. 2) y la nota de presión
     /// de vapor (§11.1.3.4), en los tres idiomas.
+    #[test]
+    fn conversions_screen() {
+        #[component]
+        fn C(lang: Lang) -> Element {
+            let conv = use_signal(|| conv::ConvForm {
+                t: "14.9".into(),
+                t_unit: "C".into(),
+                p: "1600".into(),
+                d: "17.785".into(),
+                a: "500".into(),
+                ..conv::ConvForm::default()
+            });
+            rsx! { ConvScreen { conv, lang } }
+        }
+        for (lang, want) in [
+            (
+                Lang::Es,
+                [
+                    "Conversiones",
+                    "58,8266",
+                    "946,9",
+                    "900,0",
+                    "Fuera de 0 a 1500 psig",
+                    "En la escala IPTS-68",
+                ],
+            ),
+            (
+                Lang::En,
+                [
+                    "Conversions",
+                    "58.8266",
+                    "946.9",
+                    "900.0",
+                    "Outside 0 to 1500 psig",
+                    "On the IPTS-68 scale",
+                ],
+            ),
+            (
+                Lang::Pt,
+                [
+                    "Conversões",
+                    "58,8266",
+                    "946,9",
+                    "900,0",
+                    "Fora de 0 a 1500 psig",
+                    "Na escala IPTS-68",
+                ],
+            ),
+        ] {
+            let mut dom = VirtualDom::new_with_props(C, CProps { lang });
+            dom.rebuild_in_place();
+            let html = dioxus_ssr::render(&dom);
+            for w in want {
+                assert!(html.contains(w), "falta «{w}» ({lang:?})");
+            }
+        }
+    }
+
     #[test]
     fn steps_panels_explain_each_step() {
         #[component]

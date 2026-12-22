@@ -439,3 +439,10 @@ p.error {
 .steps-list .step-sec, .steps-list .step-data { color: var(--muted); font-size: 0.875rem; }
 .steps-list .step-value { font-family: ui-monospace, monospace; font-size: 0.9375rem; overflow-wrap: anywhere; }
 .copy-steps { margin-top: 0.25rem; }
+
+/* Conversiones: una tabla corta por bloque (unidad, redondeado y sin redondear). */
+.conv-table { width: 100%; border-collapse: collapse; margin: 0.5rem 0; }
+.conv-table th, .conv-table td { text-align: left; padding: 0.25rem 0.5rem 0.25rem 0; border-bottom: 1px solid var(--border); }
+.conv-table thead th { font-size: 0.8125rem; color: var(--muted); font-weight: 500; }
+.conv-table .raw { font-family: ui-monospace, monospace; font-size: 0.875rem; color: var(--muted); overflow-wrap: anywhere; }
+.conv h3 { margin: 1rem 0 0.25rem; font-size: 1rem; }

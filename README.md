@@ -241,6 +241,16 @@ CTPL se sigue mostrando a 5 decimales, y multiplicar a mano por él puede dar un
 pequeña. Pruebas: los ejemplos de §11.1.6 y §11.1.7 con los valores de la adenda 2, en el núcleo
 y escritos en los formularios.
 
+**Conversiones** (`?pantalla=conversiones`): unidades de API MPMS 11.1-2004 §11.1.5.1. Se
+escribe un valor y salen los demás, redondeados como pide §11.1.5.4 y sin redondear:
+temperatura (°C y °F), presión manométrica (psig, kPa y bar), densidad a 60 °F en vacío (°API,
+DR y kg/m³; agua a 60 °F: 999,016 kg/m³) y α60 (10⁻⁶ 1/°F y 1/°C). Cambia la unidad, no la
+temperatura. La temperatura muestra además su equivalente en IPTS-68 (§11.1.5.3) con 4
+decimales y la diferencia. Fuera de los límites de §11.1.2.3 avisa sin bloquear. Enlace: `t`,
+`ut`, `p`, `up`, `d`, `ud` (`api`, `dr` o `kgm3`), `a` y `ua` (`F` o `C`). Pruebas: las 10
+temperaturas de §11.1.5.2, 60 °F → 60,0068749 °F, ida y vuelta, y los límites equivalentes de
+§11.1.2.3. Está pensada para sumar después API MPMS 11.5.
+
 ### Publicación en GitHub Pages
 
 El trabajo `pages` de CI publica la versión web en `https://willyto3.github.io/calculadora-api/`
