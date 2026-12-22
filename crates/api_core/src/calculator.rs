@@ -311,6 +311,32 @@ pub struct Vcf {
     /// Fp en 10⁻⁵/psi.
     pub fp_psi: f64,
     pub subgroup: Subgroup,
+    /// Densidad a t y P, kg/m³: ρ60 · CTPL de 60 °F a t y P, sin redondear (§11.1.6.1 paso 9).
+    pub rho_tp: f64,
+}
+
+/// Volumen medido a t y P llevado a la base: V · CTPL (§11.1.6.1 y §11.1.7.1, paso 9; §11.1.6.3
+/// y §11.1.7.3, paso 3). Con la Adenda 2 (2019) se usa el CTPL sin redondear; el redondeado a 5
+/// decimales es el que se reporta. Volumen vacío, negativo o no finito: error.
+pub fn volume_at_base(volume: f64, ctpl: f64) -> Result<f64> {
+    if !volume.is_finite() || !ctpl.is_finite() {
+        return Err(OutOfRange(RangeError::MissingValue));
+    }
+    if volume < 0.0 {
+        return Err(OutOfRange(RangeError::InvalidReading));
+    }
+    Ok(volume * ctpl)
+}
+
+/// Volumen a la base llevado a otra condición: V base / CTPL (CTPL sin redondear, Adenda 2).
+pub fn volume_from_base(volume_base: f64, ctpl: f64) -> Result<f64> {
+    if !volume_base.is_finite() || !ctpl.is_finite() || ctpl == 0.0 {
+        return Err(OutOfRange(RangeError::MissingValue));
+    }
+    if volume_base < 0.0 {
+        return Err(OutOfRange(RangeError::InvalidReading));
+    }
+    Ok(volume_base / ctpl)
 }
 
 /// VCF con MPMS 11.1-2004: Tipo 1 (§11.1.6.1) para 60 °F; para 15/20 °C, el CTL a la base
@@ -338,6 +364,7 @@ pub fn volume_correction(input: &VcfInput) -> Result<Vcf> {
         ctpl_rounded: mpms11_1::round_increment(ctpl, 1e-5),
         fp_psi: alt.fp_psi,
         subgroup: alt.subgroup,
+        rho_tp: alt.rho_tp,
     })
 }
 
@@ -356,6 +383,31 @@ pub struct LineInput {
     pub p_unit: PressureUnit,
     pub group: Group,
     pub base: Base,
+    /// Condición del medidor (alterna), opcional: temperatura y presión manométrica en las
+    /// mismas unidades de la medición. Con ella se calcula el Tipo 3 (§11.1.6.3) o el 3M
+    /// (§11.1.7.3).
+    pub meter: Option<MeterCondition>,
+}
+
+/// Temperatura y presión manométrica del medidor, en las unidades de [`LineInput`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MeterCondition {
+    pub t: f64,
+    pub p: f64,
+}
+
+/// Densidad y factores en la condición del medidor. El CTPL lleva un volumen medido en el
+/// medidor a la base elegida. Valores sin redondear salvo `ctpl_rounded`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MeterResult {
+    pub t_f: f64,
+    pub p_psig: f64,
+    /// Densidad en el medidor, kg/m³.
+    pub rho: f64,
+    pub ctl: f64,
+    pub cpl: f64,
+    pub ctpl: f64,
+    pub ctpl_rounded: f64,
 }
 
 /// Resultado de una densidad medida llevada a la base. Valores sin redondear.
@@ -381,9 +433,12 @@ pub struct LineResult {
     pub ctpl_rounded: f64,
     pub subgroup: Subgroup,
     pub converged: bool,
+    /// Condición del medidor, si se dio.
+    pub meter: Option<MeterResult>,
 }
 
-/// Densidad medida a t y P → condiciones base (MPMS 11.1-2004 §11.1.6.2 y §11.1.7.2).
+/// Densidad medida a t y P → condiciones base (MPMS 11.1-2004 §11.1.6.2 y §11.1.7.2) y, si
+/// se da la condición del medidor, a esa condición (§11.1.6.3 y §11.1.7.3).
 pub fn line_to_base(input: &LineInput) -> Result<LineResult> {
     if !input.value.is_finite() || !input.t.is_finite() || !input.p.is_finite() {
         return Err(OutOfRange(RangeError::MissingValue));
@@ -437,6 +492,53 @@ pub fn line_to_base(input: &LineInput) -> Result<LineResult> {
                 )
             }
         };
+    let meter = match input.meter {
+        None => None,
+        Some(mc) => {
+            if !mc.t.is_finite() || !mc.p.is_finite() {
+                return Err(OutOfRange(RangeError::MissingValue));
+            }
+            let mt_f = input.t_unit.to_f(mc.t);
+            let mp_psig = input.p_unit.to_psig(mc.p.max(0.0));
+            Some(match input.base.celsius() {
+                None => {
+                    let r = mpms11_1::type3(rho_obs, t_f, p_psig, mt_f, mp_psig, g, None)?;
+                    let a = r.alternate;
+                    MeterResult {
+                        t_f: mt_f,
+                        p_psig: mp_psig,
+                        rho: r.rho_tp,
+                        ctl: a.ctl,
+                        cpl: a.cpl,
+                        ctpl: a.ctpl,
+                        ctpl_rounded: a.ctpl_rounded,
+                    }
+                }
+                Some(bc) => {
+                    let r = mpms11_1::type3m(
+                        rho_obs,
+                        input.t_unit.to_c(input.t),
+                        input.p,
+                        input.t_unit.to_c(mc.t),
+                        mc.p,
+                        input.p_unit,
+                        bc,
+                        g,
+                        None,
+                    )?;
+                    MeterResult {
+                        t_f: mt_f,
+                        p_psig: mp_psig,
+                        rho: r.rho_tp,
+                        ctl: r.ctl,
+                        cpl: r.cpl,
+                        ctpl: r.ctpl,
+                        ctpl_rounded: r.ctpl_rounded,
+                    }
+                }
+            })
+        }
+    };
     // ρ15 = ρ60·CTL(59 °F) y ρ20 = ρ60·CTL(68 °F) (§11.1.3.6).
     let rho15 = rho60 * mpms11_1::type1(rho60, 59.0, 0.0, g, None)?.ctl;
     let rho20 = rho60 * mpms11_1::type1(rho60, 68.0, 0.0, g, None)?.ctl;
@@ -457,6 +559,7 @@ pub fn line_to_base(input: &LineInput) -> Result<LineResult> {
         ctpl_rounded,
         subgroup,
         converged,
+        meter,
     })
 }
 

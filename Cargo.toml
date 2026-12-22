@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/api_core", "app"]
 
 [workspace.package]
-version = "0.5.3"
+version = "0.5.4"
 edition = "2024"
 publish = false
 authors = ["Black Dog Solutions"]
