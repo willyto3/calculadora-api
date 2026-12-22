@@ -1,7 +1,8 @@
 # Calculadora API
 
 Calculadora de gravedad API, densidad a 15 °C y factor de corrección de volumen (VCF) de
-Black Dog Solutions. Todo en Rust: un núcleo de cálculo sin interfaz (`api_core`) y una app
+Black Dog Solutions. Para trabajar en el repo, empieza por la
+[guía del repo](./GUIA-DEL-REPO.md). Todo en Rust: un núcleo de cálculo sin interfaz (`api_core`) y una app
 en [Dioxus 0.7](https://dioxuslabs.com) que compila para **web (WASM)** y **Android**.
 
 ## Qué calcula y con qué normas
@@ -36,14 +37,15 @@ Fuera de los límites de MPMS 11.1 (−50 a 150 °C, 0 a 1500 psig, rangos de de
 - La lectura de hidrómetro se toma a presión atmosférica (0 psig), como indica D1298 §10.
 - La escala del hidrómetro fija la base: °API y DR van por 60 °F (la temperatura se pasa a
   °F con °F = 1.8·°C + 32); kg/m³ va por 15 °C o 20 °C (la temperatura se pasa a °C).
-- Sin la casilla "Hidrómetro de vidrio" se omite el HYC y se aplica MPMS 11.1 directo (por
-  ejemplo, para una densidad de densímetro digital).
+- Gravedad API siempre aplica el HYC: es ASTM D1298, solo con hidrómetro de vidrio. Una
+  densidad de densímetro digital o en línea va en la pantalla Densidad en línea, que aplica
+  MPMS 11.1 sin corrección de vidrio.
 - ρ15 y ρ20 salen de ρ60 por CTL(59 °F) y CTL(68 °F), como manda §11.1.3.6.
 - Las correcciones de certificado se escriben con su signo. La del termómetro va en la
   unidad de la temperatura ingresada y se suma antes de convertir (D1298 §10, paso 1); no se
   redondea la temperatura corregida. La interfaz pide la temperatura inicial y, opcional, la
-  final (antes y después de leer, D1298 §9); se corrigen las dos y se usa su promedio sin
-  redondear. Si difieren más de 0.05 °C se muestra un aviso, porque la norma pide repetir.
+  final (antes y después de leer, D1298 §9); se corrigen las dos y su promedio se redondea a
+  0.1 °C (D1298-24 §10.1), o a 0.1 °F si se leyó en °F, con mitad al par. Si difieren más de 0.05 °C se muestra un aviso, porque la norma pide repetir.
 - Al cambiar el tipo de lectura se borran la lectura, la temperatura, el menisco y el
   certificado del hidrómetro, porque cambian de unidad.
 - La interfaz acepta coma o punto decimal.
@@ -72,10 +74,10 @@ calculadora-api/
 cargo test --workspace
 ```
 
-- `api_core`: 14 pruebas con los ejemplos de MPMS 11.1-2004 (§11.1.5.4, §11.1.6.1
+- `api_core`: 21 pruebas con los ejemplos de MPMS 11.1-2004 (§11.1.5.4, §11.1.6.1
   ej. 1–5 y 8, §11.1.6.2 ej. 1–7, 9, 10 y 11, §11.1.7.2 ej. 1–6, 8 y 9) y de D1298-24 §10.4
   (ej. 1, 2 y 3). Tolerancia relativa 5×10⁻⁹; la norma pide 8 cifras significativas.
-- `app`: 6 pruebas del formulario y del render en HTML (sin navegador).
+- `app`: 27 pruebas del formulario, los textos y el render en HTML (sin navegador).
 
 Prueba cruzada contra `vcf_11_1.py` y `d1298_calc.py` (skill normas-crudo-api-astm, carpeta
 de scripts en Drive). Descarga los dos scripts a una carpeta propia y corre:
@@ -133,7 +135,7 @@ la característica `mobile`; la web no la muestra, porque la página ya tiene su
 ## Compilación en GitHub Actions
 
 El flujo `.github/workflows/ci.yml` corre en cada push a `main`, en cada PR y a mano
-(*Run workflow*). Como el repo es privado y los minutos de Actions son limitados, los jobs
+(*Run workflow*). Para ahorrar minutos de Actions, los jobs
 de Android, emulador y Play solo corren a mano o al subir una etiqueta `v*`
 (por ejemplo `git tag v0.1.0 && git push origin v0.1.0`):
 
