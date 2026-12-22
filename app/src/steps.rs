@@ -4,10 +4,12 @@
 //! licencia). Los pasos se copian como texto con tabuladores, para pegarlos en una hoja de
 //! cálculo o en un informe.
 
-use crate::form::{self, VcfForm, VcfResult};
+use crate::form::{self, LineForm, LineVolumes, VcfForm, VcfResult};
 use crate::i18n::{self, Lang, n};
+use api_core::calculator::LineResult;
 use api_core::d1298::Base;
 use api_core::mpms11_1::T60_68;
+use api_core::mpms11_1::Type1;
 
 /// Un paso del cálculo.
 #[derive(Debug, Clone, PartialEq)]
@@ -371,6 +373,506 @@ pub fn vcf_steps(lang: Lang, f: &VcfForm, r: &VcfResult, volume: Option<f64>) ->
     s
 }
 
+/// Pasos comunes del Tipo 1 (§11.1.6.1 pasos 2 a 8) a una condición: t*, ρ*, α60, Δt, CTL, Fp,
+/// CPL y CTPL. `sec` es la sección y el paso de donde vienen; `tag`, lo que se agrega al nombre
+/// (por ejemplo, «en el medidor»).
+#[allow(clippy::too_many_arguments)]
+fn type1_steps(
+    lang: Lang,
+    a: &Type1,
+    rho60: f64,
+    t_f: f64,
+    p_psig: f64,
+    sec: &str,
+    tag: &str,
+    out: &mut Vec<Step>,
+) {
+    let num = |x: f64, d: usize| n(lang, format!("{x:.d$}"));
+    let subgroup = i18n::subgroup_label(lang, a.subgroup);
+    let name = |es: &str, en: &str, pt: &str| {
+        let b = w(lang, es, en, pt);
+        if tag.is_empty() {
+            b
+        } else {
+            format!("{b} ({tag})")
+        }
+    };
+    out.push(Step {
+        what: name(
+            "Temperatura en la escala IPTS-68 (t*)",
+            "Temperature on the IPTS-68 scale (t*)",
+            "Temperatura na escala IPTS-68 (t*)",
+        ),
+        section: format!("{sec}; MPMS 11.1 §11.1.5.3"),
+        data: format!("t = {} °F", num(t_f, 4)),
+        value: a.t68,
+        digits: RAW,
+        unit: "°F".into(),
+    });
+    out.push(Step {
+        what: name(
+            "ρ60 en la escala IPTS-68 (ρ*)",
+            "ρ60 on the IPTS-68 scale (ρ*)",
+            "ρ60 na escala IPTS-68 (ρ*)",
+        ),
+        section: sec.to_string(),
+        data: format!("ρ60 = {} kg/m³, {subgroup}", num(rho60, 4)),
+        value: a.rho60_68,
+        digits: RAW,
+        unit: "kg/m³".into(),
+    });
+    out.push(Step {
+        what: name(
+            "Coeficiente de expansión térmica a 60 °F (α60)",
+            "Thermal expansion coefficient at 60 °F (α60)",
+            "Coeficiente de expansão térmica a 60 °F (α60)",
+        ),
+        section: sec.to_string(),
+        data: format!("ρ* = {} kg/m³", num(a.rho60_68, 4)),
+        value: a.alpha60,
+        digits: RAW,
+        unit: "1/°F".into(),
+    });
+    out.push(Step {
+        what: name(
+            "Diferencia de temperatura (Δt = t* − 60,0068749 °F)",
+            "Temperature difference (Δt = t* − 60.0068749 °F)",
+            "Diferença de temperatura (Δt = t* − 60,0068749 °F)",
+        ),
+        section: sec.to_string(),
+        data: format!("t* = {} °F", num(a.t68, 6)),
+        value: a.t68 - T60_68,
+        digits: RAW,
+        unit: "°F".into(),
+    });
+    out.push(Step {
+        what: name(
+            "CTL de 60 °F a t",
+            "CTL from 60 °F to t",
+            "CTL de 60 °F a t",
+        ),
+        section: sec.to_string(),
+        data: format!("α60, Δt = {} °F", num(a.t68 - T60_68, 6)),
+        value: a.ctl,
+        digits: RAW,
+        unit: String::new(),
+    });
+    out.push(Step {
+        what: name(
+            "Factor de compresibilidad (Fp)",
+            "Compressibility factor (Fp)",
+            "Fator de compressibilidade (Fp)",
+        ),
+        section: sec.to_string(),
+        data: format!(
+            "t* = {} °F, ρ* = {} kg/m³",
+            num(a.t68, 4),
+            num(a.rho60_68, 4)
+        ),
+        value: a.fp_psi,
+        digits: RAW,
+        unit: "10⁻⁵/psi".into(),
+    });
+    out.push(Step {
+        what: name("CPL", "CPL", "CPL"),
+        section: sec.to_string(),
+        data: format!("Fp, P = {} psig", num(p_psig, 4)),
+        value: a.cpl,
+        digits: RAW,
+        unit: String::new(),
+    });
+    out.push(Step {
+        what: name(
+            "CTPL de 60 °F a t y P",
+            "CTPL from 60 °F to t and P",
+            "CTPL de 60 °F a t e P",
+        ),
+        section: sec.to_string(),
+        data: "CTL · CPL".into(),
+        value: a.ctpl,
+        digits: RAW,
+        unit: String::new(),
+    });
+}
+
+/// Pasos de Densidad en línea: de la densidad medida a la base (§11.1.6.2 o §11.1.7.2) y, con
+/// medidor, a su condición (§11.1.6.3 o §11.1.7.3), más los volúmenes.
+pub fn line_steps(
+    lang: Lang,
+    f: &LineForm,
+    r: &LineResult,
+    vols: Option<&LineVolumes>,
+) -> Vec<Step> {
+    let base = r.base;
+    let metric = base != Base::F60;
+    let (sec2, sec3) = if metric {
+        ("MPMS 11.1 §11.1.7.2", "MPMS 11.1 §11.1.7.3")
+    } else {
+        ("MPMS 11.1 §11.1.6.2", "MPMS 11.1 §11.1.6.3")
+    };
+    let word = w(lang, "paso", "step", "passo");
+    let tu = if f.t_unit == "C" { "°C" } else { "°F" };
+    let pu = match f.p_unit.as_str() {
+        "psig" => "psig",
+        "bar" => "bar",
+        _ => "kPa",
+    };
+    let or0 = |x: &str| {
+        if x.trim().is_empty() {
+            "0".to_string()
+        } else {
+            x.trim().to_string()
+        }
+    };
+    let unit = match (f.kind.as_str(), lang) {
+        ("api", _) => "°API",
+        ("dr", Lang::En) => "RD",
+        ("dr", _) => "DR",
+        _ => "kg/m³",
+    };
+    let mut s = vec![
+        Step {
+            what: w(
+                lang,
+                "Densidad medida en kg/m³",
+                "Measured density in kg/m³",
+                "Densidade medida em kg/m³",
+            ),
+            section: "MPMS 11.1 §11.1.5.1".into(),
+            data: format!("{} {unit}", n(lang, f.value.trim())),
+            value: r.rho_obs,
+            digits: RAW,
+            unit: "kg/m³".into(),
+        },
+        Step {
+            what: w(
+                lang,
+                "Temperatura en °F",
+                "Temperature in °F",
+                "Temperatura em °F",
+            ),
+            section: "MPMS 11.1 §11.1.5.1".into(),
+            data: format!("t = {} {tu}", n(lang, f.t.trim())),
+            value: r.t_f,
+            digits: RAW,
+            unit: "°F".into(),
+        },
+        Step {
+            what: w(
+                lang,
+                "Presión manométrica en psig",
+                "Gauge pressure in psig",
+                "Pressão manométrica em psig",
+            ),
+            section: "MPMS 11.1 §11.1.5.1".into(),
+            data: format!("P = {} {pu}", n(lang, or0(&f.p))),
+            value: r.p_psig,
+            digits: RAW,
+            unit: "psig".into(),
+        },
+        Step {
+            what: w(
+                lang,
+                "Densidad a 60 °F (ρ60), por iteración",
+                "Density at 60 °F (ρ60), by iteration",
+                "Densidade a 60 °F (ρ60), por iteração",
+            ),
+            section: format!("{sec2}, {word} 2 (§11.1.6.2)"),
+            data: match lang {
+                Lang::Es => format!(
+                    "{} iteraciones hasta el criterio de convergencia",
+                    r.iterations
+                ),
+                Lang::En => format!(
+                    "{} iterations until the convergence criterion",
+                    r.iterations
+                ),
+                Lang::Pt => format!("{} iterações até o critério de convergência", r.iterations),
+            },
+            value: r.rho60,
+            digits: RAW,
+            unit: "kg/m³".into(),
+        },
+    ];
+    let obs_tag = w(
+        lang,
+        "condición medida",
+        "measured condition",
+        "condição medida",
+    );
+    type1_steps(
+        lang,
+        &r.observed,
+        r.rho60,
+        r.t_f,
+        r.p_psig,
+        &format!("{sec2}, {word} 2 (§11.1.6.1)"),
+        &obs_tag,
+        &mut s,
+    );
+    if let Some(cb) = r.ctl_base {
+        s.push(Step {
+            what: format!(
+                "{} {}",
+                w(
+                    lang,
+                    "CTL de 60 °F a la base",
+                    "CTL from 60 °F to base",
+                    "CTL de 60 °F à base"
+                ),
+                base.label()
+            ),
+            section: format!("{sec2}, {word} 3"),
+            data: format!("ρ60, {}", base.label()),
+            value: cb,
+            digits: RAW,
+            unit: String::new(),
+        });
+        s.push(Step {
+            what: format!(
+                "{} {}",
+                w(
+                    lang,
+                    "Densidad a la base",
+                    "Density at base",
+                    "Densidade na base"
+                ),
+                base.label()
+            ),
+            section: format!("{sec2}, {word} 3"),
+            data: "ρ60 · CTL,60".into(),
+            value: r.rho_base,
+            digits: RAW,
+            unit: "kg/m³".into(),
+        });
+        s.push(Step {
+            what: w(
+                lang,
+                "CTL de la condición medida a la base",
+                "CTL from measured condition to base",
+                "CTL da condição medida à base",
+            ),
+            section: format!("{sec2}, {word} 4"),
+            data: "CTL* / CTL,60".into(),
+            value: r.ctl,
+            digits: RAW,
+            unit: String::new(),
+        });
+        s.push(Step {
+            what: w(
+                lang,
+                "CTPL de la condición medida a la base",
+                "CTPL from measured condition to base",
+                "CTPL da condição medida à base",
+            ),
+            section: format!("{sec2}, {word} 4"),
+            data: "CTL · CPL".into(),
+            value: r.ctpl,
+            digits: RAW,
+            unit: String::new(),
+        });
+    }
+    s.push(Step {
+        what: w(
+            lang,
+            "CTPL redondeado (el que se reporta)",
+            "Rounded CTPL (the reported one)",
+            "CTPL arredondado (o reportado)",
+        ),
+        section: "MPMS 11.1 §11.1.5.4".into(),
+        data: w(lang, "a 5 decimales", "to 5 decimals", "a 5 casas decimais"),
+        value: r.ctpl_rounded,
+        digits: 5,
+        unit: String::new(),
+    });
+    s.push(Step {
+        what: w(
+            lang,
+            "Gravedad API a 60 °F",
+            "API gravity at 60 °F",
+            "Gravidade API a 60 °F",
+        ),
+        section: "MPMS 11.1 §11.1.5.1".into(),
+        data: format!("ρ60 = {} kg/m³", n(lang, format!("{:.4}", r.rho60))),
+        value: r.api60,
+        digits: RAW,
+        unit: "°API".into(),
+    });
+    if let Some(m) = &r.meter {
+        let tag = w(lang, "medidor", "meter", "medidor");
+        s.push(Step {
+            what: w(
+                lang,
+                "Temperatura del medidor en °F",
+                "Meter temperature in °F",
+                "Temperatura do medidor em °F",
+            ),
+            section: "MPMS 11.1 §11.1.5.1".into(),
+            data: format!("t = {} {tu}", n(lang, f.mt.trim())),
+            value: m.t_f,
+            digits: RAW,
+            unit: "°F".into(),
+        });
+        s.push(Step {
+            what: w(
+                lang,
+                "Presión del medidor en psig",
+                "Meter pressure in psig",
+                "Pressão do medidor em psig",
+            ),
+            section: "MPMS 11.1 §11.1.5.1".into(),
+            data: format!("P = {} {pu}", n(lang, or0(&f.mp))),
+            value: m.p_psig,
+            digits: RAW,
+            unit: "psig".into(),
+        });
+        type1_steps(
+            lang,
+            &m.alt,
+            r.rho60,
+            m.t_f,
+            m.p_psig,
+            &format!("{sec3}, {word} 2 (§11.1.6.1)"),
+            &tag,
+            &mut s,
+        );
+        if metric {
+            s.push(Step {
+                what: w(
+                    lang,
+                    "CTL de la base al medidor",
+                    "CTL from base to meter",
+                    "CTL da base ao medidor",
+                ),
+                section: format!("{sec3}, {word} 4"),
+                data: "CTL* / CTL,60".into(),
+                value: m.ctl,
+                digits: RAW,
+                unit: String::new(),
+            });
+            s.push(Step {
+                what: w(
+                    lang,
+                    "CTPL de la base al medidor",
+                    "CTPL from base to meter",
+                    "CTPL da base ao medidor",
+                ),
+                section: format!("{sec3}, {word} 5"),
+                data: "CTL · CPL".into(),
+                value: m.ctpl,
+                digits: RAW,
+                unit: String::new(),
+            });
+        }
+        s.push(Step {
+            what: w(
+                lang,
+                "Densidad en el medidor",
+                "Density at the meter",
+                "Densidade no medidor",
+            ),
+            section: format!(
+                "{sec3} ({})",
+                w(
+                    lang,
+                    "adenda 2, §11.1.3.9",
+                    "Addendum 2, §11.1.3.9",
+                    "adenda 2, §11.1.3.9"
+                )
+            ),
+            data: w(
+                lang,
+                "ρ60 · CTPL de 60 °F al medidor, sin redondear",
+                "ρ60 · CTPL from 60 °F to the meter, unrounded",
+                "ρ60 · CTPL de 60 °F ao medidor, sem arredondar",
+            ),
+            value: m.rho,
+            digits: RAW,
+            unit: "kg/m³".into(),
+        });
+    }
+    if let Some(v) = vols {
+        s.push(Step {
+            what: w(
+                lang,
+                "Volumen a la base",
+                "Volume at base",
+                "Volume na base",
+            ),
+            section: format!(
+                "{} ({})",
+                if r.meter.is_some() { sec3 } else { sec2 },
+                w(
+                    lang,
+                    "adenda 2, §11.1.3.9",
+                    "Addendum 2, §11.1.3.9",
+                    "adenda 2, §11.1.3.9"
+                )
+            ),
+            data: format!(
+                "V = {} · CTPL {}",
+                n(lang, f.vol.trim()),
+                w(lang, "sin redondear", "unrounded", "sem arredondar")
+            ),
+            value: v.at_base,
+            digits: RAW,
+            unit: String::new(),
+        });
+        if let Some(o) = v.other {
+            s.push(Step {
+                what: if v.at_meter {
+                    w(
+                        lang,
+                        "Volumen con la densidad",
+                        "Volume with the density",
+                        "Volume com a densidade",
+                    )
+                } else {
+                    w(
+                        lang,
+                        "Volumen en el medidor",
+                        "Volume at the meter",
+                        "Volume no medidor",
+                    )
+                },
+                section: format!(
+                    "{sec3} ({})",
+                    w(
+                        lang,
+                        "adenda 2, §11.1.3.9",
+                        "Addendum 2, §11.1.3.9",
+                        "adenda 2, §11.1.3.9"
+                    )
+                ),
+                data: w(
+                    lang,
+                    "V base / CTPL sin redondear",
+                    "V base / unrounded CTPL",
+                    "V base / CTPL sem arredondar",
+                ),
+                value: o,
+                digits: RAW,
+                unit: String::new(),
+            });
+        }
+    }
+    s
+}
+
+/// Pasos ya publicados de Gravedad API (nombre y valor) como `Step`, para copiarlos.
+pub fn simple_steps(section: &str, rows: &[(&str, f64)]) -> Vec<Step> {
+    rows.iter()
+        .map(|(what, v)| Step {
+            what: what.to_string(),
+            section: section.to_string(),
+            data: String::new(),
+            value: *v,
+            digits: 9,
+            unit: String::new(),
+        })
+        .collect()
+}
+
 /// Texto para copiar: encabezado con la app, la norma y los datos, y una fila por paso con
 /// columnas separadas por tabuladores (pega en columnas en Excel o Google Sheets).
 pub fn to_tsv(
@@ -489,6 +991,46 @@ mod tests {
         assert!(t.contains("1\tCTL\t§11.1.6.1\tx\t1,50\t\n"), "{t}");
         assert!(t.starts_with("Calculadora API\tBlack Dog Solutions\tv0.5.6\n"));
         assert!(to_tsv(Lang::En, "0", "n", &[], &s).contains("\t1.50\t"));
+    }
+
+    /// §11.1.7.2 ej. 2 escrito en Densidad en línea: los pasos dan los intermedios de la norma.
+    #[test]
+    fn line_steps_match_norm_example_7_2_2() {
+        let f = LineForm {
+            value: "823.7".into(),
+            t: "26.8".into(),
+            p: "-5".into(),
+            vol: "1000".into(),
+            ..LineForm::default()
+        };
+        let r = f.compute().unwrap();
+        let v = f.volumes(&r).map(|x| x.unwrap());
+        let s = line_steps(Lang::Es, &f, &r, v.as_ref());
+        let find = |what: &str| {
+            s.iter()
+                .find(|x| x.what.starts_with(what))
+                .unwrap_or_else(|| panic!("falta «{what}»"))
+                .value
+        };
+        for (what, want) in [
+            ("Temperatura en °F", 80.24),
+            ("Densidad a 60 °F", 832.024016649536),
+            ("ρ60 en la escala IPTS-68", 832.026835068774),
+            ("Coeficiente de expansión", 0.000492721573),
+            ("CTL de 60 °F a t", 0.989995461094),
+            ("Factor de compresibilidad", 0.566973846350),
+            ("CTL de 60 °F a la base", 1.000492776246),
+            ("Densidad a la base", 832.434018321149),
+            ("CTL de la condición medida", 0.989507855128),
+            ("CTPL redondeado", 0.98951),
+            ("Volumen a la base", 989.507855127724),
+        ] {
+            let got = find(what);
+            assert!(
+                (got - want).abs() <= 5e-9 * want.abs().max(1.0),
+                "{what}: {got} ≠ {want}"
+            );
+        }
     }
 
     /// §11.1.7.1 ej. 1 escrito en la pantalla: los pasos dan los intermedios de la norma.
