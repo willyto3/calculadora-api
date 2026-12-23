@@ -12,6 +12,7 @@ request o en el commit. Fechas de los commits (UTC).
 
 | Fecha | Qué quedó | Versión | Referencia |
 |---|---|---|---|
+| 23 dic | Gravedad API: el botón «Calcular VCF con este resultado» baja entre el subgrupo y «Otras densidades» | 0.8.4 | PR 27 |
 | 23 dic | Vista compacta en el teléfono (campos de 44 px, menos aire, °F/°C en la fila de las temperaturas), tipo de lectura y grupo en una fila donde caben, y barra del resultado que se abre para ver también la DR 60/60 °F | 0.8.3 | PR 26 |
 | 23 dic | App de Android con solo Gravedad API y VCF activas; las demás como «Próximamente». Ficha y gráfico de Play anuncian solo esas dos | 0.8.2 | PR 25 |
 | 23 dic | Lo escrito se conserva al recargar (en la pestaña), pantalla de carga mientras baja la app y la publicación reintenta sola si GitHub no encuentra el artefacto | 0.8.1 | PR 24 |
