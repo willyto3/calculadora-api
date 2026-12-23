@@ -507,4 +507,7 @@ p.error {
 /* Tanque: las cifras no se parten en dos líneas; si falta ancho, se parte el nombre de la fila. */
 .tank-out .conv-table td { white-space: nowrap; }
 /* Agua y etanol en teléfonos angostos: el nombre de la fila se parte entre palabras. */
-@media (max-width: 360px) { .fluid-out .conv-table th { white-space: normal; } }
+@media (max-width: 360px) {
+  .fluid-out .conv-table th { white-space: normal; }
+  .fluid-out .conv-table .raw { font-size: 0.75rem; }
+}
