@@ -198,6 +198,9 @@ impl ObservedForm {
 /// la interfaz. La clave es la que va en el enlace (`?pantalla=vcf`) y en el historial.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Screen {
+    /// Pantalla de inicio del teléfono: una tarjeta por calculadora. En pantalla ancha no
+    /// existe como tal: se ve Gravedad API con las pestañas arriba.
+    Home,
     /// Gravedad API: lectura observada (D1298 §10) y resultado a condiciones base.
     Api,
     /// Corrección de volumen (MPMS 11.1 Tipos 1 y 1M) a partir de una densidad base.
@@ -209,10 +212,12 @@ pub enum Screen {
 }
 
 impl Screen {
+    /// Las calculadoras, en el orden de las pestañas y de las tarjetas del inicio.
     pub const ALL: [Screen; 4] = [Screen::Api, Screen::Vcf, Screen::Line, Screen::Conv];
 
     pub fn key(self) -> &'static str {
         match self {
+            Screen::Home => "inicio",
             Screen::Api => "api",
             Screen::Vcf => "vcf",
             Screen::Line => "linea",
@@ -221,6 +226,9 @@ impl Screen {
     }
 
     pub fn from_key(k: &str) -> Option<Screen> {
+        if k == Screen::Home.key() {
+            return Some(Screen::Home);
+        }
         Screen::ALL.into_iter().find(|s| s.key() == k)
     }
 }
@@ -2384,6 +2392,13 @@ mod tests {
     fn line_screen_form_and_link() {
         let q = "?pantalla=linea&tipo=kgm3&valor=823,7&t=26.8&ut=C&p=0&up=kpa&grupo=crudo&base=15c";
         assert_eq!(screen_from_query(q), Ok(Some(Screen::Line)));
+        // El inicio tiene su clave, pero no es una calculadora (no lleva pestaña ni tarjeta).
+        assert_eq!(Screen::from_key("inicio"), Some(Screen::Home));
+        assert_eq!(
+            screen_from_query("?pantalla=inicio"),
+            Ok(Some(Screen::Home))
+        );
+        assert!(!Screen::ALL.contains(&Screen::Home));
         let d = line_from_query(q);
         assert!(d.problems.is_empty(), "{:?}", d.problems);
         let r = d.form.compute().unwrap();

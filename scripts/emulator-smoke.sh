@@ -18,13 +18,20 @@ sleep 1
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 > /dev/null
 sleep 1;  adb exec-out screencap -p > "$out/1-carga.png"
 sleep 1;  adb exec-out screencap -p > "$out/1b-carga.png"
-sleep 11; adb exec-out screencap -p > "$out/2-calculadora.png"
+sleep 11; adb exec-out screencap -p > "$out/2-inicio.png"
 wait "$rec" 2>/dev/null; sleep 1
 adb pull /sdcard/apertura.mp4 "$out/apertura.mp4" > /dev/null 2>&1 || true
 # Cuadros cada 0,25 s de los primeros 4 s, en dos filas, para verla sin reproducir el video.
 if command -v ffmpeg > /dev/null && [ -f "$out/apertura.mp4" ]; then
   ffmpeg -loglevel error -y -i "$out/apertura.mp4" -t 4 -vf "fps=4,scale=216:-1,tile=8x2" -frames:v 1 "$out/apertura-cuadros.png" || true
 fi
+# La app abre en el inicio: una tarjeta por calculadora, en dos columnas. uiautomator no ve
+# el contenido de la WebView, así que se toca por coordenadas (Pixel 2, 1080 × 1920; centro
+# de cada tarjeta, que mide unos 400 × 400 px).
+card_api="278 564"; card_vcf="803 564"; card_linea="278 1011"; card_conv="803 1011"
+home_btn="137 302"  # botón Inicio de la barra de arriba, dentro de una calculadora
+adb shell input tap $card_api; sleep 3
+adb exec-out screencap -p > "$out/2-calculadora.png"
 # Bajar hasta el resultado para una tercera captura
 adb shell input swipe 540 1600 540 300 600; sleep 2
 adb exec-out screencap -p > "$out/3-resultado.png"
@@ -62,9 +69,9 @@ adb shell input keyevent KEYCODE_BACK; sleep 3
 adb exec-out screencap -p > "$out/7b-atras.png"
 if adb shell pidof "$pkg" > /dev/null; then echo "Atrás cerró la ayuda y la app sigue abierta" >> "$out/notas.txt"
 else echo "Atrás cerró la app" >> "$out/notas.txt"; fi
-# Barra de navegación (arriba, debajo del encabezado): pestaña VCF, un campo con el teclado
-# abierto, y Atrás (cierra el teclado y luego vuelve a Gravedad API sin cerrar la app).
-adb shell input tap 630 315; sleep 3
+# Tarjeta VCF del inicio, un campo con el teclado abierto, y Atrás (cierra el teclado y
+# luego vuelve al inicio sin cerrar la app).
+adb shell input tap $card_vcf; sleep 3
 adb exec-out screencap -p > "$out/9-vcf.png"
 # Campo «Valor» de la densidad base (Pixel 2, 1080 × 1920).
 adb shell input tap 540 1095; sleep 3
@@ -75,12 +82,20 @@ adb shell input keyevent KEYCODE_BACK; sleep 3
 adb exec-out screencap -p > "$out/9d-atras.png"
 if adb shell pidof "$pkg" > /dev/null; then echo "Atrás desde VCF volvió y la app sigue abierta" >> "$out/notas.txt"
 else echo "Atrás desde VCF cerró la app" >> "$out/notas.txt"; fi
-# Tercera pestaña, Densidad en línea (asoma a la derecha de la barra), y Atrás.
-adb shell input tap 945 315; sleep 3
+# Densidad en línea y el botón Inicio de la barra de arriba.
+adb shell input tap $card_linea; sleep 3
 adb exec-out screencap -p > "$out/10-linea.png"
+adb shell input tap $home_btn; sleep 3
+adb exec-out screencap -p > "$out/10b-inicio.png"
+if adb shell pidof "$pkg" > /dev/null; then echo "Inicio desde Densidad en línea volvió y la app sigue abierta" >> "$out/notas.txt"
+else echo "Inicio desde Densidad en línea cerró la app" >> "$out/notas.txt"; fi
+# Conversiones (la cuarta tarjeta) y Atrás.
+adb shell input tap $card_conv; sleep 3
+adb exec-out screencap -p > "$out/11-conversiones.png"
 adb shell input keyevent KEYCODE_BACK; sleep 3
-if adb shell pidof "$pkg" > /dev/null; then echo "Atrás desde Densidad en línea volvió y la app sigue abierta" >> "$out/notas.txt"
-else echo "Atrás desde Densidad en línea cerró la app" >> "$out/notas.txt"; fi
+adb exec-out screencap -p > "$out/11b-atras.png"
+if adb shell pidof "$pkg" > /dev/null; then echo "Atrás desde Conversiones volvió y la app sigue abierta" >> "$out/notas.txt"
+else echo "Atrás desde Conversiones cerró la app" >> "$out/notas.txt"; fi
 # Teléfono en inglés: la app debe cambiar sola.
 adb shell cmd locale set-app-locales "$pkg" --locales en-US || true
 adb shell am force-stop "$pkg"

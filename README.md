@@ -198,11 +198,15 @@ densidad, la pantalla usa el resultado de Gravedad API. Ejemplo:
 
 ### Pantallas
 
-La app tiene una pantalla por calculadora, con una barra de pestañas arriba (se desliza de
-lado cuando no caben). Hoy: **Gravedad API** (lectura observada, D1298 §10, y resultado a
+La app tiene una pantalla por calculadora. En el teléfono (menos de 900 px de ancho) abre en un
+**inicio** con una tarjeta por calculadora; dentro de cada una, la barra de arriba tiene el botón
+**Inicio**, y el botón Atrás de Android o del navegador también vuelve al inicio. En computador hay
+una barra de pestañas arriba y no hay inicio: se ve Gravedad API. Lo escrito en cada calculadora
+se conserva al cambiar de pantalla. Hoy: **Gravedad API** (lectura observada, D1298 §10, y resultado a
 condiciones base) y **Volumen (VCF)** (MPMS 11.1 Tipos 1 y 1M desde una densidad base, escrita o
 tomada del resultado de Gravedad API sin redondear). Para sumar una calculadora del capítulo 11:
-una variante en `form::Screen` y su pestaña en `NavBar` (`app/src/main.rs`).
+una variante en `form::Screen::ALL`, su ícono, nombre y línea de la norma en `screen_icon`,
+`screen_name` y `screen_desc` (`app/src/main.rs`); la pestaña y la tarjeta del inicio salen solas.
 
 **Densidad en línea** (`?pantalla=linea`): densidad medida por densímetro en línea o digital de
 laboratorio (ASTM D4052; en crudo, D5002) a su temperatura y presión manométrica, llevada a 60 °F

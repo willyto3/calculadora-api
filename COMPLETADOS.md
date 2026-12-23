@@ -12,6 +12,7 @@ request o en el commit. Fechas de los commits (UTC).
 
 | Fecha | Qué quedó | Versión | Referencia |
 |---|---|---|---|
+| 22 dic | Calculadora 4, Conversiones: unidades de MPMS 11.1 §11.1.5.1 y paso a IPTS-68 (§11.1.5.3) | 0.6.0 | PR 11 |
 | 22 dic | Sección Autor con el texto aprobado y solo el enlace a willycorzo.com; `?ayuda=1` abre la ayuda | 0.5.6 | PR 7 |
 | 22 dic | Pasos del cálculo educativos en VCF y Densidad en línea (sección, datos y resultado sin redondear) y botón «Copiar pasos» para Excel en las tres pantallas. Intermedios iguales a los ejemplos de §11.1.6.1 y §11.1.7.1 | 0.5.6 | PR 9 |
 | 22 dic | Aviso de zona ampliada de MPMS 11.1 §11.1.2.3 (CTL de las figuras, CPL del apéndice B), sin bloquear | 0.5.5 | PR 5 |
