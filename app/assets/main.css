@@ -142,11 +142,6 @@ p { text-wrap: pretty; }
   /* Cada tarjeta decide, por su propio ancho, si dos desplegables caben en una fila. */
   container-type: inline-size;
 }
-/* Título de la tarjeta con un control al lado (°F / °C en Gravedad API). */
-.card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
-.card-head h2 { margin: 0; }
-.head-unit { flex: none; display: flex; gap: var(--space-1); }
-.head-unit .unit-btn { flex: none; min-width: 3.25rem; padding: 0 var(--space-3); }
 /* Tipo de lectura y grupo: en una fila solo si caben sus textos más largos en los tres
    idiomas (unos 11 em por desplegable); si no, uno debajo del otro. En em, así la letra
    grande también los apila. */
@@ -192,8 +187,8 @@ input[type=text]:focus-visible, select:focus-visible { border-color: var(--focus
 /* Lectura observada: lectura (2 filas) | temperatura inicial y final | unidad (2 filas). */
 .obs-grid {
   display: grid; gap: var(--space-3); margin-bottom: var(--space-2);
-  grid-template-columns: 1.1fr 1fr;
-  grid-template-areas: "read t1" "read t2";
+  grid-template-columns: 1.1fr 1fr 64px;
+  grid-template-areas: "read t1 unit" "read t2 unit";
 }
 .obs-grid label { margin: 0; }
 .g-read { grid-area: read; display: flex; flex-direction: column; }
@@ -203,6 +198,8 @@ input[type=text]:focus-visible, select:focus-visible { border-color: var(--focus
    fila quedan alineados abajo. */
 .g-t1, .g-t2 { display: flex; flex-direction: column; gap: var(--space-1); }
 .g-t1 input, .g-t2 input { margin-top: auto; }
+.g-unit { grid-area: unit; display: flex; flex-direction: column; gap: var(--space-1); font-size: 0.875rem; color: var(--muted); }
+.g-unit-btns { flex: 1; display: flex; flex-direction: column; gap: var(--space-2); }
 .g-read .big-input {
   flex: 1; font-size: 2rem; font-weight: 600; text-align: center;
   font-variant-numeric: tabular-nums;
@@ -356,8 +353,13 @@ p.error {
   .app { padding-inline: var(--space-3); }
   /* Pestañas más juntas para que se vean más; la que no cabe asoma a la derecha. */
   .mod-tab { padding-inline: var(--space-2); }
-  /* Lectura a lo ancho y las dos temperaturas en una fila. */
-  .obs-grid { grid-template-columns: 1fr 1fr; grid-template-areas: "read read" "t1 t2"; }
+  /* Lectura a lo ancho y debajo, en una fila, las dos temperaturas con °F/°C al lado: la
+     unidad se lee como parte de las temperaturas. La unidad de cada etiqueta la dicen los
+     botones de al lado (sigue para el lector de pantalla). */
+  .obs-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: "read read read" "t1 t2 unit"; }
+  .g-unit-btns { flex: none; flex-direction: row; gap: var(--space-1); margin-top: auto; }
+  .g-unit-btns .unit-btn { flex: none; width: 46px; padding: 0; }
+  .t-unit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .g-read .big-input { flex: none; min-height: 48px; font-size: 1.75rem; }
   .top { gap: var(--space-2); }
   .top .logo { width: 40px; height: 40px; }
@@ -511,7 +513,6 @@ p.error {
   .phone-bar { margin-bottom: var(--space-3); }
   .card { padding: var(--space-3) var(--space-4); margin-bottom: var(--space-3); }
   .card h2, .home h2 { font-size: 1.125rem; margin-bottom: var(--space-2); }
-  .card-head { margin-bottom: var(--space-2); }
   label { margin-bottom: var(--space-2); }
   .obs-grid { gap: var(--space-2) var(--space-3); }
   details { margin-top: var(--space-2); }

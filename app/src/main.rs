@@ -631,21 +631,7 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
         .count();
     rsx! {
         section { class: "card",
-            // Título con la unidad de temperatura al lado (°F / °C): ahorra una fila.
-            div { class: "card-head",
-                h2 { id: "pantalla-titulo", tabindex: "-1", "{t.sec1}" }
-                div { class: "head-unit", role: "group", aria_label: "{t.unit_aria}",
-                    for (key , label) in [("F", "°F"), ("C", "°C")] {
-                        button {
-                            r#type: "button",
-                            class: if f.t_unit == key { "unit-btn on" } else { "unit-btn" },
-                            aria_pressed: f.t_unit == key,
-                            onclick: move |_| obs.write().t_unit = key.to_string(),
-                            "{label}"
-                        }
-                    }
-                }
-            }
+            h2 { id: "pantalla-titulo", tabindex: "-1", "{t.sec1}" }
             // Tipo de lectura y grupo en la misma fila cuando el texto cabe (lo decide el CSS).
             div { class: "pair",
                 label { "{t.kind}"
@@ -669,7 +655,8 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                     }
                 }
             }
-            // Cuadrícula 2 × 2: lectura (2 filas) | temperatura inicial y final.
+            // Cuadrícula: lectura (2 filas) | temperatura inicial y final | unidad (2 filas). En el
+            // teléfono: la lectura a lo ancho y debajo las dos temperaturas con °F/°C al lado.
             div { class: "obs-grid",
                 label { class: "g-read", "{t.reading} ({read_hint})"
                     input {
@@ -680,7 +667,7 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                         oninput: move |e| obs.write().value = e.value(),
                     }
                 }
-                label { class: "g-t1", "{t.t_initial} ({t_hint})"
+                label { class: "g-t1", "{t.t_initial}" span { class: "t-unit", " ({t_hint})" }
                     input {
                         r#type: "text",
                         inputmode: "decimal",
@@ -688,13 +675,27 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                         oninput: move |e| obs.write().t = e.value(),
                     }
                 }
-                label { class: "g-t2", "{t.t_final} ({t_hint})"
+                label { class: "g-t2", "{t.t_final}" span { class: "t-unit", " ({t_hint})" }
                     input {
                         r#type: "text",
                         inputmode: "decimal",
                         placeholder: "{t.same_as_initial}",
                         value: "{f.t2}",
                         oninput: move |e| obs.write().t2 = e.value(),
+                    }
+                }
+                div { class: "g-unit", role: "group", aria_label: "{t.unit_aria}",
+                    span { class: "g-unit-label", "{t.unit}" }
+                    div { class: "g-unit-btns",
+                        for (key , label) in [("F", "°F"), ("C", "°C")] {
+                            button {
+                                r#type: "button",
+                                class: if f.t_unit == key { "unit-btn on" } else { "unit-btn" },
+                                aria_pressed: f.t_unit == key,
+                                onclick: move |_| obs.write().t_unit = key.to_string(),
+                                "{label}"
+                            }
+                        }
                     }
                 }
             }
