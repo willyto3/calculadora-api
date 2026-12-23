@@ -3,7 +3,7 @@
 //! Los casos de la Tabla C.6 se reproducen a 10⁻⁶ m³ con el Fs del etanol de 11.3.3
 //! (ver `fs_ethanol`).
 
-use api_core::mpms11_3_4::scenario4;
+use api_core::mpms11_3_4::{ctpl_to_base, scenario4};
 
 #[test]
 fn section_6_5_example() {
@@ -41,4 +41,19 @@ fn table_c6_sample_cases() {
         let got = 1000.0 * s.factors.ctpl;
         assert!((got - v60).abs() < 5e-6, "caso {n}: {got} vs {v60}");
     }
+}
+
+#[test]
+fn section_5_3_other_bases() {
+    // 99,926 m³ a 57 °F y 30 psig, BOB de 781 kg/m³, φ = 0,492, ρ60 de la mezcla 783,368.
+    let (obs, b15) = ctpl_to_base(0.492, 781.0, 57.0, 30.0, 59.0).unwrap();
+    assert!((obs.ctpl - 1.0021125).abs() < 5e-8, "{}", obs.ctpl);
+    assert!((b15 - 1.0006388).abs() < 5e-8, "{b15}");
+    assert!((99.926 * obs.ctpl / b15 - 100.073).abs() < 5e-4);
+    // La norma imprime ρ15 = 779,358, el mismo valor que a 20 °C: errata; Ec. 10 da 783,868.
+    assert!((783.368 * b15 - 783.868).abs() < 5e-4);
+    let (_, b20) = ctpl_to_base(0.492, 781.0, 57.0, 30.0, 68.0).unwrap();
+    assert!((b20 - 0.994881).abs() < 5e-7, "{b20}");
+    assert!((99.926 * obs.ctpl / b20 - 100.652).abs() < 5e-4);
+    assert!((783.368 * b20 - 779.358).abs() < 5e-4);
 }

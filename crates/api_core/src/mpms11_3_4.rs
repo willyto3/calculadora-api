@@ -108,6 +108,23 @@ pub fn blend_factors(phi: f64, rho60_bob: f64, t_f: f64, p_psig: f64) -> Result<
     })
 }
 
+/// CTPL de la mezcla de t y P a otra base (§5.3, Ec. 9): CTPL(obs → 60 °F) dividido entre
+/// CTPL(base → 60 °F). `base_f` es la temperatura de la base en °F (60, 59 o 68).
+pub fn ctpl_to_base(
+    phi: f64,
+    rho60_bob: f64,
+    t_f: f64,
+    p_psig: f64,
+    base_f: f64,
+) -> Result<(BlendFactors, f64)> {
+    let obs = blend_factors(phi, rho60_bob, t_f, p_psig)?;
+    if (base_f - 60.0).abs() < 1e-9 {
+        return Ok((obs, 1.0));
+    }
+    let base = blend_factors(phi, rho60_bob, base_f, 0.0)?;
+    Ok((obs, base.ctpl))
+}
+
 /// Una vuelta del escenario 4 (Tabla 9).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Scenario4Step {
