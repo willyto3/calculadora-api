@@ -192,6 +192,17 @@ const JS_GET_LANG: &str = "let l = null; try { l = localStorage.getItem('lang');
      return l || navigator.language || 'es';";
 
 fn main() {
+    // En la web, Dioxus usa por omisión `WebHistory`, que al arrancar reemplaza el estado del
+    // historial por la posición de desplazamiento y borra la pantalla que guardamos ahí: al
+    // recargar, la app volvía a Gravedad API. La app no usa el enrutador, así que basta con un
+    // historial en memoria para Dioxus; el del navegador lo maneja la app (`go_to`).
+    #[cfg(all(feature = "web", target_arch = "wasm32"))]
+    {
+        let cfg = dioxus::web::Config::new()
+            .history(std::rc::Rc::new(dioxus::history::MemoryHistory::default()));
+        dioxus::LaunchBuilder::new().with_cfg(cfg).launch(App);
+    }
+    #[cfg(not(all(feature = "web", target_arch = "wasm32")))]
     dioxus::launch(App);
 }
 
