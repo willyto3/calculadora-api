@@ -71,12 +71,23 @@ async function device(width, height, phone) {
       : [{ name: 'pointer', value: 'fine' }, { name: 'hover', value: 'hover' }],
   });
 }
+const ORDER = ['api', 'vcf', 'linea', 'conversiones', 'tanque', 'agua-etanol'];
+const titleVisible = `(() => { const h = document.getElementById('pantalla-titulo'); return !!(h && h.offsetParent); })()`;
 async function open(query, lang = 'es', zoom = 100) {
-  await send('Page.navigate', { url: url + query });
+  await send('Page.navigate', { url });
   await waitFor(`document.readyState === 'complete'`, 'la página carga');
   await ev(`localStorage.setItem('lang', '${lang}'); sessionStorage.clear(); true`);
   await send('Page.navigate', { url: url + query });
-  await waitFor(`(() => { const h = document.getElementById('pantalla-titulo'); return !!(h && h.offsetParent); })()`, `abre ${query}`);
+  try {
+    await waitFor(titleVisible, `abre ${query}`, 8000);
+  } catch {
+    // Si el enlace no abre la pantalla, se entra por la tarjeta del inicio o la pestaña.
+    const i = ORDER.indexOf(new URLSearchParams(query).get('pantalla'));
+    await send('Page.navigate', { url });
+    await waitFor(`document.querySelectorAll('.home-card, .mod-tab').length > 0`, 'la app abre');
+    await ev(`(() => { const b = [...document.querySelectorAll('.home-card, .mod-tab')].filter((x) => x.offsetParent); b[${i}]?.click(); return true; })()`);
+    await waitFor(titleVisible, `abre ${query} desde el inicio`);
+  }
   if (zoom !== 100) await ev(`document.documentElement.style.fontSize = '${zoom}%'; true`);
   await sleep(600);
 }
