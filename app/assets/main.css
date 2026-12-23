@@ -453,7 +453,11 @@ p.error {
   dl { row-gap: var(--space-1); }
   details { margin-top: var(--space-2); }
   .big .value { font-size: 2.25rem; }
-  .unit { display: grid; grid-template-columns: minmax(0, 1fr) 6.5rem; gap: var(--space-2); }
+  /* Valor y unidad en una fila: la unidad toma el ancho de su opción más larga (no se corta
+     «°API @ 60 °F» ni «×10⁻⁶ 1/°C») y, si no cabe junto al valor, baja a su propia fila. */
+  .unit { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 var(--space-2); }
+  .unit > input[type=text] { flex: 1 1 7rem; width: auto; min-width: 0; }
+  .unit > select { flex: 0 0 auto; width: auto; max-width: 100%; }
   /* Desplegables: título y «15 °C · 20 °C» u «opcional» en la misma línea. */
   details summary { padding-block: var(--space-1); }
   .disc-text { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); }
