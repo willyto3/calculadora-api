@@ -210,7 +210,7 @@ jobs:
       # Teléfono de 390 × 759: dónde quedan la lectura y el resultado, barra del resultado y
       # desplegables sin texto cortado (informativo, no falla; las capturas quedan con las demás).
       - name: Medir la vista compacta
-        run: node tools/medir_compacto.mjs http://localhost:8080/ dist/web/capturas || true
+        run: node tools/medir_compacto.mjs http://localhost:8080/ dist/web/capturas https://willyto3.github.io/calculadora-api/ || true
       # Tamaño del WASM y tiempo de carga con red lenta (informativo, no falla).
       - name: Medir la carga con red lenta
         run: node tools/medir_carga.mjs dist/web/public || true

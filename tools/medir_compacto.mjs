@@ -6,7 +6,9 @@
 import { spawn } from 'node:child_process';
 import { writeFileSync, mkdirSync } from 'node:fs';
 
-const url = process.argv[2] || 'http://localhost:8080/';
+let url = process.argv[2] || 'http://localhost:8080/';
+// Opcional: la web publicada, para medir el «antes» con la misma herramienta.
+const baseline = process.argv[4];
 const out = process.argv[3] || 'capturas-compacto';
 mkdirSync(out, { recursive: true });
 const port = 9334;
@@ -98,7 +100,7 @@ const bottom = (sel) => ev(`(() => { const e = [...document.querySelectorAll('${
 const report = [];
 const log = (s) => { console.log(s); report.push(s); };
 
-async function phoneScreens() {
+async function phoneScreens(tag = '') {
   await device(390, 759, true);
   for (const [name, query, readSel, valueSel] of [
     ['api', '?pantalla=api', '.g-read input', '.results .big .value'],
@@ -109,11 +111,11 @@ async function phoneScreens() {
     const value = await bottom(valueSel);
     const total = await ev('document.scrollingElement.scrollHeight');
     const seen = (v) => (v != null && v <= 759 ? 'se ve' : 'no se ve');
-    log(`390 × 759 ${name}: lectura termina en ${read} px (${seen(read)}), cifra del resultado en ${value} px (${seen(value)}), alto total ${total} px`);
-    await shot(`compacto-390-${name}`);
+    log(`${tag}390 × 759 ${name}: lectura termina en ${read} px (${seen(read)}), cifra del resultado en ${value} px (${seen(value)}), alto total ${total} px`);
+    await shot(`${tag}compacto-390-${name}`);
     await ev('window.scrollTo(0, document.scrollingElement.scrollHeight); true');
     await sleep(300);
-    await shot(`compacto-390-${name}-abajo`);
+    await shot(`${tag}compacto-390-${name}-abajo`);
   }
   // Barra del resultado: con las correcciones abiertas la cifra queda fuera de la vista.
   await open('?pantalla=api');
@@ -121,12 +123,12 @@ async function phoneScreens() {
   await ev('window.scrollTo(0, 1); window.scrollTo(0, 0); true');
   await sleep(600);
   const bar = await ev(`!!document.querySelector('.result-bar')`);
-  log(`Barra del resultado con correcciones abiertas: ${bar ? 'se ve' : 'no aparece'}`);
-  await shot('barra-plegada');
+  log(`${tag}Barra del resultado con correcciones abiertas: ${bar ? 'se ve' : 'no aparece'}`);
+  await shot(`${tag}barra-plegada`);
   if (await ev(`(() => { const b = document.querySelector('.rb-toggle'); if (b) { b.click(); return true; } return false; })()`)) {
     await sleep(400);
     log(`Barra abierta: ${await ev(`document.querySelector('.result-bar')?.innerText.replace(/\\s+/g, ' ')`)}`);
-    await shot('barra-abierta');
+    await shot(`${tag}barra-abierta`);
   }
 }
 
@@ -168,6 +170,12 @@ async function selectsFit() {
 
 let failed = false;
 try {
+  if (baseline) {
+    const here = url;
+    url = baseline;
+    await phoneScreens('antes-').catch((e) => log(`antes: ${e.message}`));
+    url = here;
+  }
   await phoneScreens();
   await selectsFit();
 } catch (e) {
