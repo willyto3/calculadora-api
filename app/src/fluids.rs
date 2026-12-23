@@ -398,7 +398,7 @@ pub fn water_rows(lang: Lang, f: &FluidsForm, r: &Water) -> Vec<Row> {
             3,
         ),
         row(lang, "CTL", r.ctl, 6, r.ctl_raw, 9),
-        row(lang, "F (1/kPa)", r.f, 12, r.f, 15),
+        row(lang, "F (×10⁻⁷ 1/kPa)", r.f * 1e7, 5, r.f * 1e7, 8),
         row(lang, "CPL", r.cpl, 6, r.cpl_raw, 9),
         row(lang, "CTPL", r.ctpl, 6, r.ctpl_raw, 9),
         row(
@@ -650,9 +650,9 @@ pub fn water_steps(lang: Lang, f: &FluidsForm, r: &Water) -> Vec<Step> {
             c.st_f,
             "MPMS 11.4.1 Ec. 7 (§6.4)",
             format!("t = {} °C", n(lang, format!("{:.2}", r.t_c))),
-            r.f,
-            15,
-            "1/kPa",
+            r.f * 1e7,
+            8,
+            "×10⁻⁷ 1/kPa",
         ),
         step(
             c.st_cpl,
