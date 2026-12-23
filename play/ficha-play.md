@@ -14,7 +14,7 @@ Textos y archivos para crear la app en Play Console. Revisa y ajusta antes de pe
 
 ## Descripción breve (máx. 80)
 
-Gravedad API, VCF, conversiones y tanques con ASTM D1298 y API MPMS.
+Gravedad API, VCF, tanques, agua y etanol con ASTM D1298 y API MPMS.
 
 ## Descripción completa
 
@@ -22,7 +22,7 @@ Calculadora para la medición de hidrocarburos líquidos (crudo, productos refin
 lubricantes), pensada para el laboratorio y el campo. Cada resultado trae sus pasos, con la
 sección de la norma, para comprobarlo.
 
-Cinco calculadoras:
+Seis calculadoras:
 • Gravedad API: lectura de hidrómetro de vidrio con ASTM D1298 (API MPMS 9.1), sección 10,
   con certificados, menisco, promedio de temperaturas y corrección del vidrio, llevada a
   60 °F, 15 °C o 20 °C.
@@ -32,6 +32,8 @@ Cinco calculadoras:
 • Conversiones: unidades de API MPMS 11.1, escala IPTS-68, y masa y volumen con API MPMS 11.5.
 • Tanque: tanque en tierra con API MPMS 12.1.1, de la tabla de aforo al volumen neto y al
   peso o la masa.
+• Agua y etanol: densidad y CTPL del agua con API MPMS 11.4.1 (y el CTDW de probadores),
+  etanol combustible con API MPMS 11.3.3 y mezclas de gasolina y etanol con API MPMS 11.3.4.
 
 Funciona sin conexión a internet y no pide registro.
 

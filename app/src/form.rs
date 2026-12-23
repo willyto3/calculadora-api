@@ -211,16 +211,19 @@ pub enum Screen {
     Conv,
     /// Cantidades estáticas en un tanque en tierra (MPMS 12.1.1).
     Tank,
+    /// Agua (MPMS 11.4.1), etanol combustible (11.3.3) y mezclas gasolina-etanol (11.3.4).
+    Fluids,
 }
 
 impl Screen {
     /// Las calculadoras, en el orden de las pestañas y de las tarjetas del inicio.
-    pub const ALL: [Screen; 5] = [
+    pub const ALL: [Screen; 6] = [
         Screen::Api,
         Screen::Vcf,
         Screen::Line,
         Screen::Conv,
         Screen::Tank,
+        Screen::Fluids,
     ];
 
     pub fn key(self) -> &'static str {
@@ -231,6 +234,7 @@ impl Screen {
             Screen::Line => "linea",
             Screen::Conv => "conversiones",
             Screen::Tank => "tanque",
+            Screen::Fluids => "agua-etanol",
         }
     }
 

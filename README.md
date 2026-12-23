@@ -1,7 +1,7 @@
 # Calculadora API
 
 Calculadora de medición de hidrocarburos líquidos de Black Dog Solutions: gravedad API,
-densidad a la base, factor de corrección de volumen (VCF), conversiones y tanques. Para trabajar en el repo, empieza por la
+densidad a la base, factor de corrección de volumen (VCF), conversiones, tanques, agua y etanol. Para trabajar en el repo, empieza por la
 [guía del repo](./GUIA-DEL-REPO.md). Todo en Rust: un núcleo de cálculo sin interfaz (`api_core`) y una app
 en [Dioxus 0.7](https://dioxuslabs.com) que compila para **web (WASM)** y **Android**.
 
@@ -9,7 +9,7 @@ en [Dioxus 0.7](https://dioxuslabs.com) que compila para **web (WASM)** y **Andr
 
 Cada calculadora muestra su norma bajo el título: ASTM D1298-24 (API MPMS 9.1) para la lectura
 del hidrómetro, API MPMS 11.1-2004 para el paso a la base y el VCF, API MPMS 11.5 para masa y
-volumen y API MPMS 12.1.1 para tanques. En el inicio del teléfono la línea es general:
+volumen, API MPMS 12.1.1 para tanques y API MPMS 11.4.1, 11.3.3 y 11.3.4 para agua y etanol. En el inicio del teléfono la línea es general:
 «Medición de hidrocarburos líquidos».
 
 | Operación | Norma y sección |
@@ -24,12 +24,16 @@ volumen y API MPMS 12.1.1 para tanques. En el inicio del teléfono la línea es 
 | Paso ITS-90 → IPTS-68 y redondeo mitad al par | API MPMS 11.1-2004 §11.1.5.3 y §11.1.5.4 |
 | Densidad, masa y volumen a 60 °F y 15 °C | API MPMS 11.5.1, 11.5.2 y 11.5.3 (2009) |
 | Tanque en tierra: TOV → GOV → GSV → NSV → peso o masa, con CTSh y techo flotante | API MPMS 12.1.1 (2019) §9 a §14 |
+| Agua: densidad, CTL, CPL, CTPL y CTDW | API MPMS 11.4.1 (2018) §6 y Tabla 2 |
+| Etanol combustible desnaturalizado: CTL, CPL y CTPL | API MPMS 11.3.3 (2019) §4 y Anexo E |
+| Mezclas de gasolina y etanol: α y volumen en exceso, CTPL, escenario 4 | API MPMS 11.3.4 (2019) §5 y §6.5 |
 
 Grupos: crudo (tablas A), productos refinados (tablas B, subgrupo por densidad), lubricantes
 (tablas D). El núcleo también acepta α60 dado (aplicaciones especiales, tablas C), aunque la
 interfaz todavía no lo expone.
 
-**No cubre:** GLP y LGN (MPMS 11.2.4) ni buques de MPMS 12.1.1 (trimado y escora).
+**No cubre:** GLP y LGN (MPMS 11.2.4), buques de MPMS 12.1.1 (trimado y escora) ni los
+escenarios 1 a 3 de MPMS 11.3.4.
 Fuera de los límites de MPMS 11.1 (−50 a 150 °C, 0 a 1500 psig, rangos de densidad de
 §11.1.2) el cálculo devuelve un error de rango; no extrapola.
 
@@ -65,6 +69,9 @@ calculadora-api/
 │   ├── src/calculator.rs      # operaciones que usa la interfaz
 │   ├── src/mpms11_5.rs        # MPMS 11.5: masa y volumen
 │   ├── src/mpms12_1_1.rs      # MPMS 12.1.1: tanque en tierra
+│   ├── src/mpms11_4_1.rs      # MPMS 11.4.1: agua
+│   ├── src/mpms11_3_3.rs      # MPMS 11.3.3: etanol combustible
+│   ├── src/mpms11_3_4.rs      # MPMS 11.3.4: mezclas de gasolina y etanol
 │   ├── tests/norm_examples.rs # ejemplos publicados en las normas
 │   └── examples/cross_check.rs
 ├── app/                       # interfaz Dioxus (web y Android)
@@ -293,6 +300,38 @@ masa salen del volumen llevado a 15 °C. Enlace: `base` (`60F`, `15C`, `20C`), `
 puntos de las Tablas B.1 y B.2, el Anexo C.2 y tres tanques comparados con `tank_12_1.py`. C.2
 imprime 179 335,26 gal, pero con sus propios datos la cuenta da 179 342,57 gal (−4270,06 bbl): se
 prueba la cuenta correcta.
+
+**Agua y etanol** (`?pantalla=agua-etanol`): tres modos en una pantalla, con la base (60 °F,
+15 °C o 20 °C), la temperatura, la presión manométrica y el volumen observado en común.
+
+- **Agua** (API MPMS 11.4.1-2018): densidad a t (Ec. 1, Patterson y Morris), densidad de
+  referencia de la Tabla 1, CTL, F y CPL (Ec. 7, Tanaka), CTPL, densidad a t y P y volumen a la
+  base; o el CTDW de una calibración con agua (Ec. 12). Con la discriminación de la Tabla 2:
+  temperatura a 0,05 °C, Δp a 1 kPa, densidades a 0,001 kg/m³ y factores a 6 decimales, con la
+  mitad hacia arriba. Avisa fuera de 1 a 40 °C y por encima de 800 kPa (§6.4).
+- **Etanol** (API MPMS 11.3.3-2019): CTL con MPMS 11.1 como aplicación especial y el α60 del
+  grado (99+ % o 95 a 99 %; con base métrica, el α en 1/°C de la norma), CPL del Anexo E con
+  P0 = 0 manométrica, CTPL a 5 decimales, volumen y densidad.
+- **Mezcla** (API MPMS 11.3.4-2019): con la densidad de la mezcla, escenario 4 (§6.5: la
+  densidad de la gasolina base sale por iteración); o con la densidad de la gasolina base. α en
+  exceso (Ec. 3), α60 de la mezcla (Ec. 4), volumen en exceso (Ec. 5 y 6), Fs proporcional (Ec. 8)
+  y CTPL; otras bases con §5.3. Los escenarios 1 a 3 están en MEJORAS-FUTURAS.md.
+
+Enlace: `modo` (`agua`, `etanol`, `mezcla`), `base`, `t`, `ut` (`C`, `F`), `p`, `up` (`kpa`,
+`psi`, `bar`), `v`, `calc` (`densidad`, `ctdw`), `baro`, `tp`, `tm`, `grado` (`99`, `95`), `d`, `td`
+(`base`, `obs`), `pct`, `de`, `dm` y `conocida` (`mezcla`, `bob`). Pruebas
+(`crates/api_core/tests/mpms11_4_1_examples.rs`, `mpms11_3_3_examples.rs` y
+`mpms11_3_4_examples.rs`): Tabla 1 y ejemplos §8.1 a §8.4 de 11.4.1 con algunas filas del Anexo
+A; ejemplos de §4.1, §4.2 y del Anexo E de 11.3.3; ejemplo de §6.5, el de §5.3 y casos de la Tabla
+C.6 de 11.3.4, más filas de la Tabla B.1.
+
+Erratas que la calculadora corrige:
+- 11.4.1 §8.2 imprime la densidad del probador como 999,500; es 996,500 (el CTDW impreso la usa).
+- 11.3.4 Ec. 6 da el volumen en exceso en porcentaje; los Anexos B y C lo usan como fracción.
+- 11.3.4 Ec. 7 imprime 0,563134 y 1,92284×10⁻³; la Tabla C.6 solo se reproduce con los de
+  11.3.3 (0,562134 y 1,92283×10⁻³), que son los que se usan.
+- 11.3.4 §5.3 imprime ρ15 = 779,358, el mismo valor que a 20 °C; con la Ec. 10 da 783,868.
+- 11.3.3 Anexo E imprime una vez el CPL como 1,00518 (es 1,005518) y «100000» por 10 000 gal.
 
 ### Publicación en GitHub Pages
 

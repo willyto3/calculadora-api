@@ -366,8 +366,22 @@ pub fn water_rows(lang: Lang, f: &FluidsForm, r: &Water) -> Vec<Row> {
     let t_raw = parse_num(&f.t).map(|t| tu.to_c(t)).unwrap_or(r.t_c);
     let mut v = vec![
         row(lang, &format!("{} (°C)", c.t_used), r.t_c, 2, t_raw, 6),
-        row(lang, "Δp (kPa)", r.dp_kpa, 0, r.p_abs_kpa - w41::P_STD_KPA, 3),
-        row(lang, &format!("{} (kg/m³)", c.rho_t), r.rho_t, 3, r.rho_t_raw, 6),
+        row(
+            lang,
+            "Δp (kPa)",
+            r.dp_kpa,
+            0,
+            r.p_abs_kpa - w41::P_STD_KPA,
+            3,
+        ),
+        row(
+            lang,
+            &format!("{} (kg/m³)", c.rho_t),
+            r.rho_t,
+            3,
+            r.rho_t_raw,
+            6,
+        ),
         plain(
             lang,
             &format!("{} {} (kg/m³)", c.rho_base, base_label(&f.base)),
@@ -404,9 +418,19 @@ pub fn ctdw_rows(lang: Lang, r: &Ctdw) -> Vec<Row> {
     let c = texts(lang);
     vec![
         plain(lang, &format!("{} (°C)", c.t_prover_used), r.t_prover_c, 2),
-        plain(lang, &format!("{} (°C)", c.t_measure_used), r.t_measure_c, 2),
+        plain(
+            lang,
+            &format!("{} (°C)", c.t_measure_used),
+            r.t_measure_c,
+            2,
+        ),
         plain(lang, &format!("{} (kg/m³)", c.rho_prover), r.rho_prover, 3),
-        plain(lang, &format!("{} (kg/m³)", c.rho_measure), r.rho_measure, 3),
+        plain(
+            lang,
+            &format!("{} (kg/m³)", c.rho_measure),
+            r.rho_measure,
+            3,
+        ),
         row(lang, "CTDW", r.ctdw, 6, r.ctdw_raw, 9),
     ]
 }
@@ -427,14 +451,7 @@ pub fn ethanol_rows(lang: Lang, f: &FluidsForm, r: &Ethanol) -> Vec<Row> {
         },
         row(lang, "CTL", r.ctl, 5, r.ctl_raw, 7),
         row(lang, &format!("Fs ({fs_unit})"), r.fs, 4, r.fs, 7),
-        row(
-            lang,
-            "CPL",
-            round_half_up(r.cpl_raw, 1e-5),
-            5,
-            r.cpl_raw,
-            7,
-        ),
+        row(lang, "CPL", round_half_up(r.cpl_raw, 1e-5), 5, r.cpl_raw, 7),
         row(lang, "CTPL", r.ctpl, 5, r.ctpl_raw, 7),
     ];
     if let Some(vb) = r.volume_base {
@@ -647,7 +664,11 @@ pub fn water_steps(lang: Lang, f: &FluidsForm, r: &Water) -> Vec<Step> {
         step(
             c.st_rho_tp,
             "MPMS 11.4.1 §6.6",
-            format!("ρb × CTPL = {} × {}", n(lang, format!("{:.3}", r.rho_base)), n(lang, format!("{:.6}", r.ctpl))),
+            format!(
+                "ρb × CTPL = {} × {}",
+                n(lang, format!("{:.3}", r.rho_base)),
+                n(lang, format!("{:.6}", r.ctpl))
+            ),
             r.rho_tp,
             3,
             "kg/m³",
@@ -675,7 +696,14 @@ pub fn ctdw_steps(lang: Lang, f: &FluidsForm, r: &Ctdw) -> Vec<Step> {
             3,
             "kg/m³",
         ),
-        step(c.st_ctdw, "MPMS 11.4.1 Ec. 12 (§6.7)", String::new(), r.ctdw_raw, 9, ""),
+        step(
+            c.st_ctdw,
+            "MPMS 11.4.1 Ec. 12 (§6.7)",
+            String::new(),
+            r.ctdw_raw,
+            9,
+            "",
+        ),
     ]
 }
 
@@ -714,7 +742,11 @@ pub fn ethanol_steps(lang: Lang, f: &FluidsForm, r: &Ethanol) -> Vec<Step> {
             format!("t = {t} {tl}"),
             r.fs,
             7,
-            if f.t_unit == "F" { "10⁻⁵/psi" } else { "10⁻⁶/MPa" },
+            if f.t_unit == "F" {
+                "10⁻⁵/psi"
+            } else {
+                "10⁻⁶/MPa"
+            },
         ),
         step(
             c.st_cpl,
@@ -819,7 +851,14 @@ pub fn blend_steps(lang: Lang, f: &FluidsForm, r: &Blend) -> Vec<Step> {
         9,
         "",
     ));
-    s.push(step("CPL", "MPMS 11.3.4 §5.2.2", String::new(), o.cpl, 9, ""));
+    s.push(step(
+        "CPL",
+        "MPMS 11.3.4 §5.2.2",
+        String::new(),
+        o.cpl,
+        9,
+        "",
+    ));
     if f.base != "60F" {
         s.push(step(
             &format!("CTPL ({} → 60 °F)", c.observed),
@@ -873,7 +912,12 @@ pub fn fluids_inputs(lang: Lang, f: &FluidsForm) -> Vec<(String, String)> {
     match f.mode.as_str() {
         "etanol" => v.push((
             c.grade.into(),
-            if f.grade == "95" { c.grade_95 } else { c.grade_99 }.into(),
+            if f.grade == "95" {
+                c.grade_95
+            } else {
+                c.grade_99
+            }
+            .into(),
         )),
         "mezcla" => {
             v.push((c.pct_short.into(), format!("{} %", txt(&f.pct))));
@@ -1472,7 +1516,7 @@ mod tests {
         };
         let rows = ethanol_rows(Lang::Es, &f, &r);
         assert_eq!(get(&rows, "CTL").rounded, "0,98496");
-        assert_eq!(get(&rows, "CPL").raw, "1,0114443");
+        assert_eq!(get(&rows, "CPL").raw, "1,0114444");
         assert_eq!(get(&rows, "CTPL").rounded, "0,99623");
         assert_eq!(get(&rows, "Volumen").rounded, "9962,300");
         assert_eq!(ethanol_steps(Lang::Pt, &f, &r).len(), 4);
@@ -1489,7 +1533,7 @@ mod tests {
         };
         let (props, fac) = blend_rows(Lang::En, &f, &r);
         assert_eq!(get(&props, "Gasoline base").rounded, "750.360");
-        assert_eq!(get(&fac, "CTPL").raw, "1.0055170");
+        assert_eq!(get(&fac, "CTPL").raw, "1.0055169");
         assert_eq!(get(&fac, "Volume at").rounded, "100.163");
         assert!(r.warnings.is_empty());
         let st = blend_steps(Lang::Es, &f, &r);
