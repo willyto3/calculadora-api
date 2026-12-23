@@ -196,6 +196,9 @@ pub struct Tr {
     pub api_from_rho60: &'static str,
     pub result_bar: &'static str,
     pub see_result: &'static str,
+    /// Botón de la barra del resultado que la abre o la pliega.
+    pub bar_more: &'static str,
+    pub bar_less: &'static str,
     pub empty_hint: &'static str,
     pub t_used: &'static str,
     pub dr60: &'static str,
@@ -275,6 +278,8 @@ pub static ES: Tr = Tr {
     link_problem: "Este enlace trae datos que no se pueden usar. Revisa y escribe en el formulario",
     result_bar: "Resultado",
     see_result: "Ver el resultado completo",
+    bar_more: "Ver más",
+    bar_less: "Ver menos",
     empty_hint: "Selecciona el tipo de lectura e ingresa la lectura y la temperatura inicial para ver el resultado.",
     t_used: "Temperatura usada (corregida y promediada)",
     dr60: "Densidad relativa 60/60 °F",
@@ -425,6 +430,8 @@ pub static EN: Tr = Tr {
     link_problem: "This link has data that cannot be used. Check and enter in the form",
     result_bar: "Result",
     see_result: "See the full result",
+    bar_more: "Show more",
+    bar_less: "Show less",
     empty_hint: "Choose the reading type and enter the reading and the initial temperature to see the result.",
     t_used: "Temperature used (corrected and averaged)",
     dr60: "Relative density 60/60 °F",
@@ -575,6 +582,8 @@ pub static PT: Tr = Tr {
     link_problem: "Este link traz dados que não podem ser usados. Confira e digite no formulário",
     result_bar: "Resultado",
     see_result: "Ver o resultado completo",
+    bar_more: "Ver mais",
+    bar_less: "Ver menos",
     empty_hint: "Escolha o tipo de leitura e informe a leitura e a temperatura inicial para ver o resultado.",
     t_used: "Temperatura usada (corrigida e com média)",
     dr60: "Densidade relativa 60/60 °F",
@@ -683,16 +692,20 @@ pub static PT: Tr = Tr {
 };
 
 pub fn kind_label(lang: Lang, k: ReadingKind) -> &'static str {
+    // Cortos para que quepan junto al grupo; la DR es siempre 60/60 °F (va en «Lectura»).
     match (lang, k) {
-        (Lang::Es, _) => k.label(),
+        (Lang::Es, ReadingKind::Api) => "Gravedad API (°API)",
+        (Lang::Es, ReadingKind::RelativeDensity) => "Densidad relativa",
+        (Lang::Es, ReadingKind::Density15) => "kg/m³ (referencia 15 °C)",
+        (Lang::Es, ReadingKind::Density20) => "kg/m³ (referencia 20 °C)",
         (Lang::En, ReadingKind::Api) => "API gravity (°API)",
-        (Lang::En, ReadingKind::RelativeDensity) => "Relative density 60/60 °F",
-        (Lang::En, ReadingKind::Density15) => "Density, kg/m³ (15 °C reference)",
-        (Lang::En, ReadingKind::Density20) => "Density, kg/m³ (20 °C reference)",
+        (Lang::En, ReadingKind::RelativeDensity) => "Relative density",
+        (Lang::En, ReadingKind::Density15) => "kg/m³ (15 °C reference)",
+        (Lang::En, ReadingKind::Density20) => "kg/m³ (20 °C reference)",
         (Lang::Pt, ReadingKind::Api) => "Grau API (°API)",
-        (Lang::Pt, ReadingKind::RelativeDensity) => "Densidade relativa 60/60 °F",
-        (Lang::Pt, ReadingKind::Density15) => "Densidade, kg/m³ (referência 15 °C)",
-        (Lang::Pt, ReadingKind::Density20) => "Densidade, kg/m³ (referência 20 °C)",
+        (Lang::Pt, ReadingKind::RelativeDensity) => "Densidade relativa",
+        (Lang::Pt, ReadingKind::Density15) => "kg/m³ (referência 15 °C)",
+        (Lang::Pt, ReadingKind::Density20) => "kg/m³ (referência 20 °C)",
     }
 }
 
@@ -714,14 +727,14 @@ pub fn group_label(lang: Lang, g: Group) -> &'static str {
 pub fn group_option(lang: Lang, g: Group, table: Option<&str>) -> String {
     let name = match (lang, g) {
         (Lang::Es, Group::Crude) => "Crudo",
-        (Lang::Es, Group::Product) => "Productos refinados",
-        (Lang::Es, Group::Lubricant) => "Aceites lubricantes",
-        (Lang::En, Group::Crude) => "Crude oil",
-        (Lang::En, Group::Product) => "Refined products",
-        (Lang::En, Group::Lubricant) => "Lubricating oils",
-        (Lang::Pt, Group::Crude) => "Petróleo bruto",
-        (Lang::Pt, Group::Product) => "Produtos refinados",
-        (Lang::Pt, Group::Lubricant) => "Óleos lubrificantes",
+        (Lang::Es, Group::Product) => "Productos",
+        (Lang::Es, Group::Lubricant) => "Lubricantes",
+        (Lang::En, Group::Crude) => "Crude",
+        (Lang::En, Group::Product) => "Products",
+        (Lang::En, Group::Lubricant) => "Lubricants",
+        (Lang::Pt, Group::Crude) => "Petróleo",
+        (Lang::Pt, Group::Product) => "Produtos",
+        (Lang::Pt, Group::Lubricant) => "Lubrificantes",
     };
     // Sin tabla para la combinación, solo el nombre del grupo.
     let Some(tb) = table else {
@@ -739,17 +752,17 @@ pub fn group_option(lang: Lang, g: Group, table: Option<&str>) -> String {
 pub fn base_kind_label(lang: Lang, k: BaseKind) -> &'static str {
     match (lang, k) {
         (Lang::Es, BaseKind::Api60) => "°API a 60 °F",
-        (Lang::Es, BaseKind::Rd60) => "Densidad relativa 60/60 °F",
+        (Lang::Es, BaseKind::Rd60) => "DR 60/60 °F",
         (Lang::Es, BaseKind::D60) => "kg/m³ a 60 °F",
         (Lang::Es, BaseKind::D15) => "kg/m³ a 15 °C",
         (Lang::Es, BaseKind::D20) => "kg/m³ a 20 °C",
         (Lang::En, BaseKind::Api60) => "°API at 60 °F",
-        (Lang::En, BaseKind::Rd60) => "Relative density 60/60 °F",
+        (Lang::En, BaseKind::Rd60) => "RD 60/60 °F",
         (Lang::En, BaseKind::D60) => "kg/m³ at 60 °F",
         (Lang::En, BaseKind::D15) => "kg/m³ at 15 °C",
         (Lang::En, BaseKind::D20) => "kg/m³ at 20 °C",
         (Lang::Pt, BaseKind::Api60) => "°API a 60 °F",
-        (Lang::Pt, BaseKind::Rd60) => "Densidade relativa 60/60 °F",
+        (Lang::Pt, BaseKind::Rd60) => "DR 60/60 °F",
         (Lang::Pt, BaseKind::D60) => "kg/m³ a 60 °F",
         (Lang::Pt, BaseKind::D15) => "kg/m³ a 15 °C",
         (Lang::Pt, BaseKind::D20) => "kg/m³ a 20 °C",
@@ -1064,13 +1077,10 @@ mod tests {
     fn group_option_without_table_is_the_plain_name() {
         use super::*;
         assert_eq!(group_option(Lang::Es, Group::Crude, None), "Crudo");
-        assert_eq!(
-            group_option(Lang::En, Group::Product, None),
-            "Refined products"
-        );
+        assert_eq!(group_option(Lang::En, Group::Product, None), "Products");
         assert_eq!(
             group_option(Lang::Pt, Group::Lubricant, Some("6D")),
-            "Óleos lubrificantes (tabela 6D)"
+            "Lubrificantes (tabela 6D)"
         );
     }
 

@@ -375,6 +375,8 @@ pub fn App() -> Element {
     // La barra fija aparece solo cuando la cifra del resultado no se ve en pantalla y no
     // hay un campo con el teclado abierto.
     let mut result_hidden = use_signal(|| false);
+    // Barra del resultado abierta (también muestra la DR 60/60 °F).
+    let mut bar_open = use_signal(|| false);
     use_future(move || async move {
         let mut ev = document::eval(JS_WATCH_RESULT);
         while let Ok(hidden) = ev.recv::<bool>().await {
@@ -497,18 +499,39 @@ pub fn App() -> Element {
         }
         main { class: if at_home { "app at-home" } else { "app" }, hidden: help_open(),
             if let (true, false, true, Ok(r)) = (shows_api, incomplete, result_hidden(), &result) {
-                button {
-                    r#type: "button",
-                    class: "result-bar",
-                    aria_label: "{t.see_result}: {n(l, form::fmt_api(r.api60))} °API {t.at_word} 60 °F",
-                    onclick: move |_| {
-                        document::eval(JS_GO_RESULT);
-                    },
-                    span { class: "rb-text",
-                        span { class: "rb-label", "{t.result_bar}" }
-                        span { class: "rb-value", "{n(l, form::fmt_api(r.api60))}" span { class: "rb-unit", " °API @ 60 °F" } }
+                div { class: "result-bar",
+                    div { class: "rb-main",
+                        button {
+                            r#type: "button",
+                            class: "rb-go",
+                            aria_label: "{t.see_result}: {n(l, form::fmt_api(r.api60))} °API {t.at_word} 60 °F",
+                            onclick: move |_| {
+                                document::eval(JS_GO_RESULT);
+                            },
+                            span { class: "rb-text",
+                                span { class: "rb-label", "{t.result_bar}" }
+                                span { class: "rb-value", "{n(l, form::fmt_api(r.api60))}" span { class: "rb-unit", " °API @ 60 °F" } }
+                            }
+                        }
+                        // Abierta: además del °API, la densidad relativa 60/60 °F, la misma del
+                        // resultado (ρ60 / 999,016 kg/m³; D1298-24 §10.4, paso 4b).
+                        if bar_open() {
+                            div { id: "barra-mas", class: "rb-more",
+                                span { class: "rb-more-label", "{t.dr60}" }
+                                span { class: "rb-more-value", "{n(l, form::fmt_dr(r.dr60))}" }
+                            }
+                        }
                     }
-                    span { class: "chevron", aria_hidden: "true", dangerous_inner_html: CHEVRON_ICON }
+                    button {
+                        r#type: "button",
+                        class: "rb-toggle",
+                        aria_expanded: bar_open(),
+                        aria_controls: "barra-mas",
+                        aria_label: if bar_open() { t.bar_less } else { t.bar_more },
+                        title: if bar_open() { t.bar_less } else { t.bar_more },
+                        onclick: move |_| bar_open.toggle(),
+                        span { class: "chevron", aria_hidden: "true", dangerous_inner_html: CHEVRON_ICON }
+                    }
                 }
             }
             header { class: "top",
@@ -596,6 +619,11 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
         ReadingKind::RelativeDensity => t.rd,
         ReadingKind::Density15 | ReadingKind::Density20 => "kg/m³",
     };
+    // La DR de los hidrómetros es siempre 60/60 °F: se dice junto a la lectura.
+    let read_hint = match kind {
+        ReadingKind::RelativeDensity => format!("{} 60/60 °F", t.rd),
+        _ => unit_hint.to_string(),
+    };
     let t_hint = if f.t_unit == "C" { "°C" } else { "°F" };
     // Diferencia entre la temperatura inicial y la final, si pasa el límite de D1298 §9.
     let spread = f
@@ -611,29 +639,33 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
     rsx! {
         section { class: "card",
             h2 { id: "pantalla-titulo", tabindex: "-1", "{t.sec1}" }
-            label { "{t.kind}"
-                select {
-                    value: "{f.kind}",
-                    onchange: move |e| obs.write().set_kind(&e.value()),
-                    for k in ReadingKind::ALL {
-                        option { value: form::kind_key(k), selected: k == kind, "{i18n::kind_label(lang, k)}" }
+            // Tipo de lectura y grupo en la misma fila cuando el texto cabe (lo decide el CSS).
+            div { class: "pair",
+                label { "{t.kind}"
+                    select {
+                        value: "{f.kind}",
+                        onchange: move |e| obs.write().set_kind(&e.value()),
+                        for k in ReadingKind::ALL {
+                            option { value: form::kind_key(k), selected: k == kind, "{i18n::kind_label(lang, k)}" }
+                        }
                     }
                 }
-            }
-            label { "{t.group}"
-                select {
-                    value: "{f.group}",
-                    onchange: move |e| obs.write().group = e.value(),
-                    for g in Group::ALL {
-                        option { value: form::group_key(g), selected: form::group_key(g) == f.group,
-                            "{i18n::group_option(lang, g, Some(&form::table_api(kind, g)))}"
+                label { "{t.group}"
+                    select {
+                        value: "{f.group}",
+                        onchange: move |e| obs.write().group = e.value(),
+                        for g in Group::ALL {
+                            option { value: form::group_key(g), selected: form::group_key(g) == f.group,
+                                "{i18n::group_option(lang, g, Some(&form::table_api(kind, g)))}"
+                            }
                         }
                     }
                 }
             }
-            // Cuadrícula 3 × 2: lectura (2 filas) | temperatura inicial y final | unidad (2 filas).
+            // Cuadrícula: lectura (2 filas) | temperatura inicial y final | unidad (2 filas). En el
+            // teléfono: la lectura a lo ancho y debajo las dos temperaturas con °F/°C al lado.
             div { class: "obs-grid",
-                label { class: "g-read", "{t.reading} ({unit_hint})"
+                label { class: "g-read", "{t.reading} ({read_hint})"
                     input {
                         class: "big-input",
                         r#type: "text",
@@ -642,7 +674,7 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                         oninput: move |e| obs.write().value = e.value(),
                     }
                 }
-                label { class: "g-t1", "{t.t_initial} ({t_hint})"
+                label { class: "g-t1", span { "{t.t_initial}" span { class: "t-unit", " ({t_hint})" } }
                     input {
                         r#type: "text",
                         inputmode: "decimal",
@@ -650,7 +682,7 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                         oninput: move |e| obs.write().t = e.value(),
                     }
                 }
-                label { class: "g-t2", "{t.t_final} ({t_hint})"
+                label { class: "g-t2", span { "{t.t_final}" span { class: "t-unit", " ({t_hint})" } }
                     input {
                         r#type: "text",
                         inputmode: "decimal",
@@ -661,13 +693,15 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                 }
                 div { class: "g-unit", role: "group", aria_label: "{t.unit_aria}",
                     span { class: "g-unit-label", "{t.unit}" }
-                    for (key , label) in [("F", "°F"), ("C", "°C")] {
-                        button {
-                            r#type: "button",
-                            class: if f.t_unit == key { "unit-btn on" } else { "unit-btn" },
-                            aria_pressed: f.t_unit == key,
-                            onclick: move |_| obs.write().t_unit = key.to_string(),
-                            "{label}"
+                    div { class: "g-unit-btns",
+                        for (key , label) in [("F", "°F"), ("C", "°C")] {
+                            button {
+                                r#type: "button",
+                                class: if f.t_unit == key { "unit-btn on" } else { "unit-btn" },
+                                aria_pressed: f.t_unit == key,
+                                onclick: move |_| obs.write().t_unit = key.to_string(),
+                                "{label}"
+                            }
                         }
                     }
                 }
@@ -676,7 +710,9 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
             // reemplaza la nota del promedio, que dice lo mismo de otra forma.
             match spread {
                 Some(d) => rsx! { p { class: "warn temps-warn", role: "status", "{i18n::spread_warning(lang, d)}" } },
-                None => rsx! { p { class: "hint", "{t.temps_hint}" } },
+                // La nota del promedio solo cuando hay temperatura final.
+                None if !f.t2.trim().is_empty() => rsx! { p { class: "hint", "{t.temps_hint}" } },
+                None => rsx! {},
             }
             // ASTM D1298 es solo para hidrómetro de vidrio: aquí siempre se aplica HYC
             // (§10). El camino sin vidrio queda en el núcleo para la calculadora de
@@ -2527,7 +2563,7 @@ mod tests {
             "Thermometer certificate",
             "Temperature used",
             "Volume correction",
-            "Crude oil (Table 6A)",
+            "Crude (Table 6A)",
             "32.0",
         ] {
             assert!(en.contains(s), "falta «{s}» en inglés");
@@ -2547,7 +2583,7 @@ mod tests {
         for s in [
             "Leitura observada",
             "Certificado do termômetro",
-            "Petróleo bruto (tabela 6A)",
+            "Petróleo (tabela 6A)",
             "Correção de volume",
             "32,0",
             "865,2 kg/m³",
@@ -2690,7 +2726,7 @@ mod tests {
                 [
                     "832.4",
                     "0.98951",
-                    "Crude oil (Table 53A)",
+                    "Crude (Table 53A)",
                     "Table 53A",
                     "D4052",
                 ],
@@ -2700,7 +2736,7 @@ mod tests {
                 [
                     "832,4",
                     "0,98951",
-                    "Petróleo bruto (tabela 53A)",
+                    "Petróleo (tabela 53A)",
                     "Tabela 53A",
                     "D4052",
                 ],
@@ -2791,7 +2827,7 @@ mod tests {
                     "En la escala IPTS-68",
                     "4 decimales (§11.1.5.2)",
                     "Masa y volumen (MPMS 11.5)",
-                    "Productos refinados (tabla 6B)",
+                    "Productos (tabla 6B)",
                     "42783,4818",
                     "0,1303138590",
                 ],
@@ -2807,7 +2843,7 @@ mod tests {
                     "On the IPTS-68 scale",
                     "4 decimals (§11.1.5.2)",
                     "Mass and volume (MPMS 11.5)",
-                    "Refined products (Table 6B)",
+                    "Products (Table 6B)",
                     "42783.4818",
                     "0.1303138590",
                 ],
@@ -2823,7 +2859,7 @@ mod tests {
                     "Na escala IPTS-68",
                     "4 decimais (§11.1.5.2)",
                     "Massa e volume (MPMS 11.5)",
-                    "Produtos refinados (tabela 6B)",
+                    "Produtos (tabela 6B)",
                     "42783,4818",
                     "0,1303138590",
                 ],

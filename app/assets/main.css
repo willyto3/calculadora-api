@@ -33,6 +33,8 @@
   --radius-card: 12px;
   --radius-control: 8px;
   --target: 48px;
+  /* Alto de campos, desplegables y °F/°C: 44 px en pantallas táctiles (mínimo de la guía). */
+  --field: 44px;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   /* Claro u oscuro según el equipo; los controles del formulario siguen el mismo modo. */
@@ -137,13 +139,20 @@ p { text-wrap: pretty; }
 .card {
   background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-card);
   padding: var(--space-4); margin-bottom: var(--space-4);
+  /* Cada tarjeta decide, por su propio ancho, si dos desplegables caben en una fila. */
+  container-type: inline-size;
 }
+/* Tipo de lectura y grupo: en una fila solo si caben sus textos más largos en los tres
+   idiomas (unos 11 em por desplegable); si no, uno debajo del otro. En em, así la letra
+   grande también los apila. */
+.pair { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--space-3); }
+@container (min-width: 29em) { .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .card h2 { font-size: 1.25rem; font-weight: 600; line-height: 1.3; margin: 0 0 var(--space-3); }
 
 /* Campos */
 label { display: block; font-size: 0.875rem; color: var(--muted); margin-bottom: var(--space-3); }
 input[type=text], select {
-  display: block; width: 100%; min-height: var(--target); margin-top: var(--space-1);
+  display: block; width: 100%; min-height: var(--field); margin-top: var(--space-1);
   padding: 0 var(--space-3); font: inherit; font-size: 1rem; line-height: 1.3;
   border: 1px solid var(--control-border); border-radius: var(--radius-control);
   background: var(--bg); color: var(--text);
@@ -151,13 +160,29 @@ input[type=text], select {
 }
 input[type=text]::placeholder { color: var(--muted); opacity: 1; }
 input[type=text]:hover, select:hover { border-color: var(--text); }
-select { cursor: pointer; }
+/* Desplegables: menos relleno a los lados que los campos (la flecha ya deja aire), para que
+   quepan sus textos más largos. */
+select { cursor: pointer; padding: 0 var(--space-1) 0 10px; }
 
 /* Foco visible en teclado y lector de pantalla (3:1 o más) */
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 input[type=text]:focus-visible, select:focus-visible { border-color: var(--focus); }
 
-.row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.row { display: grid; grid-template-columns: 1fr; column-gap: var(--space-3); }
+/* Dos campos por fila si la tarjeta mide 20 em o más (también en un teléfono de 360 px o
+   más); con letra grande o en 320 px, uno debajo del otro. Si una etiqueta ocupa más
+   renglones, los campos de la misma fila quedan alineados abajo. */
+@container (min-width: 20em) { .row:not(:has(select)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Una fila con desplegable (también el de la unidad) necesita más ancho para que su texto
+   no se corte y el valor quede en la misma línea que su unidad. */
+@container (min-width: 29em) { .row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.row > label { display: flex; flex-direction: column; }
+.row > label > input, .row > label > select, .row > label > .unit { margin-top: auto; }
+/* Valor y unidad en una fila: la unidad toma el ancho de su opción más larga (no se corta
+   «°API @ 60 °F» ni «×10⁻⁶ 1/°C») y, si no cabe junto al valor, baja a su propia fila. */
+.unit { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 var(--space-2); }
+.unit > input[type=text] { flex: 1 1 6rem; width: auto; min-width: 0; }
+.unit > select { flex: 0 0 auto; width: auto; max-width: 100%; }
 
 /* Lectura observada: lectura (2 filas) | temperatura inicial y final | unidad (2 filas). */
 .obs-grid {
@@ -173,13 +198,14 @@ input[type=text]:focus-visible, select:focus-visible { border-color: var(--focus
    fila quedan alineados abajo. */
 .g-t1, .g-t2 { display: flex; flex-direction: column; gap: var(--space-1); }
 .g-t1 input, .g-t2 input { margin-top: auto; }
+.g-unit { grid-area: unit; display: flex; flex-direction: column; gap: var(--space-1); font-size: 0.875rem; color: var(--muted); }
+.g-unit-btns { flex: 1; display: flex; flex-direction: column; gap: var(--space-2); }
 .g-read .big-input {
   flex: 1; font-size: 2rem; font-weight: 600; text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.g-unit { grid-area: unit; display: flex; flex-direction: column; gap: var(--space-2); font-size: 0.875rem; color: var(--muted); }
 .unit-btn {
-  flex: 1; min-height: var(--target); font: inherit; font-size: 1.05rem;
+  flex: 1; min-height: var(--field); font: inherit; font-size: 1.05rem;
   border: 1px solid var(--control-border); border-radius: var(--radius-control);
   background: var(--bg); color: var(--text); cursor: pointer;
   transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
@@ -218,21 +244,35 @@ details summary:active { background: var(--border); }
 details[open] > summary .chevron { transform: rotate(180deg); }
 details[open] > summary { margin-bottom: var(--space-2); }
 
-/* Barra fija del resultado: aparece abajo solo cuando la cifra no se ve; al tocarla lleva
-   al resultado. Respeta la barra de navegación del sistema. */
+/* Barra fija del resultado: aparece abajo solo cuando la cifra no se ve. Al tocar la cifra
+   lleva al resultado; el chevron la abre para ver también la densidad relativa 60/60 °F.
+   Respeta la barra de navegación del sistema. */
 .app { padding-bottom: calc(var(--space-12) + 88px + env(safe-area-inset-bottom, 0px)); }
 .result-bar {
   position: fixed; inset-inline: 0; bottom: 0; z-index: 40;
-  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
   width: 100%; min-height: 80px; margin: 0;
   /* Abajo queda espacio para la línea de gestos de Android, que la WebView no informa. */
-  padding: var(--space-2) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
-  font: inherit; text-align: start; color: var(--text); cursor: pointer;
-  background: var(--card); border: none; border-top: 1px solid var(--border);
+  padding: var(--space-2) var(--space-2) calc(var(--space-6) + env(safe-area-inset-bottom, 0px)) var(--space-4);
+  color: var(--text); background: var(--card); border-top: 1px solid var(--border);
   animation: bar-in 200ms var(--ease-out);
 }
-.result-bar:hover { box-shadow: inset 0 0 0 999px var(--hover); }
-.result-bar:active { background: var(--border); }
+.rb-go, .rb-toggle {
+  font: inherit; text-align: start; color: inherit; cursor: pointer;
+  background: transparent; border: none; border-radius: var(--radius-control);
+}
+.rb-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rb-go { display: block; width: 100%; min-height: var(--target); padding: var(--space-1) var(--space-2); margin-inline-start: calc(-1 * var(--space-2)); }
+.rb-toggle { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--target); height: var(--target); padding: 0; }
+@media (hover: hover) { .rb-go:hover, .rb-toggle:hover { background: var(--hover); } }
+.rb-go:active, .rb-toggle:active { background: var(--border); }
+.rb-go:focus-visible, .rb-toggle:focus-visible { outline-offset: -2px; }
+/* Plegada, el chevron apunta arriba (se abre hacia arriba); abierta, abajo. */
+.rb-toggle .chevron { transform: rotate(180deg); }
+.rb-toggle[aria-expanded="true"] .chevron { transform: none; }
+.rb-more { display: flex; padding-inline-end: var(--space-2); flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); margin: 0 0 var(--space-1); }
+.rb-more-label { font-size: 0.875rem; color: var(--muted); }
+.rb-more-value { font-size: 1.25rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
 .rb-text { display: flex; flex-direction: column; min-width: 0; max-width: 1088px; }
 .rb-label { font-size: 0.875rem; color: var(--muted); }
 .rb-value { font-size: 1.5rem; font-weight: 700; line-height: 1.2; color: var(--accent); font-variant-numeric: tabular-nums; }
@@ -313,13 +353,14 @@ p.error {
   .app { padding-inline: var(--space-3); }
   /* Pestañas más juntas para que se vean más; la que no cabe asoma a la derecha. */
   .mod-tab { padding-inline: var(--space-2); }
-  .row { grid-template-columns: 1fr; }
-  /* Lectura a lo ancho, temperaturas en una fila y °F/°C como selector horizontal. */
-  .obs-grid { grid-template-columns: 1fr 1fr; grid-template-areas: "read read" "t1 t2" "unit unit"; }
-  .g-read .big-input { flex: none; min-height: 56px; font-size: 1.75rem; }
-  .g-unit { flex-direction: row; align-items: center; }
-  .g-unit .unit-btn { flex: 1; }
-  .g-unit-label { flex: none; min-width: 4.5rem; }
+  /* Lectura a lo ancho y debajo, en una fila, las dos temperaturas con °F/°C al lado: la
+     unidad se lee como parte de las temperaturas. La unidad de cada etiqueta la dicen los
+     botones de al lado (sigue para el lector de pantalla). */
+  .obs-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: "read read read" "t1 t2 unit"; }
+  .g-unit-btns { flex: none; flex-direction: row; gap: var(--space-1); margin-top: auto; }
+  .g-unit-btns .unit-btn { flex: none; width: 46px; padding: 0; }
+  .t-unit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .g-read .big-input { flex: none; min-height: 48px; font-size: 1.75rem; }
   .top { gap: var(--space-2); }
   .top .logo { width: 40px; height: 40px; }
 }
@@ -435,7 +476,7 @@ p.error {
 /* Computador (mouse o trackpad): controles de 40 px. El teléfono y las tabletas táctiles
    siguen en 48 px, el mínimo táctil de Android. */
 @media (hover: hover) and (pointer: fine) {
-  :root { --target: 40px; }
+  :root { --target: 40px; --field: 40px; }
   .help-btn { width: 40px; height: 40px; }
 }
 
@@ -466,11 +507,6 @@ p.error {
   dl { row-gap: var(--space-1); }
   details { margin-top: var(--space-2); }
   .big .value { font-size: 2.25rem; }
-  /* Valor y unidad en una fila: la unidad toma el ancho de su opción más larga (no se corta
-     «°API @ 60 °F» ni «×10⁻⁶ 1/°C») y, si no cabe junto al valor, baja a su propia fila. */
-  .unit { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 var(--space-2); }
-  .unit > input[type=text] { flex: 1 1 7rem; width: auto; min-width: 0; }
-  .unit > select { flex: 0 0 auto; width: auto; max-width: 100%; }
   /* Desplegables: título y «15 °C · 20 °C» u «opcional» en la misma línea. */
   details summary { padding-block: var(--space-1); }
   .disc-text { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); }
@@ -479,6 +515,26 @@ p.error {
   .temps-warn { margin-top: var(--space-1); }
   .unit select { margin-top: var(--space-1); }
 }
+
+/* Teléfono y tableta vertical: menos aire entre bloques para que la lectura y el resultado
+   quepan en la primera vista (390 × 759 en Gravedad API). Los campos siguen en 44 px. */
+@media (max-width: 899px) {
+  .app { padding-top: var(--space-2); }
+  .top { margin: 0 0 var(--space-2); }
+  .phone-bar { margin-bottom: var(--space-3); }
+  .card { padding: var(--space-3) var(--space-4); margin-bottom: var(--space-3); }
+  .card h2, .home h2 { font-size: 1.125rem; margin-bottom: var(--space-2); }
+  label { margin-bottom: var(--space-2); }
+  .obs-grid { gap: var(--space-2) var(--space-3); }
+  details { margin-top: var(--space-2); }
+  details summary { padding-block: var(--space-1); }
+  .disc-text { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); }
+  .big { margin-bottom: var(--space-2); }
+  .big .value { font-size: 2.25rem; }
+  dl { row-gap: var(--space-1); }
+  .warn { padding: var(--space-2) var(--space-3); }
+}
+@media (max-width: 420px) { .card { padding: var(--space-3); } }
 
 /* Movimiento reducido: sin desplazamientos; se conserva el cambio de opacidad. */
 @media (prefers-reduced-motion: reduce) {
