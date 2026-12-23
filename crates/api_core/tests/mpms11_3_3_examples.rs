@@ -1,0 +1,157 @@
+//! API MPMS 11.3.3 (2019): ejemplos de §4.1, §4.2 y del Anexo E.
+
+use api_core::calculator::TempUnit;
+use api_core::mpms11_1::PressureUnit;
+use api_core::mpms11_3_3::{EthanolBase, EthanolGrade, EthanolInput, cpl, ethanol, fs};
+use api_core::mpms11_5::round_half_up;
+
+fn input(
+    grade: EthanolGrade,
+    t: f64,
+    unit: TempUnit,
+    p: f64,
+    pu: PressureUnit,
+    base: EthanolBase,
+) -> EthanolInput {
+    EthanolInput {
+        grade,
+        t,
+        t_unit: unit,
+        p,
+        p_unit: pu,
+        base,
+        volume: None,
+        density_base: None,
+        density_observed: None,
+    }
+}
+
+#[test]
+fn section_4_vcf_at_zero_pressure() {
+    let cases = [
+        (
+            EthanolGrade::Plus99,
+            85.0,
+            TempUnit::F,
+            EthanolBase::F60,
+            0.98496,
+        ),
+        (
+            EthanolGrade::Plus99,
+            30.0,
+            TempUnit::C,
+            EthanolBase::C15,
+            0.98377,
+        ),
+        (
+            EthanolGrade::From95To99,
+            85.0,
+            TempUnit::F,
+            EthanolBase::F60,
+            0.98485,
+        ),
+        (
+            EthanolGrade::From95To99,
+            30.0,
+            TempUnit::C,
+            EthanolBase::C15,
+            0.98366,
+        ),
+    ];
+    for (g, t, u, b, vcf) in cases {
+        let r = ethanol(&input(g, t, u, 0.0, PressureUnit::Psig, b)).unwrap();
+        assert_eq!(r.ctl, vcf, "{g:?} {t}");
+        assert_eq!(r.ctpl, vcf, "{g:?} {t}");
+    }
+}
+
+#[test]
+fn section_4_volume_and_density() {
+    // 10 000 gal de 99+ % a 85 °F → 9850 gal; 793,51 kg/m³ a 15 °C → 780,63 a 30 °C;
+    // 780,09 kg/m³ a 30 °C (95-99 %) → 793,05 a 15 °C.
+    let mut i = input(
+        EthanolGrade::Plus99,
+        85.0,
+        TempUnit::F,
+        0.0,
+        PressureUnit::Psig,
+        EthanolBase::F60,
+    );
+    i.volume = Some(10_000.0);
+    assert_eq!(
+        round_half_up(ethanol(&i).unwrap().volume_base.unwrap(), 1.0),
+        9850.0
+    );
+    let mut i = input(
+        EthanolGrade::Plus99,
+        30.0,
+        TempUnit::C,
+        0.0,
+        PressureUnit::Psig,
+        EthanolBase::C15,
+    );
+    i.density_base = Some(793.51);
+    assert_eq!(
+        round_half_up(ethanol(&i).unwrap().density_tp.unwrap(), 0.01),
+        780.63
+    );
+    let mut i = input(
+        EthanolGrade::From95To99,
+        30.0,
+        TempUnit::C,
+        0.0,
+        PressureUnit::Psig,
+        EthanolBase::C15,
+    );
+    i.density_observed = Some(780.09);
+    assert_eq!(
+        round_half_up(ethanol(&i).unwrap().density_base.unwrap(), 0.01),
+        793.05
+    );
+}
+
+#[test]
+fn annex_e_pressure() {
+    assert_eq!(round_half_up(fs(86.0, TempUnit::F), 1e-4), 0.7569);
+    assert_eq!(round_half_up(cpl(86.0, TempUnit::F, 725.0), 1e-6), 1.005518);
+    assert_eq!(round_half_up(fs(30.0, TempUnit::C), 0.01), 1097.84);
+    // 5 MPa man. = 725,19 psig.
+    let p_psig = 5.0 / 6.894_757e-3;
+    assert_eq!(
+        round_half_up(cpl(30.0, TempUnit::C, p_psig), 1e-6),
+        1.005519
+    );
+    assert_eq!(
+        round_half_up(cpl(85.0, TempUnit::F, 1500.0), 1e-6),
+        1.011444
+    );
+}
+
+#[test]
+fn annex_e_ctpl_examples() {
+    // 10 000 gal de 99+ % a 85 °F y 1500 psig: la norma da CTPL 0,996232 con CTL y CPL
+    // redondeados; con la cadena sin redondear, el CTPL a 5 decimales es 0,99623.
+    let r = ethanol(&input(
+        EthanolGrade::Plus99,
+        85.0,
+        TempUnit::F,
+        1500.0,
+        PressureUnit::Psig,
+        EthanolBase::F60,
+    ))
+    .unwrap();
+    assert_eq!(r.ctpl, 0.99623);
+    // Sin redondear da 0,996228: la norma multiplica CTL 0,98496 por CPL 1,011444.
+    assert!((r.ctpl_raw - 0.996232).abs() < 5e-6, "{}", r.ctpl_raw);
+    // 40,00 m³ a 30 °C y 10 MPa man. (base 15 °C): CTPL 0,99469.
+    let r = ethanol(&input(
+        EthanolGrade::Plus99,
+        30.0,
+        TempUnit::C,
+        100.0,
+        PressureUnit::Bar,
+        EthanolBase::C15,
+    ))
+    .unwrap();
+    assert_eq!(r.ctpl, 0.99469);
+}
