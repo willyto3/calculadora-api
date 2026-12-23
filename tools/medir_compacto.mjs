@@ -1,0 +1,170 @@
+// Mide la vista en un teléfono de 390 × 759 (táctil): dónde terminan la lectura y el resultado
+// en Gravedad API y VCF, con capturas, y la barra del resultado plegada y abierta. Además
+// revisa que el texto elegido en cada desplegable quepa sin cortarse, en todas las pantallas,
+// en los tres idiomas y en varios anchos (también con letra grande).
+// Uso: node tools/medir_compacto.mjs [url] [carpeta de capturas], con la web servida.
+import { spawn } from 'node:child_process';
+import { writeFileSync, mkdirSync } from 'node:fs';
+
+const url = process.argv[2] || 'http://localhost:8080/';
+const out = process.argv[3] || 'capturas-compacto';
+mkdirSync(out, { recursive: true });
+const port = 9334;
+const chrome = spawn('google-chrome', [
+  '--headless=new', '--no-sandbox', '--hide-scrollbars', `--remote-debugging-port=${port}`,
+  '--lang=es-CO', '--accept-lang=es-CO', 'about:blank',
+], { stdio: 'ignore' });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function pageSocket() {
+  for (let i = 0; i < 75; i++) {
+    try {
+      const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+      const page = list.find((t) => t.type === 'page');
+      if (page) return page.webSocketDebuggerUrl;
+    } catch {}
+    await sleep(200);
+  }
+  throw new Error('Chrome no abrió');
+}
+
+const ws = new WebSocket(await pageSocket());
+await new Promise((r) => ws.addEventListener('open', r, { once: true }));
+let id = 0;
+const pending = new Map();
+ws.addEventListener('message', (e) => {
+  const m = JSON.parse(e.data);
+  if (m.id && pending.has(m.id)) {
+    pending.get(m.id)(m);
+    pending.delete(m.id);
+  }
+});
+const send = (method, params = {}) => new Promise((r) => {
+  const i = ++id;
+  pending.set(i, r);
+  ws.send(JSON.stringify({ id: i, method, params }));
+});
+const ev = async (expr) => {
+  const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
+  return r.result?.result?.value;
+};
+async function waitFor(expr, what, ms = 20000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    if (await ev(expr)) return;
+    await sleep(200);
+  }
+  throw new Error(`No pasó: ${what}`);
+}
+async function shot(name) {
+  const r = await send('Page.captureScreenshot', { format: 'png' });
+  writeFileSync(`${out}/${name}.png`, Buffer.from(r.result.data, 'base64'));
+}
+
+// Teléfono táctil (puntero grueso, sin hover) o computador con mouse.
+async function device(width, height, phone) {
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: phone ? 2 : 1, mobile: phone });
+  await send('Emulation.setTouchEmulationEnabled', { enabled: phone, maxTouchPoints: phone ? 5 : 0 });
+  await send('Emulation.setEmulatedMedia', {
+    features: phone
+      ? [{ name: 'pointer', value: 'coarse' }, { name: 'hover', value: 'none' }]
+      : [{ name: 'pointer', value: 'fine' }, { name: 'hover', value: 'hover' }],
+  });
+}
+async function open(query, lang = 'es', zoom = 100) {
+  await send('Page.navigate', { url: url + query });
+  await waitFor(`document.readyState === 'complete'`, 'la página carga');
+  await ev(`localStorage.setItem('lang', '${lang}'); sessionStorage.clear(); true`);
+  await send('Page.navigate', { url: url + query });
+  await waitFor(`(() => { const h = document.getElementById('pantalla-titulo'); return !!(h && h.offsetParent); })()`, `abre ${query}`);
+  if (zoom !== 100) await ev(`document.documentElement.style.fontSize = '${zoom}%'; true`);
+  await sleep(600);
+}
+
+// Borde inferior (px desde arriba de la ventana) de un elemento visible.
+const bottom = (sel) => ev(`(() => { const e = [...document.querySelectorAll('${sel}')].find((x) => x.offsetParent); return e ? Math.round(e.getBoundingClientRect().bottom) : null; })()`);
+
+const report = [];
+const log = (s) => { console.log(s); report.push(s); };
+
+async function phoneScreens() {
+  await device(390, 759, true);
+  for (const [name, query, readSel] of [
+    ['api', '?pantalla=api', '.g-read input'],
+    ['vcf', '?pantalla=vcf', '.vcf-in input[type=text]'],
+  ]) {
+    await open(query);
+    const read = await bottom(readSel);
+    const value = await bottom('.results .big .value');
+    const total = await ev('document.scrollingElement.scrollHeight');
+    const seen = (v) => (v != null && v <= 759 ? 'se ve' : 'no se ve');
+    log(`390 × 759 ${name}: lectura termina en ${read} px (${seen(read)}), cifra del resultado en ${value} px (${seen(value)}), alto total ${total} px`);
+    await shot(`compacto-390-${name}`);
+    await ev('window.scrollTo(0, document.scrollingElement.scrollHeight); true');
+    await sleep(300);
+    await shot(`compacto-390-${name}-abajo`);
+  }
+  // Barra del resultado: con las correcciones abiertas la cifra queda fuera de la vista.
+  await open('?pantalla=api');
+  await ev(`(() => { const d = document.querySelector('.card details'); if (d) d.open = true; window.dispatchEvent(new Event('scroll')); return true; })()`);
+  await ev('window.scrollTo(0, 1); window.scrollTo(0, 0); true');
+  await sleep(600);
+  const bar = await ev(`!!document.querySelector('.result-bar')`);
+  log(`Barra del resultado con correcciones abiertas: ${bar ? 'se ve' : 'no aparece'}`);
+  await shot('barra-plegada');
+  if (await ev(`(() => { const b = document.querySelector('.rb-toggle'); if (b) { b.click(); return true; } return false; })()`)) {
+    await sleep(400);
+    log(`Barra abierta: ${await ev(`document.querySelector('.result-bar')?.innerText.replace(/\\s+/g, ' ')`)}`);
+    await shot('barra-abierta');
+  }
+}
+
+// Ancho del texto elegido en cada desplegable visible contra el espacio que tiene.
+const fitExpr = `(() => {
+  const c = document.createElement('canvas').getContext('2d');
+  const bad = [];
+  for (const s of document.querySelectorAll('select')) {
+    if (!s.offsetParent) continue;
+    const cs = getComputedStyle(s);
+    c.font = cs.font;
+    const room = s.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 20;
+    for (const o of s.options) {
+      const w = c.measureText(o.text).width;
+      if (w > room) bad.push(o.text + ' (' + Math.round(w) + ' > ' + Math.round(room) + ')');
+    }
+  }
+  return bad;
+})()`;
+
+async function selectsFit() {
+  const screens = ['api', 'vcf', 'linea', 'conversiones', 'tanque', 'agua-etanol'];
+  let fails = 0;
+  for (const [w, h, phone, zoom] of [[320, 760, true, 100], [390, 759, true, 100], [390, 759, true, 130], [412, 915, true, 100], [768, 1024, true, 100], [1024, 768, false, 100], [1366, 650, false, 100], [1920, 1080, false, 100]]) {
+    await device(w, h, phone);
+    for (const lang of ['es', 'en', 'pt']) {
+      for (const s of screens) {
+        await open(`?pantalla=${s}`, lang, zoom);
+        const bad = await ev(fitExpr);
+        if (bad?.length) {
+          fails += bad.length;
+          log(`Corta ${w} px${zoom !== 100 ? ` letra ${zoom} %` : ''} ${lang} ${s}: ${bad.join('; ')}`);
+        }
+      }
+    }
+  }
+  log(fails ? `Desplegables con texto cortado: ${fails}` : 'Desplegables: todo el texto cabe en todos los anchos e idiomas');
+}
+
+let failed = false;
+try {
+  await phoneScreens();
+  await selectsFit();
+} catch (e) {
+  console.error(e.message);
+  failed = true;
+} finally {
+  writeFileSync(`${out}/medidas.txt`, report.join('\n') + '\n');
+  ws.close();
+  chrome.kill();
+}
+process.exit(failed ? 1 : 0);
