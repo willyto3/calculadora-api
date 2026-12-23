@@ -1007,6 +1007,17 @@ pub fn line_from_query(query: &str) -> LineLinkData {
 mod tests {
     use super::*;
 
+    /// Barra del resultado: plegada, el °API a 60 °F; abierta, también la DR 60/60 °F. Con
+    /// los datos iniciales (ejemplo 1 de ASTM D1298-24 §10.4: 33,2 °API a 77 °F) la norma da
+    /// 32,0 °API (paso 4c) y DR60 0,865678 (paso 4b), que se reporta 0,8657.
+    #[test]
+    fn result_bar_values_match_d1298_example_1() {
+        let r = ObservedForm::default().compute().unwrap();
+        assert_eq!(fmt_api(r.api60), "32.0");
+        assert_eq!(fmt_dr(r.dr60), "0.8657");
+        assert!((r.dr60 - 0.865678279).abs() < 2e-9, "DR60 {}", r.dr60);
+    }
+
     #[test]
     fn screen_from_history_on_reload() {
         assert_eq!(screen_from_history("0|tanque"), Some(Screen::Tank));

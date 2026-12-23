@@ -78,6 +78,15 @@ body { margin: 0; background: #f4f5f7; padding-top: env(safe-area-inset-top, 0px
   .sk-help { width: 28px; height: 28px; margin: 6px; align-self: center; }
   .sk-tabs { height: 40px; }
 }
+/* Teléfono: la misma densidad compacta de la app (menos aire arriba y entre tarjetas). */
+@media (max-width: 899px) {
+  .sk-app { padding-top: 8px; }
+  .sk-top { margin: 0 0 8px; }
+  [data-carga="calc"] .sk-bar { margin-bottom: 12px; }
+  .sk-card { padding: 12px 16px; margin-bottom: 12px; }
+  .sk-ch { height: 20px; margin-bottom: 10px; }
+  .sk-in { margin-bottom: 10px; }
+}
 .sk-msg { max-width: 34rem; margin: 0 auto 24px; padding: 16px; font-size: 1rem; line-height: 1.5; color: inherit;
   background: var(--sk-card); border: 1px solid var(--sk-border); border-radius: 12px; }
 .sk-msg button { margin-top: 12px; min-height: 48px; padding: 0 16px; font: inherit; font-weight: 600; color: #fff;

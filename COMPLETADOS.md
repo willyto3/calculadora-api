@@ -12,6 +12,7 @@ request o en el commit. Fechas de los commits (UTC).
 
 | Fecha | Qué quedó | Versión | Referencia |
 |---|---|---|---|
+| 23 dic | Vista compacta en el teléfono (campos de 44 px, menos aire, °F/°C junto al título), tipo de lectura y grupo en una fila donde caben, y barra del resultado que se abre para ver también la DR 60/60 °F | 0.8.3 | PR 26 |
 | 23 dic | Lo escrito se conserva al recargar (en la pestaña), pantalla de carga mientras baja la app y la publicación reintenta sola si GitHub no encuentra el artefacto | 0.8.1 | PR 24 |
 | 23 dic | Calculadora 6, Agua y etanol: agua (MPMS 11.4.1, con CTDW), etanol combustible (11.3.3) y mezclas gasolina-etanol (11.3.4, escenario 4), con los ejemplos de cada norma | 0.8.0 | PR 23 |
 | 23 dic | Al recargar la página, la app se queda en la calculadora abierta y Atrás sigue volviendo al inicio | 0.7.2 | PR 22 |
