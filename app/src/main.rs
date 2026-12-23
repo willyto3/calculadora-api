@@ -667,7 +667,7 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                         oninput: move |e| obs.write().value = e.value(),
                     }
                 }
-                label { class: "g-t1", "{t.t_initial}" span { class: "t-unit", " ({t_hint})" }
+                label { class: "g-t1", span { "{t.t_initial}" span { class: "t-unit", " ({t_hint})" } }
                     input {
                         r#type: "text",
                         inputmode: "decimal",
@@ -675,7 +675,7 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                         oninput: move |e| obs.write().t = e.value(),
                     }
                 }
-                label { class: "g-t2", "{t.t_final}" span { class: "t-unit", " ({t_hint})" }
+                label { class: "g-t2", span { "{t.t_final}" span { class: "t-unit", " ({t_hint})" } }
                     input {
                         r#type: "text",
                         inputmode: "decimal",
