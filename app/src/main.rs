@@ -1406,7 +1406,7 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
                 }
             }
             div { class: "col", aria_live: "polite",
-                section { class: "card results tank-out",
+                section { class: "card results tank-out fluid-out",
                     h2 { "{c.results}" }
                     if f.is_empty() {
                         p { class: "hint", "{c.empty}" }
