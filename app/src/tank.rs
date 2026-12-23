@@ -314,12 +314,12 @@ pub fn factor_rows(lang: Lang, f: &TankForm, r: &TankResult) -> Vec<Row> {
     if let (Some(tsh), Some(raw)) = (r.shell_t, r.shell_t_raw) {
         let label = format!("{} ({})", c.tsh, temp_unit(base));
         rows.push(fixed(lang, &label, tsh, 0, raw, 4));
-        rows.push(fixed(lang, "CTSh", r.ctsh, 5, r.ctsh_raw, 9));
+        rows.push(fixed(lang, "CTSh", r.ctsh, 5, r.ctsh_raw, 7));
     }
     let table = ctpl_table(base, f.density_unit(), f.group());
     let label = format!("CTPL ({} {table})", c.table);
-    rows.push(fixed(lang, &label, r.ctpl, 5, r.vcf.ctpl, 9));
-    rows.push(fixed(lang, "CSW", r.csw, 5, r.csw_raw, 9));
+    rows.push(fixed(lang, &label, r.ctpl, 5, r.vcf.ctpl, 7));
+    rows.push(fixed(lang, "CSW", r.csw, 5, r.csw_raw, 7));
     rows
 }
 
@@ -376,7 +376,7 @@ pub fn mass_rows(lang: Lang, f: &TankForm, r: &TankResult) -> Vec<Row> {
             r.mass_factor,
             5,
             r.mass_factor_raw,
-            9,
+            7,
         ),
         row(lang, &format!("{name} ({tons})"), r.net_mass, 0.001, 6),
     ]
@@ -1133,8 +1133,8 @@ mod tests {
         assert_eq!(fac[0].rounded, "86");
         assert_eq!(fac[0].raw, "86,1375");
         assert_eq!(fac[1].rounded, "1,00032");
-        assert_eq!(fac[1].raw, "1,000322426");
-        assert_eq!(fac[2].raw, "0,986762550");
+        assert_eq!(fac[1].raw, "1,0003224");
+        assert_eq!(fac[2].raw, "0,9867625");
         assert_eq!(fac[2].unit, "CTPL (tabla 6A)");
         assert_eq!(fac[2].rounded, "0,98676");
         assert_eq!(fac[3].rounded, "0,99880");
@@ -1152,7 +1152,7 @@ mod tests {
         let m = mass_rows(Lang::En, &f, &r);
         assert_eq!(m[0].unit, "Density in air (LT/bbl)");
         assert_eq!(m[0].rounded, "0.13373");
-        assert_eq!(m[0].raw, "0.133728364");
+        assert_eq!(m[0].raw, "0.1337284");
         assert_eq!(m[1].rounded, "57365.235");
         let st = tank_steps(Lang::Pt, &f, &r);
         assert!((st.first().unwrap().value - 86.1375).abs() < 1e-9);
