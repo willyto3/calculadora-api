@@ -226,7 +226,7 @@ jobs:
           sed -i 's#"/\./assets/#"./assets/#g' site/index.html site/assets/*.js
           if grep -q '"/\./assets/' site/index.html site/assets/*.js; then echo "quedan rutas absolutas"; exit 1; fi
           sed -i 's#<html>#<html lang="es">#' site/index.html
-          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de gravedad API, densidad a 15 °C y VCF según ASTM D1298 y API MPMS 11.1.">#' site/index.html
+          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF (API MPMS 11.1), masa y volumen (11.5) y tanques (12.1.1).">#' site/index.html
           touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
