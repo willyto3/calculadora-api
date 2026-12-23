@@ -165,7 +165,21 @@ jobs:
           URL='?pantalla=tanque&base=20C&tov=5000&fw=12.5&d=852&tl=31.3&aislado=si&ton=mt' shot 1366x650-tanque-20c 1366 650 "$desk"
           URL="$tk&pasos=1" shot 412-tanque-pasos 412 6200
           URL="$tk&pasos=1" LENG=en-US shot 1536x730-tanque-pasos-ingles 1536 2600 "$desk"
-          shot 412-inicio-cinco 412 915
+          shot 412-inicio-seis 412 915
+          # Agua y etanol: 11.4.1 §8.1, CTDW §8.4, 11.3.3 Anexo E y 11.3.4 §6.5 (escenario 4).
+          ag='?pantalla=agua-etanol&modo=agua&base=60F&t=78&ut=F&p=284&up=psi&baro=13.696&v=100'
+          et='?pantalla=agua-etanol&modo=etanol&base=60F&t=85&ut=F&p=1500&up=psi&v=10000'
+          mz='?pantalla=agua-etanol&modo=mezcla&base=60F&t=53&ut=F&p=75&up=psi&v=99.613&pct=10&de=788&dm=753'
+          URL="$ag" shot 1366x650-agua 1366 650 "$desk"
+          URL="$ag" shot 412-agua 412 2000
+          URL="$ag" shot 320-agua 320 2200
+          URL='?pantalla=agua-etanol&modo=agua&calc=ctdw&tp=19&tm=18.4' shot 412-agua-ctdw 412 1400 --force-dark-mode
+          URL="$et" shot 1366x650-etanol 1366 650 "$desk"
+          URL="$et" LENG=en-US shot 412-etanol-ingles 412 2000
+          URL="$mz" shot 1920-mezcla 1920 1080 "$desk"
+          URL="$mz" shot 412-mezcla 412 2600
+          URL="$mz" LENG=pt-BR shot 412-mezcla-portugues 412 2600 --force-dark-mode
+          URL="$mz&pasos=1" shot 412-mezcla-pasos 412 5200
           URL='?ayuda=1' shot 1366x650-ayuda 1366 650 "$desk"
           URL='?ayuda=1' shot 412-ayuda 412 1800
           URL='?ayuda=1' LENG=en-US shot 412-ayuda-ingles 412 1800
@@ -235,7 +249,7 @@ jobs:
           sed -i 's#"/\./assets/#"./assets/#g' site/index.html site/assets/*.js
           if grep -q '"/\./assets/' site/index.html site/assets/*.js; then echo "quedan rutas absolutas"; exit 1; fi
           sed -i 's#<html>#<html lang="es">#' site/index.html
-          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF (API MPMS 11.1), masa y volumen (11.5) y tanques (12.1.1).">#' site/index.html
+          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF (API MPMS 11.1), masa y volumen (11.5), tanques (12.1.1), agua (11.4.1) y etanol (11.3.3 y 11.3.4).">#' site/index.html
           touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:

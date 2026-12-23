@@ -4,6 +4,7 @@
 //! (ASTM D1298-24 §10, con el paso a base de API MPMS 11.1-2004).
 
 mod conv;
+mod fluids;
 mod form;
 mod i18n;
 mod steps;
@@ -40,6 +41,7 @@ const VCF_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="
 const CONV_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14"/><path d="M15 5l3 3-3 3"/><path d="M20 16H6"/><path d="M9 13l-3 3 3 3"/></svg>"#;
 /// Ícono de Tanque: un tanque vertical con su nivel.
 const TANK_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="7" ry="2.5"/><path d="M5 5v14c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V5"/><path d="M5 13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg>"#;
+const FLUIDS_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6.5L4.6 18.2A1.8 1.8 0 0 0 6.1 21h11.8a1.8 1.8 0 0 0 1.5-2.8L14 9.5V3"/><path d="M7.5 15h9"/></svg>"#;
 const HOME_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>"#;
 const LINE_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4"/><path d="M17 12h4"/><circle cx="12" cy="12" r="5"/><path d="M12 12l2.5-2.5"/></svg>"#;
 /// Íconos del tema: pantalla (según el dispositivo), sol (claro) y luna (oscuro).
@@ -216,6 +218,7 @@ pub fn App() -> Element {
     let mut line = use_signal(form::LineForm::default);
     let mut conv = use_signal(conv::ConvForm::default);
     let mut tank = use_signal(tank::TankForm::default);
+    let mut fluids = use_signal(fluids::FluidsForm::default);
     // Datos que trae la dirección: `?tipo=…&valor=…` llena Gravedad API y
     // `?pantalla=vcf&d15=…&t=…` abre la pantalla VCF con sus datos.
     let mut link_problems = use_signal(Vec::<&'static str>::new);
@@ -242,6 +245,12 @@ pub fn App() -> Element {
                 tank.set(f);
                 link_problems.set(problems);
                 open_linked(screen, Screen::Tank).await;
+            }
+            Ok(Some(Screen::Fluids)) => {
+                let (f, problems) = fluids::fluids_from_query(&q);
+                fluids.set(f);
+                link_problems.set(problems);
+                open_linked(screen, Screen::Fluids).await;
             }
             Ok(Some(Screen::Vcf)) => {
                 let d = form::vcf_from_query(&q);
@@ -501,6 +510,7 @@ pub fn App() -> Element {
                 Screen::Line => rsx! { LineScreen { line, lang: l } },
                 Screen::Conv => rsx! { ConvScreen { conv, lang: l } },
                 Screen::Tank => rsx! { TankScreen { tank, lang: l } },
+                Screen::Fluids => rsx! { FluidsScreen { fluids, lang: l } },
             }
         }
     }
@@ -1279,6 +1289,234 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
     }
 }
 
+/// Pantalla 6, Agua y etanol (MPMS 11.4.1, 11.3.3 y 11.3.4): tres modos en una pantalla.
+#[component]
+fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
+    let c = fluids::texts(lang);
+    let f = fluids.read().clone();
+    let tl = fluids::temp_label(&f.t_unit);
+    let bl = fluids::baro_label(&f.p_unit);
+    let result = f.compute();
+    let pick = |value: String,
+                opts: Vec<(&'static str, String)>,
+                set: fn(&mut fluids::FluidsForm, String)| {
+        rsx! {
+            select {
+                value: "{value}",
+                onchange: move |e| set(&mut fluids.write(), e.value()),
+                for (k, label) in opts {
+                    option { value: k, selected: k == value, "{label}" }
+                }
+            }
+        }
+    };
+    let input = |value: String, set: fn(&mut fluids::FluidsForm, String)| {
+        rsx! {
+            input { r#type: "text", inputmode: "decimal", value: "{value}", oninput: move |e| set(&mut fluids.write(), e.value()) }
+        }
+    };
+    let modes = [
+        ("agua", c.mode_water),
+        ("etanol", c.mode_ethanol),
+        ("mezcla", c.mode_blend),
+    ];
+    let p_opts = vec![
+        ("kpa", "kPa".to_string()),
+        ("psi", "psig".to_string()),
+        ("bar", "bar".to_string()),
+    ];
+    let base_opts = vec![
+        ("60F", "60 °F".to_string()),
+        ("15C", "15 °C".to_string()),
+        ("20C", "20 °C".to_string()),
+    ];
+    let t_opts = vec![("C", "°C".to_string()), ("F", "°F".to_string())];
+    let cite = match f.mode.as_str() {
+        "etanol" => c.cite_ethanol,
+        "mezcla" => c.cite_blend,
+        _ => c.cite_water,
+    };
+    let norm = match f.mode.as_str() {
+        "etanol" => "API MPMS 11.3.3 (2019)",
+        "mezcla" => "API MPMS 11.3.4 (2019)",
+        _ => "API MPMS 11.4.1 (2018)",
+    };
+    rsx! {
+        div { class: "cols",
+            div { class: "col",
+                section { class: "card fluid-in",
+                    h2 { id: "pantalla-titulo", tabindex: "-1", "{c.title}" }
+                    p { class: "hint", "{c.hint}" }
+                    div { class: "seg fluid-seg", role: "group", aria_label: "{c.mode}",
+                        for (key , label) in modes {
+                            button {
+                                r#type: "button",
+                                class: if f.mode == key { "unit-btn on" } else { "unit-btn" },
+                                aria_pressed: f.mode == key,
+                                onclick: move |_| fluids.write().mode = key.to_string(),
+                                span { "{label}" }
+                            }
+                        }
+                    }
+                    if f.mode == "agua" {
+                        label { "{c.calc}"
+                            {pick(f.w_calc.clone(), vec![("densidad", c.calc_density.into()), ("ctdw", c.calc_ctdw.into())], |w, v| w.w_calc = v)}
+                        }
+                    }
+                    if f.is_ctdw() {
+                        div { class: "row",
+                            label { "{c.t_unit}"
+                                {pick(f.t_unit.clone(), t_opts.clone(), |w, v| w.t_unit = v)}
+                            }
+                        }
+                        label { "{c.t_prover} ({tl})"
+                            {input(f.t_prover.clone(), |w, v| w.t_prover = v)}
+                        }
+                        label { "{c.t_measure} ({tl})"
+                            {input(f.t_measure.clone(), |w, v| w.t_measure = v)}
+                        }
+                    } else {
+                        if f.mode == "etanol" {
+                            label { "{c.grade}"
+                                {pick(f.grade.clone(), vec![("99", c.grade_99.into()), ("95", c.grade_95.into())], |w, v| w.grade = v)}
+                            }
+                        }
+                        if f.mode == "mezcla" {
+                            label { "{c.pct}"
+                                {input(f.pct.clone(), |w, v| w.pct = v)}
+                            }
+                            label { "{c.known}"
+                                {pick(f.known.clone(), vec![("mezcla", c.known_blend.into()), ("bob", c.known_bob.into())], |w, v| w.known = v)}
+                            }
+                            if f.known != "bob" {
+                                label { "{c.rho_e}"
+                                    {input(f.rho_e.clone(), |w, v| w.rho_e = v)}
+                                }
+                                label { "{c.rho_m}"
+                                    {input(f.rho_m.clone(), |w, v| w.rho_m = v)}
+                                }
+                                p { class: "hint", "{c.scenario_hint}" }
+                            } else {
+                                label { "{c.rho_bob_in}"
+                                    {input(f.rho_m.clone(), |w, v| w.rho_m = v)}
+                                }
+                            }
+                        }
+                        div { class: "row",
+                            label { "{c.base}"
+                                {pick(f.base.clone(), base_opts, |w, v| w.base = v)}
+                            }
+                            label { "{c.t_unit}"
+                                {pick(f.t_unit.clone(), t_opts, |w, v| w.t_unit = v)}
+                            }
+                        }
+                        label { "{c.t} ({tl})"
+                            {input(f.t.clone(), |w, v| w.t = v)}
+                        }
+                        label { "{c.p}"
+                            div { class: "unit",
+                                {input(f.p.clone(), |w, v| w.p = v)}
+                                {pick(f.p_unit.clone(), p_opts, |w, v| w.p_unit = v)}
+                            }
+                        }
+                        if f.mode == "agua" {
+                            label { "{c.baro} ({bl})"
+                                {input(f.baro.clone(), |w, v| w.baro = v)}
+                            }
+                            p { class: "hint", "{c.baro_hint}" }
+                        }
+                        label { "{c.v}"
+                            {input(f.v.clone(), |w, v| w.v = v)}
+                        }
+                        p { class: "hint", "{c.v_hint}" }
+                        if f.mode == "etanol" {
+                            label { "{c.density}"
+                                div { class: "unit",
+                                    {input(f.d.clone(), |w, v| w.d = v)}
+                                    {pick(f.d_kind.clone(), vec![("base", c.d_base.into()), ("obs", c.d_obs.into())], |w, v| w.d_kind = v)}
+                                }
+                            }
+                            p { class: "hint", "{c.d_hint}" }
+                        }
+                    }
+                }
+            }
+            div { class: "col", aria_live: "polite",
+                section { class: "card results tank-out fluid-out",
+                    h2 { "{c.results}" }
+                    if f.is_empty() {
+                        p { class: "hint", "{c.empty}" }
+                    } else {
+                        match &result {
+                            Ok(fluids::FluidsResult::Water(r)) => rsx! {
+                                ConvRows { lang, rows: fluids::water_rows(lang, &f, r), head: c.reported }
+                                for w in r.warnings.iter() {
+                                    p { class: "warn", "{fluids::water_warning_text(lang, *w)}" }
+                                }
+                                p { class: "cite", "{cite}" }
+                                {
+                                    let st = fluids::water_steps(lang, &f, r);
+                                    let tsv = steps::to_tsv(lang, VERSION, norm, &fluids::fluids_inputs(lang, &f), &st);
+                                    rsx! { StepsPanel { lang, meta: c.steps_meta.to_string(), steps: st, tsv } }
+                                }
+                            },
+                            Ok(fluids::FluidsResult::Ctdw(r)) => rsx! {
+                                ConvRows { lang, rows: fluids::ctdw_rows(lang, r), head: c.reported }
+                                if r.out_of_range {
+                                    p { class: "warn", "{c.w_ctdw_range}" }
+                                }
+                                p { class: "cite", "API MPMS 11.4.1-2018 §6.7" }
+                                {
+                                    let st = fluids::ctdw_steps(lang, &f, r);
+                                    let tsv = steps::to_tsv(lang, VERSION, norm, &fluids::fluids_inputs(lang, &f), &st);
+                                    rsx! { StepsPanel { lang, meta: c.steps_meta.to_string(), steps: st, tsv } }
+                                }
+                            },
+                            Ok(fluids::FluidsResult::Ethanol(r)) => rsx! {
+                                ConvRows { lang, rows: fluids::ethanol_rows(lang, &f, r), head: c.reported }
+                                if r.outside_annex_e {
+                                    p { class: "warn", "{c.e_annex}" }
+                                }
+                                p { class: "cite", "{cite}" }
+                                {
+                                    let st = fluids::ethanol_steps(lang, &f, r);
+                                    let tsv = steps::to_tsv(lang, VERSION, norm, &fluids::fluids_inputs(lang, &f), &st);
+                                    rsx! { StepsPanel { lang, meta: c.steps_meta.to_string(), steps: st, tsv } }
+                                }
+                            },
+                            Ok(fluids::FluidsResult::Blend(r)) => {
+                                let (props, fac) = fluids::blend_rows(lang, &f, r);
+                                rsx! {
+                                    h3 { "{c.props_head}" }
+                                    ConvRows { lang, rows: props, head: c.reported }
+                                    h3 { "{c.factors_head}" }
+                                    ConvRows { lang, rows: fac, head: c.reported }
+                                    for w in r.warnings.iter() {
+                                        p { class: "warn", "{fluids::blend_warning_text(lang, *w)}" }
+                                    }
+                                    if r.scenario.is_some() {
+                                        p { class: "hint", "{c.b_custody}" }
+                                    }
+                                    p { class: "cite", "{cite}" }
+                                    {
+                                        let st = fluids::blend_steps(lang, &f, r);
+                                        let tsv = steps::to_tsv(lang, VERSION, norm, &fluids::fluids_inputs(lang, &f), &st);
+                                        rsx! { StepsPanel { lang, meta: c.steps_meta.to_string(), steps: st, tsv } }
+                                    }
+                                }
+                            }
+                            Err(fluids::FluidsProblem::Missing(k)) => rsx! { p { class: "hint", "{c.missing}: {fluids::missing_name(lang, k)}." } },
+                            Err(fluids::FluidsProblem::NotANumber(s)) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
+                            Err(fluids::FluidsProblem::BadValues) => rsx! { p { class: "error", "{c.bad_values}" } },
+                            Err(fluids::FluidsProblem::Invalid) => rsx! { p { class: "error", "{c.invalid}" } },
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// Avisos de zona ampliada (MPMS 11.1-2004 §11.1.2.3): CTL por grupo, °API a 60 °F y
 /// temperatura; CPL con presión. No bloquean el cálculo.
 #[component]
@@ -1962,6 +2200,7 @@ fn screen_icon(s: Screen) -> &'static str {
         Screen::Line => LINE_ICON,
         Screen::Conv => CONV_ICON,
         Screen::Tank => TANK_ICON,
+        Screen::Fluids => FLUIDS_ICON,
     }
 }
 
@@ -1974,6 +2213,7 @@ fn screen_name(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Line => t.nav_line,
         Screen::Conv => t.nav_conv,
         Screen::Tank => t.nav_tank,
+        Screen::Fluids => t.nav_fluids,
     }
 }
 
@@ -1984,6 +2224,7 @@ fn screen_norm(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Vcf | Screen::Line => "API MPMS 11.1",
         Screen::Conv => t.header_conv,
         Screen::Tank => "API MPMS 12.1.1",
+        Screen::Fluids => t.header_fluids,
     }
 }
 
@@ -1996,6 +2237,7 @@ fn screen_desc(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Line => t.home_line,
         Screen::Conv => t.home_conv,
         Screen::Tank => t.home_tank,
+        Screen::Fluids => t.home_fluids,
     }
 }
 
@@ -2861,6 +3103,73 @@ mod tests {
         let tank = render(Lang::En, Screen::Tank);
         assert!(tank.contains("Land tank, MPMS 12.1.1"));
         assert!(tank.contains("class=\"phone-bar-name\">Tank<"));
+        let fl = render(Lang::Es, Screen::Fluids);
+        assert!(fl.contains("Densidad y CTPL, MPMS 11.4.1, 11.3.3 y 11.3.4"));
+        assert!(fl.contains("class=\"phone-bar-name\">Agua y etanol<"));
+    }
+
+    /// Agua y etanol: ejemplos de 11.4.1 §8.1, 11.3.3 Anexo E y 11.3.4 §6.5 en tres idiomas.
+    #[test]
+    fn fluids_screen_examples() {
+        #[component]
+        fn In(lang: Lang, q: String) -> Element {
+            let fluids = use_signal(|| fluids::fluids_from_query(&q).0);
+            rsx! { FluidsScreen { fluids, lang } }
+        }
+        let render = |lang, q: &str| {
+            let mut dom = VirtualDom::new_with_props(
+                In,
+                InProps {
+                    lang,
+                    q: q.to_string(),
+                },
+            );
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        };
+        let es = render(
+            Lang::Es,
+            "?modo=agua&base=60F&t=78&ut=F&p=284&up=psi&baro=13.696",
+        );
+        for s in [
+            "Agua y etanol",
+            "996,903",
+            "0,997885",
+            "1,000880",
+            "0,998763",
+            "997,780",
+            "MPMS 11.4.1 Ec. 1 (§6.2)",
+        ] {
+            assert!(es.contains(s), "falta «{s}» en español");
+        }
+        let en = render(
+            Lang::En,
+            "?modo=etanol&base=60F&t=85&ut=F&p=1500&up=psi&v=10000",
+        );
+        for s in [
+            "Water and ethanol",
+            "0.98496",
+            "0.99623",
+            "MPMS 11.3.3 Anexo E",
+        ] {
+            assert!(en.contains(s), "falta «{s}» en inglés");
+        }
+        let pt = render(
+            Lang::Pt,
+            "?modo=mezcla&base=60F&t=53&ut=F&p=75&up=psi&v=99.613&pct=10&de=788&dm=753",
+        );
+        for s in [
+            "Mistura com gasolina",
+            "750,360",
+            "100,163",
+            "Iteração 1",
+            "transferência de custódia",
+        ] {
+            assert!(pt.contains(s), "falta «{s}» en portugués");
+        }
+        let ctdw = render(Lang::Es, "?modo=agua&calc=ctdw&tp=19&tm=18.4");
+        assert!(ctdw.contains("1,000116"));
+        assert!(render(Lang::Es, "").contains("Escribe los datos para ver el resultado."));
     }
 
     /// Tanque con el ejemplo A.3 de MPMS 12.1.1: cantidades, pasos y textos en tres idiomas.
