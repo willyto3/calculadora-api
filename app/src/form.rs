@@ -216,7 +216,17 @@ pub enum Screen {
     Fluids,
 }
 
+/// Calculadoras activas en la app de Android. Para activar otra, basta con agregarla aquí; las
+/// demás se ven como «Próximamente» y no se pueden abrir por ningún camino. La web tiene todas
+/// (decisión de Willy, 23 dic 2026).
+pub const ANDROID_ACTIVE: &[Screen] = &[Screen::Api, Screen::Vcf];
+
 impl Screen {
+    /// ¿Se puede abrir en esta plataforma? El inicio siempre.
+    pub fn active_on(self, android: bool) -> bool {
+        self == Screen::Home || !android || ANDROID_ACTIVE.contains(&self)
+    }
+
     /// Las calculadoras, en el orden de las pestañas y de las tarjetas del inicio.
     pub const ALL: [Screen; 6] = [
         Screen::Api,
@@ -1006,6 +1016,19 @@ pub fn line_from_query(query: &str) -> LineLinkData {
 #[allow(clippy::excessive_precision)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn android_has_only_api_and_vcf() {
+        for s in Screen::ALL {
+            assert!(s.active_on(false), "en la web todas: {s:?}");
+        }
+        let on: Vec<Screen> = Screen::ALL
+            .into_iter()
+            .filter(|s| s.active_on(true))
+            .collect();
+        assert_eq!(on, vec![Screen::Api, Screen::Vcf]);
+        assert!(Screen::Home.active_on(true));
+    }
 
     #[test]
     fn screen_from_history_on_reload() {

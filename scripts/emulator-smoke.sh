@@ -82,20 +82,14 @@ adb shell input keyevent KEYCODE_BACK; sleep 3
 adb exec-out screencap -p > "$out/9d-atras.png"
 if adb shell pidof "$pkg" > /dev/null; then echo "Atrás desde VCF volvió y la app sigue abierta" >> "$out/notas.txt"
 else echo "Atrás desde VCF cerró la app" >> "$out/notas.txt"; fi
-# Densidad en línea y el botón Inicio de la barra de arriba.
+# Densidad en línea y Conversiones están como «Próximamente» en Android (form::ANDROID_ACTIVE):
+# tocarlas no debe abrir nada, la app se queda en el inicio.
 adb shell input tap $card_linea; sleep 3
-adb exec-out screencap -p > "$out/10-linea.png"
-adb shell input tap $home_btn; sleep 3
-adb exec-out screencap -p > "$out/10b-inicio.png"
-if adb shell pidof "$pkg" > /dev/null; then echo "Inicio desde Densidad en línea volvió y la app sigue abierta" >> "$out/notas.txt"
-else echo "Inicio desde Densidad en línea cerró la app" >> "$out/notas.txt"; fi
-# Conversiones (la cuarta tarjeta) y Atrás.
+adb exec-out screencap -p > "$out/10-linea-proximamente.png"
 adb shell input tap $card_conv; sleep 3
-adb exec-out screencap -p > "$out/11-conversiones.png"
-adb shell input keyevent KEYCODE_BACK; sleep 3
-adb exec-out screencap -p > "$out/11b-atras.png"
-if adb shell pidof "$pkg" > /dev/null; then echo "Atrás desde Conversiones volvió y la app sigue abierta" >> "$out/notas.txt"
-else echo "Atrás desde Conversiones cerró la app" >> "$out/notas.txt"; fi
+adb exec-out screencap -p > "$out/11-conversiones-proximamente.png"
+if adb shell pidof "$pkg" > /dev/null; then echo "Tocar las tarjetas «Próximamente» dejó la app abierta en el inicio" >> "$out/notas.txt"
+else echo "Tocar una tarjeta «Próximamente» cerró la app" >> "$out/notas.txt"; fi
 # Teléfono en inglés: la app debe cambiar sola.
 adb shell cmd locale set-app-locales "$pkg" --locales en-US || true
 adb shell am force-stop "$pkg"

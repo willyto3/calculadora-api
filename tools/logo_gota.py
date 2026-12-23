@@ -120,7 +120,8 @@ def feature_graphic(master: Image.Image) -> Image.Image:
     img.paste(card, (65, 69), card)
     draw = ImageDraw.Draw(img)
     bold = ImageFont.truetype(str(FONTS / "DejaVuSans-Bold.ttf"), 52)
-    lines = ("Medición de hidrocarburos líquidos", "ASTM D1298 · API MPMS 11.1, 11.5 y 12.1.1")
+    # Solo lo que está activo en Android (Gravedad API y VCF, decisión del 23 dic 2026).
+    lines = ("Medición de hidrocarburos líquidos", "ASTM D1298 · API MPMS 11.1")
     # La letra más grande (hasta 25 px) con la que las dos líneas caben antes del borde.
     size = 25
     while max(draw.textlength(t, font=_regular(size)) for t in lines) > 1024 - 488 - 40:
