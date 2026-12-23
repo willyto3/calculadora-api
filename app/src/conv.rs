@@ -14,7 +14,8 @@ use api_core::mpms11_1::{Group, PressureUnit, round_increment};
 use api_core::mpms11_5::{self as q11_5, Densities, DensityBasis, Factors, QtyUnit};
 
 /// Lo escrito en la pantalla. Cada bloque es independiente: uno vacío no muestra nada.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct ConvForm {
     pub t: String,
     /// `C` o `F`.

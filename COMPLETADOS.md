@@ -12,6 +12,7 @@ request o en el commit. Fechas de los commits (UTC).
 
 | Fecha | Qué quedó | Versión | Referencia |
 |---|---|---|---|
+| 23 dic | Lo escrito se conserva al recargar (en la pestaña), pantalla de carga mientras baja la app y la publicación reintenta sola si GitHub no encuentra el artefacto | 0.8.1 | PR 24 |
 | 23 dic | Calculadora 6, Agua y etanol: agua (MPMS 11.4.1, con CTDW), etanol combustible (11.3.3) y mezclas gasolina-etanol (11.3.4, escenario 4), con los ejemplos de cada norma | 0.8.0 | PR 23 |
 | 23 dic | Al recargar la página, la app se queda en la calculadora abierta y Atrás sigue volviendo al inicio | 0.7.2 | PR 22 |
 | 23 dic | Logo con solo la gota, sin el texto «API Gravity ASTM D 1298», en la web, el ícono de Android y las imágenes de Play | 0.7.1 | PR 21 |

@@ -110,7 +110,8 @@ pub fn base_from_key(k: &str) -> Base {
 }
 
 /// Textos de los campos de la sección "Lectura observada".
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct ObservedForm {
     pub kind: String,
     pub value: String,
@@ -309,7 +310,8 @@ pub fn base_kind_from_key(k: &str) -> BaseKind {
 }
 
 /// Textos de los campos de la pantalla "Corrección de volumen".
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct VcfForm {
     /// `true`: usa el resultado de Gravedad API (su ρ60 sin redondear y su grupo). Se apaga
     /// en cuanto se edita la densidad, su tipo o el grupo.
@@ -446,7 +448,8 @@ impl VcfForm {
 
 /// Campos de la pantalla de densidad en línea o de densímetro digital. Las claves son las de
 /// `linea` en el programa de la skill: tipo `api`, `dr` o `kgm3`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct LineForm {
     pub kind: String,
     pub value: String,

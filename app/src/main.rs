@@ -8,6 +8,7 @@ mod fluids;
 mod form;
 mod i18n;
 mod steps;
+mod store;
 mod tank;
 
 use api_core::Group;
@@ -222,7 +223,48 @@ pub fn App() -> Element {
     // Datos que trae la dirección: `?tipo=…&valor=…` llena Gravedad API y
     // `?pantalla=vcf&d15=…&t=…` abre la pantalla VCF con sus datos.
     let mut link_problems = use_signal(Vec::<&'static str>::new);
+    // Lo escrito se guarda en `sessionStorage` (ver `store`) y vuelve al recargar. No se guarda
+    // nada hasta haber leído lo anterior, para no pisarlo con los valores iniciales.
+    let mut restored = use_signal(|| false);
+    use_effect(move || {
+        let json = store::dump(&store::Forms {
+            api: &obs.read(),
+            vcf: &vcf.read(),
+            line: &line.read(),
+            conv: &conv.read(),
+            tank: &tank.read(),
+            fluids: &fluids.read(),
+        });
+        if restored() {
+            document::eval(&store::js_write(&json));
+        }
+    });
     use_future(move || async move {
+        let saved = document::eval(&store::js_read())
+            .join::<String>()
+            .await
+            .unwrap_or_default();
+        let s = store::load(&saved);
+        if let Some(f) = s.api {
+            obs.set(f);
+        }
+        if let Some(f) = s.vcf {
+            vcf.set(f);
+        }
+        if let Some(f) = s.line {
+            line.set(f);
+        }
+        if let Some(f) = s.conv {
+            conv.set(f);
+        }
+        if let Some(f) = s.tank {
+            tank.set(f);
+        }
+        if let Some(f) = s.fluids {
+            fluids.set(f);
+        }
+        restored.set(true);
+        // Los datos de un enlace mandan sobre lo guardado.
         let q = document::eval("return location.search || '';")
             .join::<String>()
             .await
@@ -3109,6 +3151,58 @@ mod tests {
     }
 
     /// Agua y etanol: ejemplos de 11.4.1 §8.1, 11.3.3 Anexo E y 11.3.4 §6.5 en tres idiomas.
+    #[test]
+    /// Lo guardado puede venir de otra versión con claves que ya no existen en los
+    /// desplegables: ninguna pantalla debe romperse por eso.
+    fn saved_garbage_does_not_break_any_screen() {
+        fn garbage<T: serde::Serialize>(f: &T) -> serde_json::Value {
+            let mut v = serde_json::to_value(f).unwrap();
+            if let serde_json::Value::Object(m) = &mut v {
+                for x in m.values_mut() {
+                    if x.is_string() {
+                        *x = "zzz".into();
+                    }
+                }
+            }
+            v
+        }
+        let json = serde_json::json!({
+            "api": garbage(&ObservedForm::default()),
+            "vcf": garbage(&VcfForm::default()),
+            "linea": garbage(&form::LineForm::default()),
+            "conversiones": garbage(&conv::ConvForm::default()),
+            "tanque": garbage(&tank::TankForm::default()),
+            "agua-etanol": garbage(&fluids::FluidsForm::default()),
+        })
+        .to_string();
+        let s = store::load(&json);
+        assert!(s.api.is_some() && s.tank.is_some() && s.fluids.is_some());
+
+        #[component]
+        fn All(json: String) -> Element {
+            let s = store::load(&json);
+            let obs = use_signal(|| s.api.clone().unwrap());
+            let vcf = use_signal(|| s.vcf.clone().unwrap());
+            let line = use_signal(|| s.line.clone().unwrap());
+            let conv = use_signal(|| s.conv.clone().unwrap());
+            let tank = use_signal(|| s.tank.clone().unwrap());
+            let fluids = use_signal(|| s.fluids.clone().unwrap());
+            let _ = obs.read().compute();
+            rsx! {
+                ObservedSection { obs, lang: Lang::Es }
+                VcfScreen { vcf, from_result: None, lang: Lang::Es }
+                LineScreen { line, lang: Lang::Es }
+                ConvScreen { conv, lang: Lang::Es }
+                TankScreen { tank, lang: Lang::Es }
+                FluidsScreen { fluids, lang: Lang::Es }
+            }
+        }
+        let mut dom = VirtualDom::new_with_props(All, AllProps { json });
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        assert!(html.contains("Agua y etanol"));
+    }
+
     #[test]
     fn fluids_screen_examples() {
         #[component]

@@ -37,6 +37,17 @@ escenarios 1 a 3 de MPMS 11.3.4.
 Fuera de los límites de MPMS 11.1 (−50 a 150 °C, 0 a 1500 psig, rangos de densidad de
 §11.1.2) el cálculo devuelve un error de rango; no extrapola.
 
+### Datos guardados y carga
+
+- Lo escrito en las seis calculadoras se guarda en `sessionStorage` (`app/src/store.rs`) y vuelve
+  al recargar la página. Dura lo que dure la pestaña o la app abierta y no sale del equipo. Un
+  dato guardado dañado o de otra versión se descarta y esa calculadora vuelve a sus valores
+  iniciales; los datos de un enlace mandan sobre lo guardado.
+- Mientras baja y arranca el WASM se ve un skeleton que imita la pantalla que va a abrir
+  (`app/web/`, lo inserta `tools/insertar_carga.py` en el `index.html`). Sigue el tema claro u
+  oscuro, respeta «reducir movimiento» y, si la app no arranca, muestra un aviso con «Volver a
+  cargar». `tools/medir_carga.mjs` mide el tamaño y la carga con red lenta en CI.
+
 ### Supuestos y redondeo
 
 - Aritmética en `f64` (doble precisión) sin redondear intermedios. Solo el CTPL se redondea,

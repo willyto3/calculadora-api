@@ -1,6 +1,6 @@
-// Prueba en Chrome sin ventana: al recargar, la app se queda en la calculadora abierta y
-// Atrás sigue volviendo al inicio, en teléfono y en computador. También informa (sin fallar)
-// si lo escrito se conserva al recargar.
+// Prueba en Chrome sin ventana: al recargar, la app se queda en la calculadora abierta, con lo
+// escrito, y Atrás sigue volviendo al inicio, en teléfono y en computador. También comprueba que
+// un dato guardado dañado no impide abrir la app.
 // Uso: node tools/prueba_recarga.mjs [url], con la web servida (por omisión en el puerto 8080).
 import { spawn } from 'node:child_process';
 
@@ -76,8 +76,8 @@ async function check(width, height) {
   await sleep(500);
   await waitFor(`${title}.startsWith('Tanque')`, `${width} px: sigue en Tanque tras recargar`);
   console.log(`${width} px: sigue en Tanque tras recargar`);
-  const kept = await ev(`document.querySelector('.card input[type=text]')?.value || ''`);
-  console.log(`${width} px: lo escrito tras recargar: ${kept ? `se conserva (${kept})` : 'se pierde'}`);
+  await waitFor(`document.querySelector('.card input[type=text]')?.value === '1234'`, `${width} px: lo escrito se conserva tras recargar`);
+  console.log(`${width} px: lo escrito se conserva tras recargar`);
   await ev('history.back()');
   if (narrow) {
     await waitFor(homeVisible, `${width} px: Atrás vuelve al inicio`);
@@ -87,10 +87,23 @@ async function check(width, height) {
   console.log(`${width} px: Atrás vuelve al inicio`);
 }
 
+// Lo guardado dañado o de otra versión: la app abre igual, con los valores iniciales.
+async function corrupt() {
+  await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 800, deviceScaleFactor: 1, mobile: false });
+  await send('Page.navigate', { url });
+  await waitFor(`!!document.querySelector('.mod-tab.on')`, 'la app abre');
+  await ev(`sessionStorage.setItem('calculadora-api.datos.v1', '{"api": {"value": 5}, "tanque": "x"')`);
+  await send('Page.reload');
+  await sleep(500);
+  await waitFor(`!!document.querySelector('.mod-tab.on') && !!document.getElementById('pantalla-titulo')`, 'la app abre con datos guardados dañados');
+  console.log('Datos guardados dañados: la app abre con los valores iniciales');
+}
+
 let failed = false;
 try {
   await check(412, 915);
   await check(1366, 800);
+  await corrupt();
 } catch (e) {
   console.error(e.message);
   failed = true;

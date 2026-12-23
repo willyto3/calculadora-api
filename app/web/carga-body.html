@@ -1,0 +1,42 @@
+<!-- Skeleton de carga: ver app/web/carga-head.html. -->
+<div id="carga">
+  <p class="sk-sr" role="status" id="carga-aviso">Cargando la calculadora…</p>
+  <div class="sk-app" aria-hidden="true">
+    <div class="sk-top"><span class="sk-b sk-logo"></span><div class="sk-titles"><span class="sk-b sk-h1"></span><span class="sk-b sk-sub"></span></div><span class="sk-b sk-help"></span></div>
+    <div class="sk-tabs"><span class="sk-b"></span><span class="sk-b"></span><span class="sk-b"></span><span class="sk-b"></span><span class="sk-b"></span><span class="sk-b"></span></div>
+    <div class="sk-bar"><span class="sk-b"></span></div>
+    <div class="sk-home"><span class="sk-b sk-hh"></span><div class="sk-grid"><div class="sk-tile"><span class="sk-b sk-ico"></span><span class="sk-b sk-name"></span><span class="sk-b sk-desc"></span><span class="sk-b sk-desc" style="width:60%"></span></div><div class="sk-tile"><span class="sk-b sk-ico"></span><span class="sk-b sk-name"></span><span class="sk-b sk-desc"></span><span class="sk-b sk-desc" style="width:60%"></span></div><div class="sk-tile"><span class="sk-b sk-ico"></span><span class="sk-b sk-name"></span><span class="sk-b sk-desc"></span><span class="sk-b sk-desc" style="width:60%"></span></div><div class="sk-tile"><span class="sk-b sk-ico"></span><span class="sk-b sk-name"></span><span class="sk-b sk-desc"></span><span class="sk-b sk-desc" style="width:60%"></span></div><div class="sk-tile"><span class="sk-b sk-ico"></span><span class="sk-b sk-name"></span><span class="sk-b sk-desc"></span><span class="sk-b sk-desc" style="width:60%"></span></div><div class="sk-tile"><span class="sk-b sk-ico"></span><span class="sk-b sk-name"></span><span class="sk-b sk-desc"></span><span class="sk-b sk-desc" style="width:60%"></span></div></div></div>
+    <div class="sk-cols">
+      <div class="sk-card"><span class="sk-b sk-ch"></span><span class="sk-b sk-lbl"></span><span class="sk-b sk-in"></span><span class="sk-b sk-lbl"></span><span class="sk-b sk-in"></span><span class="sk-b sk-lbl"></span><span class="sk-b sk-in"></span><span class="sk-b sk-lbl"></span><span class="sk-b sk-in"></span></div>
+      <div class="sk-card"><span class="sk-b sk-ch" style="width:35%"></span><div class="sk-row"><span class="sk-b" style="width:40%"></span><span class="sk-b" style="width:22%"></span></div><div class="sk-row"><span class="sk-b" style="width:40%"></span><span class="sk-b" style="width:22%"></span></div><div class="sk-row"><span class="sk-b" style="width:40%"></span><span class="sk-b" style="width:22%"></span></div><div class="sk-row"><span class="sk-b" style="width:40%"></span><span class="sk-b" style="width:22%"></span></div><div class="sk-row"><span class="sk-b" style="width:40%"></span><span class="sk-b" style="width:22%"></span></div></div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  // Textos en el idioma guardado o el del equipo.
+  var l = 'es'; try { l = (localStorage.getItem('lang') || navigator.language || 'es').slice(0, 2); } catch (e) {}
+  var D = {
+    es: ['Cargando la calculadora…', 'La calculadora no terminó de cargar. Revisa la conexión y vuelve a intentarlo.', 'Volver a cargar'],
+    en: ['Loading the calculator…', 'The calculator did not finish loading. Check your connection and try again.', 'Reload'],
+    pt: ['Carregando a calculadora…', 'A calculadora não terminou de carregar. Verifique a conexão e tente de novo.', 'Recarregar']
+  };
+  var T = D[l] || D.es;
+  var aviso = document.getElementById('carga-aviso'); aviso.textContent = T[0];
+  var main = document.getElementById('main');
+  // Si el WASM no llega o falla al arrancar, se dice en vez de dejar el skeleton para siempre.
+  function falla() {
+    if (main.childElementCount) return;
+    var c = document.getElementById('carga'); if (c.classList.contains('sk-falla')) return;
+    c.classList.add('sk-falla');
+    var m = document.createElement('div'); m.className = 'sk-msg'; m.setAttribute('role', 'alert');
+    var p = document.createElement('p'); p.style.margin = '0'; p.textContent = T[1];
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = T[2];
+    b.onclick = function () { location.reload(); };
+    m.appendChild(p); m.appendChild(b); c.insertBefore(m, c.querySelector('.sk-app'));
+  }
+  window.addEventListener('error', function (e) { if (e.target && e.target !== window) falla(); }, true);
+  window.addEventListener('unhandledrejection', falla);
+  setTimeout(falla, 30000);
+})();
+</script>
