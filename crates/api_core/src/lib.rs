@@ -8,6 +8,9 @@
 //! - ASTM D1298-24 / API MPMS 9.1, §10: corrección de la lectura del hidrómetro y paso
 //!   a la base ([`d1298`]).
 //!
+//! - API MPMS 11.5 (2009): densidad, masa y volumen a 60 °F y 15 °C ([`mpms11_5`]).
+//! - API MPMS 12.1.1 (2019): cantidades estáticas en tanques en tierra ([`mpms12_1_1`]).
+//!
 //! [`conversions`] cambia unidades (§11.1.5.1) y pasa temperaturas a IPTS-68 (§11.1.5.3).
 //!
 //! [`calculator`] reúne ambos en las dos operaciones que usa la interfaz.
@@ -17,6 +20,7 @@ pub mod conversions;
 pub mod d1298;
 pub mod mpms11_1;
 pub mod mpms11_5;
+pub mod mpms12_1_1;
 pub mod zones;
 
 pub use mpms11_1::{Group, OutOfRange, PressureUnit, RangeError};
