@@ -177,8 +177,9 @@ input[type=text]:focus-visible, select:focus-visible { border-color: var(--focus
 /* Dos campos por fila si la tarjeta mide 20 em o más (también en un teléfono de 360 px o
    más); con letra grande o en 320 px, uno debajo del otro. Si una etiqueta ocupa más
    renglones, los campos de la misma fila quedan alineados abajo. */
-@container (min-width: 20em) { .row:not(:has(> label > select)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* Una fila con desplegable necesita más ancho para que su texto no se corte. */
+@container (min-width: 20em) { .row:not(:has(select)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Una fila con desplegable (también el de la unidad) necesita más ancho para que su texto
+   no se corte y el valor quede en la misma línea que su unidad. */
 @container (min-width: 29em) { .row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .row > label { display: flex; flex-direction: column; }
 .row > label > input, .row > label > select, .row > label > .unit { margin-top: auto; }
