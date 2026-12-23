@@ -5,15 +5,18 @@ que no urge están en [MEJORAS-FUTURAS.md](MEJORAS-FUTURAS.md); lo cerrado, en
 [COMPLETADOS.md](COMPLETADOS.md).
 
 **Decisión pendiente** significa que no se toca hasta que Willy decida. Estado al 22 de diciembre
-de 2026, versión 0.6.1 publicada.
+de 2026, versión 0.6.2 publicada.
 
 ---
 
 ## Siguiente
 
-- [ ] **API MPMS 11.5** dentro de Conversiones («Masa y volumen»), con el encabezado de la tabla
-      IPTS-68 corregido (4 decimales de §11.1.5.2). En su pull request, espera aprobación.
-- [ ] **Calculadora 5: GLP y LGN** (MPMS 11.2.2, 11.2.4 y 11.2.5), versión 0.7.0.
+- [ ] **Unidades completas en tableta y computador**: el desplegable de unidad se cortaba («°API @ 6»,
+      «×10⁻⁶ 1/»). En su pull request (0.6.3), espera aprobación.
+- [ ] **Siguiente calculadora** · **decisión pendiente**: cuál sigue ahora que GLP y LGN va al final.
+- [ ] **GLP y LGN** (MPMS 11.2.2, 11.2.4 y 11.2.5), al final de la lista. 11.2.4 necesita su Tabla 2
+      entera y 11.2.5 su Tabla 1 entera: no se publican hasta aclarar la licencia con API. 11.2.2 usa
+      solo las constantes de sus ecuaciones.
 
 ## Antes de publicar en Google Play
 

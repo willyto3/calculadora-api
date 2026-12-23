@@ -12,6 +12,8 @@ request o en el commit. Fechas de los commits (UTC).
 
 | Fecha | Qué quedó | Versión | Referencia |
 |---|---|---|---|
+| 22 dic | VCF: la base del volumen sigue a la densidad base y el grupo muestra la tabla exacta (6, 24, 54 o 60); sin tabla, solo el nombre del grupo | 0.6.2 | PR 17 |
+| 22 dic | Masa y volumen (API MPMS 11.5) en Conversiones, con los ejemplos de 11.5.1 y 11.5.3; encabezado IPTS-68 con §11.1.5.2 | 0.6.2 | PR 15 |
 | 22 dic | Pantalla de inicio en el teléfono (una tarjeta por calculadora, botón Inicio y Atrás al inicio); en computador siguen las pestañas | 0.6.1 | PR 13 |
 | 22 dic | Calculadora 4, Conversiones: unidades de MPMS 11.1 §11.1.5.1 y paso a IPTS-68 (§11.1.5.3) | 0.6.0 | PR 11 |
 | 22 dic | Sección Autor con el texto aprobado y solo el enlace a willycorzo.com; `?ayuda=1` abre la ayuda | 0.5.6 | PR 7 |
