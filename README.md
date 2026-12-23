@@ -98,10 +98,14 @@ mismos 116 casos fuera de rango en ambos lados.
 
 ## Logo
 
-El encabezado muestra `app/assets/logo.svg`: el logo "API Gravity / ASTM D 1298" en PNG de
-256 px incrustado en un SVG (el original de 600 px está en `app/assets/logo-original.png`).
-Va en línea, así que funciona igual en web, Android y la página publicada. El cuadro mide
-72 × 72 px. Para cambiarlo, reemplaza `logo.svg` por otro SVG con el mismo nombre.
+El logo es solo la gota, sin texto, porque la app ya cubre más que ASTM D1298. El encabezado
+muestra `app/assets/logo.svg`: la gota en PNG de 256 px incrustado en un SVG. Va en línea, así
+que funciona igual en web, Android y la página publicada.
+
+`tools/logo_gota.py` recorta la gota de `app/assets/logo-original.png` (el logo de 600 px con
+el texto "API Gravity / ASTM D 1298") y genera `app/assets/logo-gota.png`, `logo.svg`, los
+íconos de Android y las dos imágenes de `play/`. Si cambia el logo, se corre de nuevo:
+`python3 tools/logo_gota.py` (necesita Pillow y numpy).
 
 ## Idiomas y modo oscuro
 
@@ -114,8 +118,8 @@ equipo (`prefers-color-scheme`); en Android eso requiere el tema DayNight de
 ## Ícono de Android
 
 dx 0.7 no permite configurar el ícono de la app, así que el job de Android de CI copia
-`app/android/res` (íconos generados desde `app/assets/logo-original.png`: clásico en
-`mipmap-*/ic_launcher.webp` y adaptativo con fondo blanco y el logo al frente) sobre el
+`app/android/res` (íconos generados por `tools/logo_gota.py`: clásico en `mipmap-*/ic_launcher.webp` y
+adaptativo con fondo blanco y la gota al frente) sobre el
 proyecto Gradle que genera dx y vuelve a armar el APK con `./gradlew assembleDebug`.
 Si compilas a mano, haz el mismo paso después de `dx bundle`.
 
