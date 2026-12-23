@@ -407,6 +407,8 @@ p.error {
 .send-vcf { justify-content: center; font: inherit; font-weight: 600; background: transparent; cursor: pointer; }
 /* Pantalla VCF: aire entre la nota o el botón del resultado y el campo que sigue. */
 .vcf-in > .hint { margin-bottom: var(--space-3); }
+.fluid-in > .hint { margin-bottom: var(--space-3); }
+.fluid-seg { margin-bottom: var(--space-3); }
 .vcf-in > .link-btn { margin: var(--space-1) 0 var(--space-4); font: inherit; font-weight: 500; background: transparent; cursor: pointer; }
 #pantalla-titulo:focus { outline: none; }
 #pantalla-titulo:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

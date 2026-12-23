@@ -152,6 +152,15 @@ pub fn pressure_label(k: &str) -> &'static str {
     }
 }
 
+/// Unidad de la presión barométrica, que es absoluta (psia en lugar de psig).
+pub fn baro_label(k: &str) -> &'static str {
+    match k {
+        "psi" => "psia",
+        "bar" => "bar",
+        _ => "kPa",
+    }
+}
+
 fn water_pressure(k: &str) -> WaterPressureUnit {
     match k {
         "psi" => WaterPressureUnit::Psi,
@@ -598,7 +607,7 @@ pub fn water_steps(lang: Lang, f: &FluidsForm, r: &Water) -> Vec<Step> {
     let baro = if f.baro.trim().is_empty() {
         c.standard_atm.to_string()
     } else {
-        format!("{} {pu}", txt(&f.baro))
+        format!("{} {}", txt(&f.baro), baro_label(&f.p_unit))
     };
     vec![
         step(

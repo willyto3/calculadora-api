@@ -1259,7 +1259,7 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
     let c = fluids::texts(lang);
     let f = fluids.read().clone();
     let tl = fluids::temp_label(&f.t_unit);
-    let pl = fluids::pressure_label(&f.p_unit);
+    let bl = fluids::baro_label(&f.p_unit);
     let result = f.compute();
     let pick = |value: String,
                 opts: Vec<(&'static str, String)>,
@@ -1308,7 +1308,7 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
     rsx! {
         div { class: "cols",
             div { class: "col",
-                section { class: "card",
+                section { class: "card fluid-in",
                     h2 { id: "pantalla-titulo", tabindex: "-1", "{c.title}" }
                     p { class: "hint", "{c.hint}" }
                     div { class: "seg fluid-seg", role: "group", aria_label: "{c.mode}",
@@ -1384,7 +1384,7 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
                             }
                         }
                         if f.mode == "agua" {
-                            label { "{c.baro} ({pl})"
+                            label { "{c.baro} ({bl})"
                                 {input(f.baro.clone(), |w, v| w.baro = v)}
                             }
                             p { class: "hint", "{c.baro_hint}" }
