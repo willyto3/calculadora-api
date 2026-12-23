@@ -50,7 +50,10 @@ async function waitFor(expr, what, ms = 20000) {
     if (await ev(expr)) return;
     await sleep(200);
   }
-  throw new Error(`No pasó: ${what}`);
+  const info = await ev(`JSON.stringify({ estado: history.state, url: location.href,
+    titulo: document.getElementById('pantalla-titulo')?.textContent,
+    inicio: !!document.getElementById('inicio-titulo')?.offsetParent })`);
+  throw new Error(`No pasó: ${what} (${info})`);
 }
 
 // Título visible de la calculadora y del inicio.
