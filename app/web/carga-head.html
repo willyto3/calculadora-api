@@ -41,7 +41,7 @@ body { margin: 0; background: #f4f5f7; padding-top: env(safe-area-inset-top, 0px
 .sk-h1 { width: 190px; max-width: 80%; height: 22px; }
 .sk-sub { width: 150px; max-width: 60%; height: 12px; margin-top: 8px; }
 .sk-help { flex: none; width: 28px; height: 28px; border-radius: 50%; margin: 0 10px; align-self: flex-start; }
-.sk-tabs, .sk-bar { display: none; }
+.sk-tabs, .sk-bar, .sk-prefs { display: none; }
 .sk-home h2, .sk-card h2 { margin: 0; }
 .sk-hh { width: 170px; height: 24px; margin: 0 0 12px; }
 .sk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -67,6 +67,16 @@ body { margin: 0; background: #f4f5f7; padding-top: env(safe-area-inset-top, 0px
   .sk-tabs { display: flex; gap: 28px; align-items: center; height: 48px; margin: 0 0 16px; border-bottom: 1px solid var(--sk-border); }
   .sk-tabs .sk-b { width: 112px; height: 16px; }
   .sk-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+}
+/* Computador con mouse: encabezado compacto con idioma y tema, pestañas de 40 px (como la app). */
+@media (hover: hover) and (pointer: fine) and (min-width: 900px) {
+  .sk-app { padding-top: 8px; padding-bottom: 12px; }
+  .sk-top { margin: 4px 0 8px; min-height: 40px; }
+  .sk-logo { width: 40px; height: 40px; border-radius: 10px; }
+  .sk-prefs { display: flex; gap: 8px; margin-inline-start: auto; }
+  .sk-prefs .sk-b { height: 40px; border-radius: 8px; }
+  .sk-help { width: 28px; height: 28px; margin: 6px; align-self: center; }
+  .sk-tabs { height: 40px; }
 }
 .sk-msg { max-width: 34rem; margin: 0 auto 24px; padding: 16px; font-size: 1rem; line-height: 1.5; color: inherit;
   background: var(--sk-card); border: 1px solid var(--sk-border); border-radius: 12px; }

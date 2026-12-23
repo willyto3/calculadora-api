@@ -194,8 +194,8 @@ jobs:
           URL=carga.html shot carga-412-inicio-oscuro 412 915 --force-dark-mode
           URL='carga.html?pantalla=tanque' shot carga-412-calculadora 412 915
           URL='carga.html?pantalla=tanque' shot carga-412-calculadora-oscuro 412 915 --force-dark-mode
-          URL=carga.html shot carga-1366 1366 800
-          URL=carga.html shot carga-1366-oscuro 1366 800 --force-dark-mode
+          URL=carga.html shot carga-1366 1366 650 "$desk"
+          URL=carga.html shot carga-1366-oscuro 1366 650 "$desk" --force-dark-mode
           rm dist/web/public/carga.html
           ls -la dist/web/capturas
       - uses: actions/setup-node@v4
