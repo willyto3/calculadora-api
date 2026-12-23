@@ -143,7 +143,9 @@ jobs:
           # Unidades completas en tableta y computador (700 a 1400 px): el desplegable de unidad
           # toma el ancho de su opción más larga o baja debajo del valor.
           cm='?pantalla=conversiones&t=14.9&ut=C&p=24.6&up=bar&d=17.785&ud=api&a=500&ua=C&md=58.61&umd=api&grupo=producto&q=361901&uq=bbl'
-          for w in 768 1024 1117 1400; do URL="$cm" shot "$w-conversiones-unidades" "$w" 2000 "$desk" --force-dark-mode; done
+          for w in 768 1024 1117 1400 1920; do URL="$cm" shot "$w-conversiones-unidades" "$w" 2000 "$desk" --force-dark-mode; done
+          URL="$q" shot 1920-api-tres-columnas 1920 1080 "$desk"
+          URL="$cm" shot 320-conversiones-unidades 320 5200
           URL="$cm" LENG=en-US shot 1117-conversiones-ingles 1117 2000 "$desk"
           URL="$cm" LENG=pt-BR shot 1117-conversiones-portugues 1117 2000 "$desk"
           URL="$cm" shot 860-conversiones-letra-130 860 2400 "$desk"
