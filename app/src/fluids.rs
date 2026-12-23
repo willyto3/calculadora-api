@@ -23,7 +23,8 @@ use api_core::mpms11_5::round_half_up;
 
 /// Lo escrito en la pantalla. La base, la temperatura, la presión y el volumen son comunes
 /// a los tres modos.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct FluidsForm {
     /// `agua`, `etanol` o `mezcla`.
     pub mode: String,

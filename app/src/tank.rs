@@ -15,7 +15,8 @@ use api_core::mpms12_1_1::{
 };
 
 /// Lo escrito en la pantalla.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct TankForm {
     /// `60F`, `15C` o `20C`.
     pub base: String,

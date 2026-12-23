@@ -54,6 +54,9 @@ jobs:
       - name: Compilar web
         working-directory: app
         run: dx bundle --platform web --release --out-dir ../dist/web
+      # Skeleton de carga en el HTML inicial: se ve mientras baja y arranca el WASM.
+      - name: Insertar el skeleton de carga
+        run: python3 tools/insertar_carga.py dist/web/public/index.html
       # Capturas de la versión web en Chrome sin ventana (ya viene en el runner):
       # 320 px, teléfono, oscuro, horizontal, escritorio y el equivalente a zoom 200 %.
       - name: Capturas de la versión web
@@ -183,16 +186,30 @@ jobs:
           URL='?ayuda=1' shot 1366x650-ayuda 1366 650 "$desk"
           URL='?ayuda=1' shot 412-ayuda 412 1800
           URL='?ayuda=1' LENG=en-US shot 412-ayuda-ingles 412 1800
+          # Skeleton de carga: una copia del index.html sin el script de la app, para verlo
+          # quieto. En el teléfono imita el inicio o, con datos o al recargar, la calculadora.
+          sed -e 's#<link rel="preload"[^>]*>##' -e 's#<script type="module"[^>]*></script>##' dist/web/public/index.html > dist/web/public/carga.html
+          if grep -q 'type="module"' dist/web/public/carga.html; then echo "carga.html aún carga la app"; exit 1; fi
+          URL=carga.html shot carga-412-inicio 412 915
+          URL=carga.html shot carga-412-inicio-oscuro 412 915 --force-dark-mode
+          URL='carga.html?pantalla=tanque' shot carga-412-calculadora 412 915
+          URL='carga.html?pantalla=tanque' shot carga-412-calculadora-oscuro 412 915 --force-dark-mode
+          URL=carga.html shot carga-1366 1366 650 "$desk"
+          URL=carga.html shot carga-1366-oscuro 1366 650 "$desk" --force-dark-mode
+          rm dist/web/public/carga.html
           ls -la dist/web/capturas
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       # Al recargar, la app debe quedarse en la calculadora abierta y Atrás volver al inicio.
-      - name: Prueba de recarga en Chrome
+      - name: Prueba de recarga en Chrome (pantalla y datos)
         run: |
           (cd dist/web/public && python3 -m http.server 8080 > /dev/null 2>&1 &)
           sleep 2
           node tools/prueba_recarga.mjs
+      # Tamaño del WASM y tiempo de carga con red lenta (informativo, no falla).
+      - name: Medir la carga con red lenta
+        run: node tools/medir_carga.mjs dist/web/public || true
       # En un pull request, las capturas quedan también en la rama pruebas-capturas (se
       # reemplaza en cada corrida), para revisarlas sin bajar los artefactos.
       - name: Publicar las capturas del pull request
@@ -234,9 +251,10 @@ jobs:
     permissions:
       pages: write
       id-token: write
+      actions: read
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy_retry.outputs.page_url }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -254,7 +272,28 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+      # A veces GitHub tarda en listar el artefacto recién subido y deploy-pages falla con «No
+      # artifacts named "github-pages"» aunque la subida terminó bien (0.7.1 y 0.8.0, 23 dic).
+      # Se espera a que aparezca en la lista y, si aun así falla, se intenta una vez más en el
+      # mismo trabajo (volver a correr el trabajo entero sube un segundo artefacto y falla).
+      - name: Esperar a que GitHub liste el artefacto
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 24); do
+            n=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?name=github-pages" --jq '.total_count' || echo 0)
+            if [ "${n:-0}" -ge 1 ]; then echo "Artefacto listado (intento $i)"; exit 0; fi
+            sleep 5
+          done
+          echo "::warning::El artefacto github-pages no apareció en 2 minutos; se intenta publicar igual."
       - id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Esperar antes del segundo intento
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - id: deploy_retry
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
 
   android:
