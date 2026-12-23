@@ -816,14 +816,15 @@ fn BaseResults(
 
 /// Tabla de un bloque de Conversiones: unidad, redondeado y sin redondear.
 #[component]
-fn ConvRows(lang: Lang, rows: Vec<conv::Row>) -> Element {
+fn ConvRows(lang: Lang, rows: Vec<conv::Row>, head: Option<&'static str>) -> Element {
     let c = conv::texts(lang);
+    let head = head.unwrap_or(c.rounded);
     rsx! {
         table { class: "conv-table",
             thead {
                 tr {
                     th { scope: "col", "" }
-                    th { scope: "col", "{c.rounded}" }
+                    th { scope: "col", "{head}" }
                     th { scope: "col", "{c.raw}" }
                 }
             }
@@ -859,6 +860,14 @@ fn ConvScreen(conv: Signal<conv::ConvForm>, lang: Lang) -> Element {
     let c = conv::texts(lang);
     let f = conv.read().clone();
     let (temp, pres, dens, alpha) = (f.temperature(), f.pressure(), f.density(), f.alpha());
+    // MPMS 11.5: densidades con el VCF del grupo y, si hay cantidad, la cantidad.
+    let mv_group = form::group_from_key(&f.group);
+    let mv = f.densities_11_5();
+    let qty = match &mv {
+        conv::Out::Ok(d) => f.quantity_11_5(d),
+        _ => conv::Out::Empty,
+    };
+    let mv_from_15 = f.md_unit == "d15";
     let unit_select = |value: String,
                        opts: Vec<(&'static str, &'static str)>,
                        set: fn(&mut conv::ConvForm, String)| {
@@ -894,7 +903,7 @@ fn ConvScreen(conv: Signal<conv::ConvForm>, lang: Lang) -> Element {
                             p { class: "warn", "{c.out_t}" }
                         }
                         h3 { "{c.ipts68}" }
-                        ConvRows { lang, rows: conv::ipts68_rows(lang, x) }
+                        ConvRows { lang, rows: conv::ipts68_rows(lang, x), head: c.rounded_ipts }
                         p { class: "hint", "{c.ipts68_hint}" }
                     }
                     if let Some(e) = conv_problem(lang, &temp) {
@@ -959,6 +968,75 @@ fn ConvScreen(conv: Signal<conv::ConvForm>, lang: Lang) -> Element {
                     if let Some(e) = conv_problem(lang, &alpha) {
                         p { class: "error", "{e}" }
                     }
+                }
+                section { class: "card",
+                    h2 { "{c.mv_title}" }
+                    p { class: "hint", "{c.mv_hint}" }
+                    label { "{c.mv_density}"
+                        div { class: "unit",
+                            input { r#type: "text", inputmode: "decimal", value: "{f.md}", oninput: move |e| conv.write().md = e.value() }
+                            {unit_select(f.md_unit.clone(), vec![("api", "°API @ 60 °F"), ("dr", t.rd), ("d15", "kg/m³ @ 15 °C")], |c, v| c.md_unit = v)}
+                        }
+                    }
+                    label { "{c.mv_group}"
+                        select {
+                            value: "{f.group}",
+                            onchange: move |e| conv.write().group = e.value(),
+                            for g in [Group::Crude, Group::Product, Group::Lubricant] {
+                                option {
+                                    value: form::group_key(g),
+                                    selected: g == mv_group,
+                                    "{i18n::group_option(lang, g, Some(&conv::vcf_table(mv_from_15, g)))}"
+                                }
+                            }
+                        }
+                    }
+                    label { "{c.mv_qty}"
+                        div { class: "unit",
+                            input { r#type: "text", inputmode: "decimal", value: "{f.q}", oninput: move |e| conv.write().q = e.value() }
+                            select {
+                                value: "{f.q_unit}",
+                                onchange: move |e| conv.write().q_unit = e.value(),
+                                for (k, _, label) in conv::QTY_UNITS {
+                                    option { value: k, selected: k == f.q_unit, "{label}" }
+                                }
+                            }
+                        }
+                    }
+                    label { "{c.mv_mass}"
+                        {unit_select(f.mass.clone(), vec![("vacio", c.mv_vacuum), ("aire", c.mv_air)], |c, v| c.mass = v)}
+                    }
+                    if let conv::Out::Ok(d) = &mv {
+                        h3 { "{c.mv_dens_head}" }
+                        ConvRows { lang, rows: conv::mv_density_rows(lang, d, mv_group, t.rd), head: c.mv_rounded }
+                        if let conv::Out::Ok(q) = &qty {
+                            h3 { "{c.mv_qty_head}" }
+                            ConvRows { lang, rows: conv::qty_rows(lang, q), head: c.mv_rounded }
+                            p { class: "hint", "{c.mv_kg_note}" }
+                            if f.in_air() {
+                                p { class: "hint", "{c.mv_air_note}" }
+                            }
+                        }
+                        h3 { "{c.mv_factors_head}" }
+                        ConvRows { lang, rows: conv::factor_rows(lang, &api_core::mpms11_5::factors(d, f.in_air())), head: c.mv_sig }
+                    }
+                    match &mv {
+                        conv::Out::Invalid => rsx! { p { class: "error", "{c.mv_invalid}" } },
+                        other => rsx! {
+                            if let Some(e) = conv_problem(lang, other) {
+                                p { class: "error", "{e}" }
+                            }
+                        },
+                    }
+                    match &qty {
+                        conv::Out::Invalid => rsx! { p { class: "error", "{c.mv_bad_qty}" } },
+                        other => rsx! {
+                            if let Some(e) = conv_problem(lang, other) {
+                                p { class: "error", "{e}" }
+                            }
+                        },
+                    }
+                    p { class: "cite", "{c.mv_cite}" }
                 }
             }
         }
@@ -2104,6 +2182,9 @@ mod tests {
                 p: "1600".into(),
                 d: "17.785".into(),
                 a: "500".into(),
+                md: "58.61".into(),
+                group: "producto".into(),
+                q: "361901".into(),
                 ..conv::ConvForm::default()
             });
             rsx! { ConvScreen { conv, lang } }
@@ -2118,6 +2199,11 @@ mod tests {
                     "900,0",
                     "Fuera de 0 a 1500 psig",
                     "En la escala IPTS-68",
+                    "4 decimales (§11.1.5.2)",
+                    "Masa y volumen (MPMS 11.5)",
+                    "Productos refinados (tabla 6B)",
+                    "42783,4818",
+                    "0,1303138590",
                 ],
             ),
             (
@@ -2129,6 +2215,11 @@ mod tests {
                     "900.0",
                     "Outside 0 to 1500 psig",
                     "On the IPTS-68 scale",
+                    "4 decimals (§11.1.5.2)",
+                    "Mass and volume (MPMS 11.5)",
+                    "Refined products (Table 6B)",
+                    "42783.4818",
+                    "0.1303138590",
                 ],
             ),
             (
@@ -2140,6 +2231,11 @@ mod tests {
                     "900,0",
                     "Fora de 0 a 1500 psig",
                     "Na escala IPTS-68",
+                    "4 decimais (§11.1.5.2)",
+                    "Massa e volume (MPMS 11.5)",
+                    "Produtos refinados (tabela 6B)",
+                    "42783,4818",
+                    "0,1303138590",
                 ],
             ),
         ] {
@@ -2448,7 +2544,7 @@ mod tests {
             "Lectura de hidrómetro, ASTM D1298",
             "MPMS 11.1, Tipos 1 y 1M",
             "MPMS 11.1, Tipos 2, 2M, 3 y 3M",
-            "Unidades e IPTS-68, MPMS 11.1",
+            "Unidades, IPTS-68 y masa, MPMS 11.1 y 11.5",
         ] {
             assert!(html.contains(s), "falta la tarjeta «{s}»");
         }
@@ -2485,7 +2581,7 @@ mod tests {
             ">Home<",
             "Hydrometer reading, ASTM D1298",
             "MPMS 11.1, Types 2, 2M, 3 and 3M",
-            "Units and IPTS-68, MPMS 11.1",
+            "Units, IPTS-68 and mass, MPMS 11.1 and 11.5",
         ] {
             assert!(en.contains(s), "falta «{s}» en inglés");
         }

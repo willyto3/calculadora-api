@@ -1,17 +1,17 @@
-//! Pantalla 4, Conversiones: unidades de API MPMS 11.1-2004 §11.1.5.1 y paso de ITS-90 a
-//! IPTS-68 (§11.1.5.3). Se escribe un valor y salen los demás, redondeados como pide
-//! §11.1.5.4 y sin redondear. Cambia la unidad, no la temperatura: las densidades son en vacío
-//! y a 60 °F. Fuera de los límites de §11.1.2.3 avisa sin bloquear.
-//!
-//! Queda lista para sumar más adelante las conversiones de API MPMS 11.5 (masa y volumen):
-//! cada bloque es una tarjeta con su propio cálculo y sus textos.
+//! Pantalla 4, Conversiones: unidades de API MPMS 11.1-2004 §11.1.5.1, paso de ITS-90 a
+//! IPTS-68 (§11.1.5.3) y masa y volumen de API MPMS 11.5 (2009). Se escribe un valor y salen
+//! los demás, redondeados como pide cada norma y sin redondear. Las conversiones de 11.1
+//! cambian la unidad, no la temperatura: las densidades son en vacío y a 60 °F. Fuera de los
+//! límites de §11.1.2.3 avisa sin bloquear. Cada bloque es una tarjeta con su propio cálculo
+//! y sus textos.
 
 use crate::form::{parse_num, url_decode};
 use crate::i18n::{Lang, n};
 use api_core::calculator::TempUnit;
 use api_core::conversions::{self as cv, Alpha60, Density60, Pressure, Temperature};
 use api_core::d1298::ReadingUnit;
-use api_core::mpms11_1::{PressureUnit, round_increment};
+use api_core::mpms11_1::{Group, PressureUnit, round_increment};
+use api_core::mpms11_5::{self as q11_5, Densities, DensityBasis, Factors, QtyUnit};
 
 /// Lo escrito en la pantalla. Cada bloque es independiente: uno vacío no muestra nada.
 #[derive(Debug, Clone, PartialEq)]
@@ -28,6 +28,16 @@ pub struct ConvForm {
     pub a: String,
     /// `F` (1/°F) o `C` (1/°C).
     pub a_unit: String,
+    /// MPMS 11.5: densidad de partida y su unidad (`api`, `dr` o `d15`).
+    pub md: String,
+    pub md_unit: String,
+    /// Grupo de MPMS 11.1 para el VCF: `crudo`, `producto` o `lubricante`.
+    pub group: String,
+    /// Cantidad y su unidad (`bbl`, `gal`, `m3`, `l`, `mt`, `lt`, `st`, `kg` o `lb`).
+    pub q: String,
+    pub q_unit: String,
+    /// Masas en vacío (`vacio`) o en aire (`aire`, peso de báscula).
+    pub mass: String,
 }
 
 impl Default for ConvForm {
@@ -41,6 +51,12 @@ impl Default for ConvForm {
             d_unit: "api".into(),
             a: String::new(),
             a_unit: "F".into(),
+            md: String::new(),
+            md_unit: "api".into(),
+            group: "crudo".into(),
+            q: String::new(),
+            q_unit: "bbl".into(),
+            mass: "vacio".into(),
         }
     }
 }
@@ -100,19 +116,75 @@ impl ConvForm {
         let per_c = self.a_unit == "C";
         parse(&self.a, |x| cv::alpha60(x * 1e-6, per_c))
     }
+
+    /// MPMS 11.5: densidades a 60 °F y 15 °C con el VCF del grupo.
+    pub fn densities_11_5(&self) -> Out<Densities> {
+        let basis = mv_basis(&self.md_unit);
+        let g = crate::form::group_from_key(&self.group);
+        parse(&self.md, |x| q11_5::densities(x, basis, g))
+    }
+
+    pub fn in_air(&self) -> bool {
+        self.mass == "aire"
+    }
+
+    /// MPMS 11.5: la cantidad escrita en todas las unidades (orden de `QtyUnit::ALL`).
+    pub fn quantity_11_5(&self, d: &Densities) -> Out<Vec<f64>> {
+        let u = qty_unit(&self.q_unit);
+        parse(&self.q, |x| q11_5::convert(d, x, u, self.in_air()))
+    }
+}
+
+fn mv_basis(k: &str) -> DensityBasis {
+    match k {
+        "dr" => DensityBasis::Rd60,
+        "d15" => DensityBasis::Kgm3At15,
+        _ => DensityBasis::Api60,
+    }
+}
+
+/// Unidades de cantidad: clave del enlace y del desplegable, unidad y nombre corto.
+pub const QTY_UNITS: [(&str, QtyUnit, &str); 9] = [
+    ("bbl", QtyUnit::Bbl60, "bbl @ 60 °F"),
+    ("gal", QtyUnit::Gal60, "gal @ 60 °F"),
+    ("m3", QtyUnit::M3At15, "m³ @ 15 °C"),
+    ("l", QtyUnit::LAt15, "L @ 15 °C"),
+    ("mt", QtyUnit::Mt, "MT"),
+    ("lt", QtyUnit::Lt, "LT"),
+    ("st", QtyUnit::St, "ST"),
+    ("kg", QtyUnit::Kg, "kg"),
+    ("lb", QtyUnit::Lb, "lb"),
+];
+
+fn qty_unit(k: &str) -> QtyUnit {
+    QTY_UNITS
+        .iter()
+        .find(|(key, _, _)| *key == k)
+        .map_or(QtyUnit::Bbl60, |(_, u, _)| *u)
+}
+
+/// Tabla de MPMS 11.1 del VCF que usa 11.5: 6 (de 60 °F a 15 °C) o 54 (de 15 °C a 60 °F),
+/// con la letra del grupo.
+pub fn vcf_table(from_15: bool, g: Group) -> String {
+    let letter = match g {
+        Group::Crude => 'A',
+        Group::Product => 'B',
+        Group::Lubricant => 'D',
+    };
+    format!("{}{letter}", if from_15 { 54 } else { 6 })
 }
 
 /// Un renglón de resultado: unidad, valor redondeado (§11.1.5.4) y sin redondear.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Row {
-    pub unit: &'static str,
+    pub unit: String,
     pub rounded: String,
     pub raw: String,
 }
 
-fn row(lang: Lang, unit: &'static str, x: f64, inc: f64, dec: usize, raw_dec: usize) -> Row {
+fn row(lang: Lang, unit: &str, x: f64, inc: f64, dec: usize, raw_dec: usize) -> Row {
     Row {
-        unit,
+        unit: unit.to_string(),
         rounded: n(lang, format!("{:.dec$}", round_increment(x, inc))),
         raw: n(lang, format!("{x:.raw_dec$}")),
     }
@@ -157,20 +229,94 @@ pub fn ipts68_rows(lang: Lang, t: &Temperature) -> Vec<Row> {
     let f4 = |x: f64| n(lang, format!("{x:.4}"));
     vec![
         Row {
-            unit: "°F",
+            unit: "°F".into(),
             rounded: f4(t.ipts68_f),
             raw: n(lang, format!("{:.9}", t.ipts68_f)),
         },
         Row {
-            unit: "°C",
+            unit: "°C".into(),
             rounded: f4(t.ipts68_c),
             raw: n(lang, format!("{:.9}", t.ipts68_c)),
         },
         Row {
-            unit: "Δ °F",
+            unit: "Δ °F".into(),
             rounded: f4(t.shift_f),
             raw: n(lang, format!("{:.9}", t.shift_f)),
         },
+    ]
+}
+
+/// Un renglón de MPMS 11.5, redondeado con la mitad hacia arriba (§5.2).
+fn row_11_5(lang: Lang, unit: &str, x: f64, inc: f64, raw_dec: usize) -> Row {
+    let dec = (-inc.log10()).round().max(0.0) as usize;
+    Row {
+        unit: unit.to_string(),
+        rounded: n(lang, format!("{:.dec$}", q11_5::round_half_up(x, inc))),
+        raw: n(lang, format!("{x:.raw_dec$}")),
+    }
+}
+
+/// MPMS 11.5: densidades y VCF, redondeados como la tabla 1 de 11.5.1 (°API 0,01; DR
+/// 0,00001; kg/m³ 0,01; VCF 0,00001).
+pub fn mv_density_rows(lang: Lang, d: &Densities, g: Group, rd: &str) -> Vec<Row> {
+    let c = texts(lang);
+    let vcf_label = format!(
+        "VCF {} ({} {})",
+        if d.vcf_from_15 {
+            "15 °C → 60 °F"
+        } else {
+            "60 °F → 15 °C"
+        },
+        c.mv_table,
+        vcf_table(d.vcf_from_15, g)
+    );
+    let vcf = n(lang, format!("{:.5}", d.vcf));
+    vec![
+        row_11_5(lang, "°API", d.api60, 0.01, 6),
+        row_11_5(lang, &format!("{rd} 60/60 °F"), d.rd60, 0.00001, 8),
+        row_11_5(lang, "kg/m³ @ 60 °F", d.kgm3_60, 0.01, 6),
+        row_11_5(lang, "kg/m³ @ 15 °C", d.kgm3_15, 0.01, 6),
+        Row {
+            unit: vcf_label,
+            rounded: vcf.clone(),
+            raw: vcf,
+        },
+        row_11_5(
+            lang,
+            &format!("kg/m³ @ 15 °C, {}", c.mv_in_air),
+            q11_5::air_density(d.kgm3_15),
+            0.01,
+            6,
+        ),
+    ]
+}
+
+/// MPMS 11.5: la cantidad en cada unidad, redondeada para cantidades a granel (tabla 1).
+pub fn qty_rows(lang: Lang, vals: &[f64]) -> Vec<Row> {
+    QTY_UNITS
+        .iter()
+        .zip(vals)
+        .map(|((_, u, label), x)| row_11_5(lang, label, *x, u.increment(), 6))
+        .collect()
+}
+
+/// MPMS 11.5: factores de masa por volumen, con las 10 cifras significativas de la norma.
+pub fn factor_rows(lang: Lang, f: &Factors) -> Vec<Row> {
+    let r = |unit: &str, x: f64| Row {
+        unit: unit.to_string(),
+        rounded: n(lang, q11_5::significant(x, 10)),
+        raw: n(lang, q11_5::significant(x, 15)),
+    };
+    vec![
+        r("lb/gal", f.lb_per_gal),
+        r("gal/lb", f.gal_per_lb),
+        r("ST/bbl", f.st_per_bbl),
+        r("LT/bbl", f.lt_per_bbl),
+        r("MT/bbl", f.mt_per_bbl),
+        r("bbl/MT", f.bbl_per_mt),
+        r("MT/m³", f.mt_per_m3),
+        r("m³/MT", f.m3_per_mt),
+        r("L (15 °C)/bbl (60 °F)", f.l15_per_bbl60),
     ]
 }
 
@@ -196,6 +342,28 @@ pub struct ConvTexts {
     pub out_a: &'static str,
     pub invalid: &'static str,
     pub cite: &'static str,
+    /// Encabezado de la tabla IPTS-68 (4 decimales de §11.1.5.2).
+    pub rounded_ipts: &'static str,
+    pub mv_title: &'static str,
+    pub mv_hint: &'static str,
+    pub mv_density: &'static str,
+    pub mv_group: &'static str,
+    pub mv_qty: &'static str,
+    pub mv_mass: &'static str,
+    pub mv_vacuum: &'static str,
+    pub mv_air: &'static str,
+    pub mv_in_air: &'static str,
+    pub mv_table: &'static str,
+    pub mv_dens_head: &'static str,
+    pub mv_qty_head: &'static str,
+    pub mv_factors_head: &'static str,
+    pub mv_rounded: &'static str,
+    pub mv_sig: &'static str,
+    pub mv_air_note: &'static str,
+    pub mv_kg_note: &'static str,
+    pub mv_bad_qty: &'static str,
+    pub mv_invalid: &'static str,
+    pub mv_cite: &'static str,
 }
 
 pub fn texts(lang: Lang) -> &'static ConvTexts {
@@ -227,6 +395,27 @@ static ES: ConvTexts = ConvTexts {
     out_a: "Fuera de 230 a 930 ×10⁻⁶ 1/°F (414 a 1674 ×10⁻⁶ 1/°C), los límites de MPMS 11.1 (§11.1.2.3).",
     invalid: "La norma no define esa densidad.",
     cite: "API MPMS 11.1-2004 §11.1.5.1 (unidades), §11.1.5.3 (IPTS-68) y §11.1.5.4 (redondeo).",
+    rounded_ipts: "4 decimales (§11.1.5.2)",
+    mv_title: "Masa y volumen (MPMS 11.5)",
+    mv_hint: "Pasa una cantidad entre volumen y masa o peso, y entre unidades. Los barriles y galones son a 60 °F; los m³ y litros, a 15 °C. El VCF entre las dos bases sale de MPMS 11.1 con el grupo de producto.",
+    mv_density: "Densidad",
+    mv_group: "Grupo de producto",
+    mv_qty: "Cantidad (opcional)",
+    mv_mass: "Masas",
+    mv_vacuum: "En vacío (masa verdadera)",
+    mv_air: "En aire (peso de báscula)",
+    mv_in_air: "en aire",
+    mv_table: "tabla",
+    mv_dens_head: "Densidades",
+    mv_qty_head: "Cantidad",
+    mv_factors_head: "Factores por unidad de volumen",
+    mv_rounded: "Redondeado (tabla 1)",
+    mv_sig: "10 cifras",
+    mv_air_note: "En aire, la masa de un volumen a 60 °F sale con la densidad en aire a 60 °F (11.5.1) y la de un volumen a 15 °C con la de 15 °C (11.5.3), así que pueden diferir en menos de una parte por millón.",
+    mv_kg_note: "El kilogramo no está en la tabla 1: se redondea a 0,1 kg, como la libra.",
+    mv_bad_qty: "Escribe una cantidad mayor o igual a cero.",
+    mv_invalid: "La norma no define esa densidad para el grupo elegido (MPMS 11.1 §11.1.2.3).",
+    mv_cite: "API MPMS 11.5.1, 11.5.2 y 11.5.3 (2009), con el VCF de API MPMS 11.1-2004. Cantidades a granel redondeadas con la tabla 1 de 11.5.1, la mitad hacia arriba (§5.2).",
 };
 
 static EN: ConvTexts = ConvTexts {
@@ -250,6 +439,27 @@ static EN: ConvTexts = ConvTexts {
     out_a: "Outside 230 to 930 ×10⁻⁶ 1/°F (414 to 1674 ×10⁻⁶ 1/°C), the MPMS 11.1 limits (§11.1.2.3).",
     invalid: "The standard does not define that density.",
     cite: "API MPMS 11.1-2004 §11.1.5.1 (units), §11.1.5.3 (IPTS-68) and §11.1.5.4 (rounding).",
+    rounded_ipts: "4 decimals (§11.1.5.2)",
+    mv_title: "Mass and volume (MPMS 11.5)",
+    mv_hint: "Converts a quantity between volume and mass or weight, and between units. Barrels and gallons are at 60 °F; m³ and liters at 15 °C. The VCF between the two bases comes from MPMS 11.1 for the product group.",
+    mv_density: "Density",
+    mv_group: "Product group",
+    mv_qty: "Quantity (optional)",
+    mv_mass: "Masses",
+    mv_vacuum: "In vacuo (true mass)",
+    mv_air: "In air (scale weight)",
+    mv_in_air: "in air",
+    mv_table: "Table",
+    mv_dens_head: "Densities",
+    mv_qty_head: "Quantity",
+    mv_factors_head: "Factors per unit volume",
+    mv_rounded: "Rounded (Table 1)",
+    mv_sig: "10 digits",
+    mv_air_note: "In air, the mass of a volume at 60 °F uses the in-air density at 60 °F (11.5.1) and the mass of a volume at 15 °C uses the one at 15 °C (11.5.3), so they can differ by less than one part per million.",
+    mv_kg_note: "The kilogram is not in Table 1: it is rounded to 0.1 kg, like the pound.",
+    mv_bad_qty: "Type a quantity of zero or more.",
+    mv_invalid: "The standard does not define that density for the chosen group (MPMS 11.1 §11.1.2.3).",
+    mv_cite: "API MPMS 11.5.1, 11.5.2 and 11.5.3 (2009), with the VCF from API MPMS 11.1-2004. Bulk quantities rounded with Table 1 of 11.5.1, half up (§5.2).",
 };
 
 static PT: ConvTexts = ConvTexts {
@@ -273,12 +483,37 @@ static PT: ConvTexts = ConvTexts {
     out_a: "Fora de 230 a 930 ×10⁻⁶ 1/°F (414 a 1674 ×10⁻⁶ 1/°C), os limites da MPMS 11.1 (§11.1.2.3).",
     invalid: "A norma não define essa densidade.",
     cite: "API MPMS 11.1-2004 §11.1.5.1 (unidades), §11.1.5.3 (IPTS-68) e §11.1.5.4 (arredondamento).",
+    rounded_ipts: "4 decimais (§11.1.5.2)",
+    mv_title: "Massa e volume (MPMS 11.5)",
+    mv_hint: "Converte uma quantidade entre volume e massa ou peso, e entre unidades. Barris e galões são a 60 °F; m³ e litros, a 15 °C. O VCF entre as duas bases vem da MPMS 11.1 com o grupo de produto.",
+    mv_density: "Densidade",
+    mv_group: "Grupo de produto",
+    mv_qty: "Quantidade (opcional)",
+    mv_mass: "Massas",
+    mv_vacuum: "No vácuo (massa verdadeira)",
+    mv_air: "No ar (peso de balança)",
+    mv_in_air: "no ar",
+    mv_table: "tabela",
+    mv_dens_head: "Densidades",
+    mv_qty_head: "Quantidade",
+    mv_factors_head: "Fatores por unidade de volume",
+    mv_rounded: "Arredondado (tabela 1)",
+    mv_sig: "10 algarismos",
+    mv_air_note: "No ar, a massa de um volume a 60 °F usa a densidade no ar a 60 °F (11.5.1) e a de um volume a 15 °C usa a de 15 °C (11.5.3), por isso podem diferir em menos de uma parte por milhão.",
+    mv_kg_note: "O quilograma não está na tabela 1: é arredondado a 0,1 kg, como a libra.",
+    mv_bad_qty: "Digite uma quantidade maior ou igual a zero.",
+    mv_invalid: "A norma não define essa densidade para o grupo escolhido (MPMS 11.1 §11.1.2.3).",
+    mv_cite: "API MPMS 11.5.1, 11.5.2 e 11.5.3 (2009), com o VCF da API MPMS 11.1-2004. Quantidades a granel arredondadas com a tabela 1 da 11.5.1, metade para cima (§5.2).",
 };
 
-/// Parámetros del enlace: `t`, `ut`, `p`, `up`, `d`, `ud`, `a` y `ua`. Ejemplo:
-/// `?pantalla=conversiones&t=14.9&ut=C&d=32&ud=api`. Un valor que no sirve se ignora y se
-/// reporta por su nombre.
-pub const CONV_LINK_PARAMS: [&str; 8] = ["t", "ut", "p", "up", "d", "ud", "a", "ua"];
+/// Parámetros del enlace: `t`, `ut`, `p`, `up`, `d`, `ud`, `a` y `ua`; y para MPMS 11.5,
+/// `md` y `umd` (`api`, `dr` o `d15`), `grupo`, `q` y `uq` (`bbl`, `gal`, `m3`, `l`, `mt`,
+/// `lt`, `st`, `kg` o `lb`) y `masa` (`vacio` o `aire`). Ejemplo:
+/// `?pantalla=conversiones&md=58.61&umd=api&grupo=producto&q=361901&uq=bbl`. Un valor que no
+/// sirve se ignora y se reporta por su nombre.
+pub const CONV_LINK_PARAMS: [&str; 14] = [
+    "t", "ut", "p", "up", "d", "ud", "a", "ua", "md", "umd", "grupo", "q", "uq", "masa",
+];
 
 pub fn conv_from_query(query: &str) -> (ConvForm, Vec<&'static str>) {
     let mut f = ConvForm::default();
@@ -325,6 +560,25 @@ pub fn conv_from_query(query: &str) -> (ConvForm, Vec<&'static str>) {
                 }
                 ok
             }
+            "umd" | "grupo" | "uq" | "masa" => {
+                let u = v.to_lowercase();
+                let allowed: &[&str] = match name {
+                    "umd" => &["api", "dr", "d15"],
+                    "grupo" => &["crudo", "producto", "lubricante"],
+                    "uq" => &["bbl", "gal", "m3", "l", "mt", "lt", "st", "kg", "lb"],
+                    _ => &["vacio", "aire"],
+                };
+                let ok = allowed.contains(&u.as_str());
+                if ok {
+                    match name {
+                        "umd" => f.md_unit = u,
+                        "grupo" => f.group = u,
+                        "uq" => f.q_unit = u,
+                        _ => f.mass = u,
+                    }
+                }
+                ok
+            }
             field => {
                 let ok = v.chars().count() <= 24 && parse_num(&v).is_some();
                 if ok {
@@ -332,6 +586,8 @@ pub fn conv_from_query(query: &str) -> (ConvForm, Vec<&'static str>) {
                         "t" => f.t = v,
                         "p" => f.p = v,
                         "d" => f.d = v,
+                        "md" => f.md = v,
+                        "q" => f.q = v,
                         _ => f.a = v,
                     }
                 }
@@ -413,6 +669,57 @@ mod tests {
         assert_eq!(f.density(), Out::Invalid);
         assert!(matches!(f.temperature(), Out::Ok(t) if !t.in_limits));
         assert_eq!(f.alpha(), Out::Empty);
+    }
+
+    /// MPMS 11.5.1: gasolina de 58,61 °API (tabla 6B), 361 901 bbl.
+    #[test]
+    fn mass_and_volume_11_5() {
+        let (f, p) = conv_from_query(
+            "?pantalla=conversiones&md=58.61&umd=api&grupo=producto&q=361901&uq=bbl",
+        );
+        assert!(p.is_empty(), "{p:?}");
+        let Out::Ok(d) = f.densities_11_5() else {
+            panic!()
+        };
+        let rows = mv_density_rows(Lang::Es, &d, Group::Product, "DR");
+        assert_eq!(rows[3].rounded, "744,08");
+        assert_eq!(rows[4].unit, "VCF 60 °F → 15 °C (tabla 6B)");
+        assert_eq!(rows[4].rounded, "1,00068");
+        let Out::Ok(q) = f.quantity_11_5(&d) else {
+            panic!()
+        };
+        let rows = qty_rows(Lang::En, &q);
+        assert_eq!(rows[0].unit, "bbl @ 60 °F");
+        assert_eq!(rows[0].rounded, "361901.00");
+        assert_eq!(rows[4].unit, "MT");
+        assert_eq!(rows[4].rounded, "42783.4818");
+        assert_eq!(rows[6].rounded, "47160.7159");
+        let rows = factor_rows(Lang::En, &q11_5::factors(&d, false));
+        assert_eq!(rows[0].rounded, "6.205421857");
+        assert_eq!(rows[2].rounded, "0.1303138590");
+        // 11.5.3 desde 15 °C (tabla 54B) y en aire: 10 L pesan 7,4248 kg en báscula.
+        let (f, p) = conv_from_query("?md=743.57&umd=d15&grupo=producto&q=10&uq=l&masa=aire");
+        assert!(p.is_empty(), "{p:?}");
+        let Out::Ok(d) = f.densities_11_5() else {
+            panic!()
+        };
+        let rows = mv_density_rows(Lang::Pt, &d, Group::Product, "DR");
+        assert_eq!(rows[2].rounded, "743,06");
+        assert_eq!(rows[4].unit, "VCF 15 °C → 60 °F (tabela 54B)");
+        let Out::Ok(q) = f.quantity_11_5(&d) else {
+            panic!()
+        };
+        assert!((q[7] - 7.4248).abs() < 5e-5, "kg en aire: {}", q[7]);
+        // Cantidad negativa y densidad fuera del grupo.
+        let (f, _) = conv_from_query("?md=400&umd=d15&q=-5");
+        assert_eq!(f.densities_11_5(), Out::Invalid);
+        let (f, _) = conv_from_query("?md=30&q=-5");
+        let Out::Ok(d) = f.densities_11_5() else {
+            panic!()
+        };
+        assert_eq!(f.quantity_11_5(&d), Out::Invalid);
+        let (_, p) = conv_from_query("?umd=x&grupo=gas&uq=ton&masa=no");
+        assert_eq!(p, vec!["umd", "grupo", "uq", "masa"]);
     }
 
     #[test]

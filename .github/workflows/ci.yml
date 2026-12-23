@@ -132,6 +132,14 @@ jobs:
           URL="$c" shot 1920-conversiones 1920 1080 "$desk"
           URL="$c" shot 412-conversiones 412 2200
           URL="$c" LENG=en-US shot 412-conversiones-ingles 412 2200
+          # Masa y volumen (MPMS 11.5): gasolina de 58,61 °API, 361 901 bbl (11.5.1 §4.15) y, en
+          # aire, 10 L a 15 °C de 743,57 kg/m³ (11.5.3).
+          m='?pantalla=conversiones&md=58.61&umd=api&grupo=producto&q=361901&uq=bbl'
+          m3='?pantalla=conversiones&md=743.57&umd=d15&grupo=producto&q=10&uq=l&masa=aire'
+          URL="$m" shot 1366x650-masa 1366 650 "$desk"
+          URL="$m" shot 412-masa 412 4200
+          URL="$m3" shot 412-masa-aire-oscuro 412 4200 --force-dark-mode
+          URL="$m3" LENG=en-US shot 412-masa-ingles 412 4200
           # Pantalla de ayuda con la sección Autor.
           URL='?ayuda=1' shot 1366x650-ayuda 1366 650 "$desk"
           URL='?ayuda=1' shot 412-ayuda 412 1800
