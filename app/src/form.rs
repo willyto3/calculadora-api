@@ -783,6 +783,14 @@ pub fn screen_from_query(query: &str) -> Result<Option<Screen>, ()> {
     Ok(None)
 }
 
+/// Pantalla guardada en el historial ("0|tanque", "1|vcf"), para volver a ella al recargar.
+/// `None` si no hay estado, si es el inicio sin ayuda o si la clave no es de una pantalla.
+pub fn screen_from_history(state: &str) -> Option<Screen> {
+    let (help, key) = state.split_once('|')?;
+    let s = Screen::from_key(key)?;
+    (s != Screen::Home || help == "1").then_some(s)
+}
+
 /// Parámetros del enlace a la pantalla VCF, con los nombres de `vcf` en el programa de la
 /// skill: una densidad (`api`, `dr`, `d60`, `d15` o `d20`), `grupo`, `t`, `ut`, `p`, `up` y
 /// `base`. Ejemplo: `?pantalla=vcf&d15=865.2&t=40&ut=C&p=500&up=kpa&grupo=crudo&base=15C`.
@@ -991,6 +999,18 @@ pub fn line_from_query(query: &str) -> LineLinkData {
 #[allow(clippy::excessive_precision)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn screen_from_history_on_reload() {
+        assert_eq!(screen_from_history("0|tanque"), Some(Screen::Tank));
+        assert_eq!(screen_from_history("0|vcf"), Some(Screen::Vcf));
+        assert_eq!(screen_from_history("1|conversiones"), Some(Screen::Conv));
+        // El inicio solo cuenta si la ayuda estaba abierta encima.
+        assert_eq!(screen_from_history("0|inicio"), None);
+        assert_eq!(screen_from_history("1|inicio"), Some(Screen::Home));
+        assert_eq!(screen_from_history(""), None);
+        assert_eq!(screen_from_history("0|otra"), None);
+    }
 
     /// Ejemplos de MPMS 11.1-2004 (valores de la Adenda 2) escritos en los formularios, como
     /// los escribiría una persona: VCF (§11.1.6.1 y §11.1.7.1) y Densidad en línea (§11.1.6.2,
