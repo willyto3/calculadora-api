@@ -100,13 +100,13 @@ const log = (s) => { console.log(s); report.push(s); };
 
 async function phoneScreens() {
   await device(390, 759, true);
-  for (const [name, query, readSel] of [
-    ['api', '?pantalla=api', '.g-read input'],
-    ['vcf', '?pantalla=vcf', '.vcf-in input[type=text]'],
+  for (const [name, query, readSel, valueSel] of [
+    ['api', '?pantalla=api', '.g-read input', '.results .big .value'],
+    ['vcf', '?pantalla=vcf', '.vcf-in input[type=text]', '.results dd.strong'],
   ]) {
     await open(query);
     const read = await bottom(readSel);
-    const value = await bottom('.results .big .value');
+    const value = await bottom(valueSel);
     const total = await ev('document.scrollingElement.scrollHeight');
     const seen = (v) => (v != null && v <= 759 ? 'se ve' : 'no se ve');
     log(`390 × 759 ${name}: lectura termina en ${read} px (${seen(read)}), cifra del resultado en ${value} px (${seen(value)}), alto total ${total} px`);

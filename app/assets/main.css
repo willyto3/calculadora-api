@@ -171,7 +171,18 @@ select { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 input[type=text]:focus-visible, select:focus-visible { border-color: var(--focus); }
 
-.row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.row { display: grid; grid-template-columns: 1fr; column-gap: var(--space-3); }
+/* Dos campos por fila si la tarjeta mide 20 em o más (también en un teléfono de 360 px o
+   más); con letra grande o en 320 px, uno debajo del otro. Si una etiqueta ocupa más
+   renglones, los campos de la misma fila quedan alineados abajo. */
+@container (min-width: 20em) { .row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.row > label { display: flex; flex-direction: column; }
+.row > label > input, .row > label > select, .row > label > .unit { margin-top: auto; }
+/* Valor y unidad en una fila: la unidad toma el ancho de su opción más larga (no se corta
+   «°API @ 60 °F» ni «×10⁻⁶ 1/°C») y, si no cabe junto al valor, baja a su propia fila. */
+.unit { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 var(--space-2); }
+.unit > input[type=text] { flex: 1 1 6rem; width: auto; min-width: 0; }
+.unit > select { flex: 0 0 auto; width: auto; max-width: 100%; }
 
 /* Lectura observada: lectura (2 filas) | temperatura inicial y final | unidad (2 filas). */
 .obs-grid {
@@ -340,7 +351,6 @@ p.error {
   .app { padding-inline: var(--space-3); }
   /* Pestañas más juntas para que se vean más; la que no cabe asoma a la derecha. */
   .mod-tab { padding-inline: var(--space-2); }
-  .row { grid-template-columns: 1fr; }
   /* Lectura a lo ancho y las dos temperaturas en una fila. */
   .obs-grid { grid-template-columns: 1fr 1fr; grid-template-areas: "read read" "t1 t2"; }
   .g-read .big-input { flex: none; min-height: 48px; font-size: 1.75rem; }
@@ -479,11 +489,6 @@ p.error {
   dl { row-gap: var(--space-1); }
   details { margin-top: var(--space-2); }
   .big .value { font-size: 2.25rem; }
-  /* Valor y unidad en una fila: la unidad toma el ancho de su opción más larga (no se corta
-     «°API @ 60 °F» ni «×10⁻⁶ 1/°C») y, si no cabe junto al valor, baja a su propia fila. */
-  .unit { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 var(--space-2); }
-  .unit > input[type=text] { flex: 1 1 7rem; width: auto; min-width: 0; }
-  .unit > select { flex: 0 0 auto; width: auto; max-width: 100%; }
   /* Desplegables: título y «15 °C · 20 °C» u «opcional» en la misma línea. */
   details summary { padding-block: var(--space-1); }
   .disc-text { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); }
