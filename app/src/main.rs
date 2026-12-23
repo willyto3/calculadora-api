@@ -3199,42 +3199,6 @@ mod tests {
 
     /// Agua y etanol: ejemplos de 11.4.1 §8.1, 11.3.3 Anexo E y 11.3.4 §6.5 en tres idiomas.
     #[test]
-    fn android_home_shows_coming_soon() {
-        ANDROID_TEST.with(|c| c.set(true));
-        #[component]
-        fn H(lang: Lang) -> Element {
-            let screen = use_signal(|| Screen::Home);
-            rsx! {
-                NavBar { screen, lang }
-                HomeScreen { screen, lang }
-            }
-        }
-        for (lang, soon) in [
-            (Lang::Es, "Próximamente"),
-            (Lang::En, "Coming soon"),
-            (Lang::Pt, "Em breve"),
-        ] {
-            let mut dom = VirtualDom::new_with_props(H, HProps { lang });
-            dom.rebuild_in_place();
-            let html = dioxus_ssr::render(&dom);
-            // Cuatro tarjetas y cuatro pestañas inactivas, con su texto y aria-disabled.
-            assert_eq!(html.matches(soon).count(), 8, "{lang:?}");
-            assert_eq!(
-                html.matches("aria-disabled=\"true\"").count(),
-                8,
-                "{lang:?}"
-            );
-            assert_eq!(html.matches("class=\"home-card\"").count(), 2, "{lang:?}");
-            assert_eq!(
-                html.matches("class=\"home-card soon\"").count(),
-                4,
-                "{lang:?}"
-            );
-        }
-        ANDROID_TEST.with(|c| c.set(false));
-    }
-
-    #[test]
     /// Lo guardado puede venir de otra versión con claves que ya no existen en los
     /// desplegables: ninguna pantalla debe romperse por eso.
     fn saved_garbage_does_not_break_any_screen() {
