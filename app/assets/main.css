@@ -165,7 +165,9 @@ input[type=text], select {
 }
 input[type=text]::placeholder { color: var(--muted); opacity: 1; }
 input[type=text]:hover, select:hover { border-color: var(--text); }
-select { cursor: pointer; }
+/* Desplegables: menos relleno a los lados que los campos (la flecha ya deja aire), para que
+   quepan sus textos más largos. */
+select { cursor: pointer; padding: 0 var(--space-1) 0 10px; }
 
 /* Foco visible en teclado y lector de pantalla (3:1 o más) */
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -175,7 +177,9 @@ input[type=text]:focus-visible, select:focus-visible { border-color: var(--focus
 /* Dos campos por fila si la tarjeta mide 20 em o más (también en un teléfono de 360 px o
    más); con letra grande o en 320 px, uno debajo del otro. Si una etiqueta ocupa más
    renglones, los campos de la misma fila quedan alineados abajo. */
-@container (min-width: 20em) { .row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (min-width: 20em) { .row:not(:has(> label > select)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Una fila con desplegable necesita más ancho para que su texto no se corte. */
+@container (min-width: 29em) { .row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .row > label { display: flex; flex-direction: column; }
 .row > label > input, .row > label > select, .row > label > .unit { margin-top: auto; }
 /* Valor y unidad en una fila: la unidad toma el ancho de su opción más larga (no se corta
