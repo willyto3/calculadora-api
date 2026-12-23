@@ -678,12 +678,9 @@ pub fn group_label(lang: Lang, g: Group) -> &'static str {
 }
 
 /// Grupo en los desplegables: con la tabla de MPMS 11.1 que corresponde al cálculo que se
-/// está haciendo (p. ej. "Crudo (tabla 6A)"), o con la familia ("tablas A") si la
-/// combinación no corresponde a una tabla.
+/// está haciendo (p. ej. "Crudo (tabla 6A)"), o solo el nombre del grupo si la combinación no
+/// corresponde a una tabla (con presión, o kg/m³ a 60 °F).
 pub fn group_option(lang: Lang, g: Group, table: Option<&str>) -> String {
-    let Some(tb) = table else {
-        return group_label(lang, g).to_string();
-    };
     let name = match (lang, g) {
         (Lang::Es, Group::Crude) => "Crudo",
         (Lang::Es, Group::Product) => "Productos refinados",
@@ -694,6 +691,10 @@ pub fn group_option(lang: Lang, g: Group, table: Option<&str>) -> String {
         (Lang::Pt, Group::Crude) => "Petróleo bruto",
         (Lang::Pt, Group::Product) => "Produtos refinados",
         (Lang::Pt, Group::Lubricant) => "Óleos lubrificantes",
+    };
+    // Sin tabla para la combinación, solo el nombre del grupo.
+    let Some(tb) = table else {
+        return name.to_string();
     };
     let word = match lang {
         Lang::Es => "tabla",
@@ -1028,6 +1029,20 @@ pub fn cpl_zone_text(lang: Lang, z: api_core::zones::CplZone) -> Option<&'static
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn group_option_without_table_is_the_plain_name() {
+        use super::*;
+        assert_eq!(group_option(Lang::Es, Group::Crude, None), "Crudo");
+        assert_eq!(
+            group_option(Lang::En, Group::Product, None),
+            "Refined products"
+        );
+        assert_eq!(
+            group_option(Lang::Pt, Group::Lubricant, Some("6D")),
+            "Óleos lubrificantes (tabela 6D)"
+        );
+    }
+
     use super::*;
     use api_core::OutOfRange;
 

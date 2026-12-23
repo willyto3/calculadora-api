@@ -268,6 +268,16 @@ pub fn table_vcf(kind_key: &str, base: Base, g: Group) -> Option<String> {
     Some(format!("{n}{}", table_letter(g)))
 }
 
+/// Base del volumen que va con cada densidad base: así sale la tabla exacta de MPMS 11.1
+/// (6, 24, 54 o 60).
+pub fn base_for_kind(kind_key: &str) -> &'static str {
+    match kind_key {
+        "d15" => "15C",
+        "d20" => "20C",
+        _ => "60F",
+    }
+}
+
 /// Claves de la densidad base del VCF, con los mismos nombres que el programa de la skill
 /// (`vcf --api | --dr | --d60 | --d15 | --d20`).
 pub const BASE_KINDS: [(&str, BaseKind); 5] = [
@@ -300,6 +310,9 @@ pub struct VcfForm {
     pub p: String,
     pub p_unit: String,
     pub base: String,
+    /// `true` si la base del volumen se eligió a mano (o vino en el enlace); si no, sigue a la
+    /// densidad base: 60 °F para °API, DR y kg/m³ a 60 °F; 15 °C o 20 °C para las métricas.
+    pub base_manual: bool,
     /// Volumen medido a t y P, opcional (§11.1.6.1 y §11.1.7.1, paso 9).
     pub vol: String,
 }
@@ -316,6 +329,7 @@ impl Default for VcfForm {
             p: "0".into(),
             p_unit: "kpa".into(),
             base: "15C".into(),
+            base_manual: false,
             vol: String::new(),
         }
     }
@@ -382,6 +396,20 @@ impl VcfForm {
             rho60,
             converged,
         })
+    }
+
+    /// Los campos con la base del volumen resuelta: si no se eligió a mano, la de la densidad
+    /// que se ve (la escrita o la del resultado de Gravedad API).
+    pub fn effective(&self, from: Option<&FromResult>) -> VcfForm {
+        let mut f = self.clone();
+        if !f.base_manual {
+            let kind = match from.filter(|_| f.linked) {
+                Some(r) => r.shown().0,
+                None => f.kind.as_str(),
+            };
+            f.base = base_for_kind(kind).into();
+        }
+        f
     }
 
     /// Volumen a la base del volumen escrito: V · CTPL sin redondear. `None` sin volumen.
@@ -809,6 +837,7 @@ pub fn vcf_from_query(query: &str) -> VcfLinkData {
                 let ok = matches!(v.as_str(), "15C" | "20C" | "60F");
                 if ok {
                     form.base = v;
+                    form.base_manual = true;
                 }
                 ok
             }
@@ -1188,6 +1217,7 @@ mod tests {
                 p: p.into(),
                 p_unit: pu.into(),
                 base: base.into(),
+                base_manual: true,
                 vol: v.into(),
             };
             let r = f.compute(None).unwrap();
@@ -2455,6 +2485,60 @@ mod tests {
         let bad = vcf_from_query("?pantalla=vcf&d15=865&api=32&t=x");
         assert_eq!(bad.problems, vec!["t", "api, dr, d60, d15, d20"]);
         assert!(bad.form.value.is_empty());
+    }
+
+    /// La base del volumen sigue a la densidad (tabla exacta: 6, 24, 54 o 60), salvo que se
+    /// elija a mano o venga en el enlace.
+    #[test]
+    fn volume_base_follows_the_density() {
+        let g = Group::Crude;
+        for (kind, base, table) in [
+            ("api", "60F", Some("6A")),
+            ("dr", "60F", Some("24A")),
+            ("d60", "60F", None),
+            ("d15", "15C", Some("54A")),
+            ("d20", "20C", Some("60A")),
+        ] {
+            let f = VcfForm {
+                linked: false,
+                kind: kind.into(),
+                ..VcfForm::default()
+            }
+            .effective(None);
+            assert_eq!(f.base, base, "{kind}");
+            assert_eq!(
+                table_vcf(kind, base_from_key(&f.base), g).as_deref(),
+                table,
+                "{kind}"
+            );
+        }
+        // Elegida a mano: se respeta (°API llevado a 15 °C no tiene tabla).
+        let f = VcfForm {
+            linked: false,
+            kind: "api".into(),
+            base: "15C".into(),
+            base_manual: true,
+            ..VcfForm::default()
+        }
+        .effective(None);
+        assert_eq!(f.base, "15C");
+        // Enlazada al resultado de Gravedad API: sigue a la escala de la lectura (°API).
+        let r = ObservedForm::default().compute().unwrap();
+        let fr = FromResult {
+            reading: ReadingKind::Api,
+            r,
+            group: g,
+        };
+        let f = VcfForm::default().effective(Some(&fr));
+        assert_eq!(f.base, "60F");
+        assert!(f.compute(Some(&fr)).unwrap().vcf.ctpl_rounded > 0.0);
+        // Un enlace con base la deja fija; sin base, sigue a la densidad.
+        let d = vcf_from_query("?pantalla=vcf&api=32&t=90&ut=F&base=15C");
+        assert_eq!(d.form.effective(None).base, "15C");
+        let d = vcf_from_query("?pantalla=vcf&api=32&t=90&ut=F");
+        assert_eq!(d.form.effective(None).base, "60F");
+        let d = vcf_from_query("?pantalla=vcf&d20=865&t=30&ut=C");
+        assert_eq!(d.form.effective(None).base, "20C");
     }
 
     #[test]

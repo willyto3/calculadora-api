@@ -364,7 +364,10 @@ pub fn App() -> Element {
                                     table: form::table_api(form::kind_from_key(&obs.read().kind), group),
                                     group,
                                     on_send: move |_| {
-                                        vcf.write().linked = true;
+                                        let mut w = vcf.write();
+                                        w.linked = true;
+                                        w.base_manual = false;
+                                        drop(w);
                                         go_to(screen, Screen::Vcf);
                                     },
                                 }
@@ -1381,7 +1384,7 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
 #[component]
 fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) -> Element {
     let t = lang.tr();
-    let f = vcf.read().clone();
+    let f = vcf.read().effective(from_result.as_ref());
     let res = f.compute(from_result.as_ref());
     let linked = f.linked && from_result.is_some();
     // Lo que muestran los campos de densidad: el resultado (enlazado) o lo escrito.
@@ -1429,6 +1432,8 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                                     let mut w = vcf.write();
                                     w.unlink(fr1.as_ref());
                                     w.kind = e.value();
+                                    // La base del volumen sigue a la densidad (tabla exacta).
+                                    w.base_manual = false;
                                 },
                                 for (k, b) in form::BASE_KINDS {
                                     option { value: k, selected: k == kind, "{i18n::base_kind_label(lang, b)}" }
@@ -1469,7 +1474,11 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                         button {
                             r#type: "button",
                             class: "link-btn",
-                            onclick: move |_| vcf.write().linked = true,
+                            onclick: move |_| {
+                                let mut w = vcf.write();
+                                w.linked = true;
+                                w.base_manual = false;
+                            },
                             "{t.use_result}"
                         }
                     }
@@ -1512,7 +1521,11 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                     label { "{t.to_base}"
                         select {
                             value: "{f.base}",
-                            onchange: move |e| vcf.write().base = e.value(),
+                            onchange: move |e| {
+                                let mut w = vcf.write();
+                                w.base = e.value();
+                                w.base_manual = true;
+                            },
                             option { value: "15C", selected: f.base == "15C", "15 °C" }
                             option { value: "60F", selected: f.base == "60F", "60 °F" }
                             option { value: "20C", selected: f.base == "20C", "20 °C" }
@@ -1859,7 +1872,7 @@ mod tests {
             "Thermometer certificate",
             "Temperature used",
             "Volume correction",
-            "Crude oil (Tables A)",
+            "Crude oil (Table 6A)",
             "32.0",
         ] {
             assert!(en.contains(s), "falta «{s}» en inglés");
@@ -1879,7 +1892,7 @@ mod tests {
         for s in [
             "Leitura observada",
             "Certificado do termômetro",
-            "Petróleo bruto (tabelas A)",
+            "Petróleo bruto (tabela 6A)",
             "Correção de volume",
             "32,0",
             "865,2 kg/m³",
@@ -2427,6 +2440,10 @@ mod tests {
                 html.contains("<details class=\"meter\" open"),
                 "el medidor debe abrirse con datos"
             );
+            // Con presión no hay tabla: el grupo va sin paréntesis de familia.
+            for fam in ["tablas A", "Tables A", "tabelas A"] {
+                assert!(!html.contains(fam), "quedó «{fam}» ({lang:?})");
+            }
         }
     }
 
