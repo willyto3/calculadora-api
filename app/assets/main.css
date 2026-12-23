@@ -465,12 +465,12 @@ p.error {
 #pantalla-titulo:focus { outline: none; }
 #pantalla-titulo:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-/* Resultado: la cifra y, al lado, el botón que la lleva al VCF. En el teléfono el botón
-   baja a su propia fila, a lo ancho. */
+/* Resultado: la cifra arriba. El botón que la lleva al VCF va después de los datos, antes de
+   «Otras densidades»; en el teléfono, a lo ancho. */
+.results > .send-vcf { margin: var(--space-3) 0 0; }
 .big-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); }
 .big-row .big { margin: var(--space-1) 0 0; }
-.big-row .send-vcf { margin-top: 0; }
-@media (max-width: 899px) { .big-row .send-vcf { flex-basis: 100%; } }
+@media (max-width: 899px) { .results > .send-vcf { width: 100%; } }
 .desk-prefs { display: none; }
 
 /* Computador (mouse o trackpad): controles de 40 px. El teléfono y las tabletas táctiles

@@ -810,15 +810,6 @@ fn BaseResults(
                         " 60 °F"
                     }
                 }
-                if let Some(send) = on_send {
-                    button {
-                        r#type: "button",
-                        class: "link-btn send-vcf",
-                        onclick: move |_| send.call(()),
-                        span { aria_hidden: "true", dangerous_inner_html: VCF_ICON }
-                        "{t.send_to_vcf}"
-                    }
-                }
             }
             // A la vista: lo que es a 60 °F y, si la lectura es en kg/m³ a 15 o 20 °C, la
             // densidad a esa base. Las demás bases van en un desplegable.
@@ -834,6 +825,17 @@ fn BaseResults(
                 dt { "{t.density_at} 60 °F" } dd { "{n(lang, form::fmt_kgm3(r.rho60))} kg/m³" }
                 dt { "{t.vcf_observed} {r.base.label()}" } dd { "{n(lang, form::fmt_factor(r.vcf_observed_rounded))}" }
                 dt { "{t.subgroup_mpms}" } dd { "{i18n::subgroup_label(lang, r.subgroup)}" }
+            }
+            // Llevar el resultado al VCF: después de los datos del resultado, no junto a la cifra
+            // principal, porque no es lo más importante de la tarjeta.
+            if let Some(send) = on_send {
+                button {
+                    r#type: "button",
+                    class: "link-btn send-vcf",
+                    onclick: move |_| send.call(()),
+                    span { aria_hidden: "true", dangerous_inner_html: VCF_ICON }
+                    "{t.send_to_vcf}"
+                }
             }
             details { class: "other-densities",
                 summary {
