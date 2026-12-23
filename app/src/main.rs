@@ -324,8 +324,8 @@ pub fn App() -> Element {
                         .await
                         .unwrap_or_default();
                     match form::screen_from_history(&state) {
-                        Some(s) => screen.set(s),
-                        None => {
+                        Some(s) if s.active_on(android()) => screen.set(s),
+                        _ => {
                             document::eval(
                                 "try { history.replaceState({ pantalla: 'inicio' }, ''); } catch (e) {}",
                             );
@@ -402,7 +402,11 @@ pub fn App() -> Element {
             let (help, key) = state.split_once('|').unwrap_or(("0", "api"));
             let was_open = *help_open.peek();
             help_open.set(help == "1");
-            screen.set(Screen::from_key(key).unwrap_or(Screen::Home));
+            screen.set(
+                Screen::from_key(key)
+                    .filter(|s| s.active_on(android()))
+                    .unwrap_or(Screen::Home),
+            );
             if was_open && help != "1" {
                 document::eval(JS_FOCUS_HELP_BTN);
             } else if !was_open {
@@ -584,6 +588,9 @@ pub fn App() -> Element {
 /// Abre la pantalla que pide el enlace. En el teléfono queda encima del inicio, para que
 /// Atrás vuelva a él; en pantalla ancha reemplaza la entrada del historial, como antes.
 async fn open_linked(mut screen: Signal<Screen>, to: Screen) {
+    if !to.active_on(android()) {
+        return;
+    }
     screen.set(to);
     let narrow = document::eval(JS_NARROW)
         .join::<bool>()
@@ -2243,13 +2250,28 @@ fn open_help(mut help_open: Signal<bool>, screen: Screen) {
     ));
 }
 
+/// ¿Es la app de Android? Ahí solo están activas las calculadoras de `form::ANDROID_ACTIVE`.
+/// En las pruebas se puede simular con `ANDROID_TEST`.
+fn android() -> bool {
+    #[cfg(test)]
+    if ANDROID_TEST.with(|c| c.get()) {
+        return true;
+    }
+    cfg!(feature = "mobile")
+}
+
+#[cfg(test)]
+thread_local! {
+    static ANDROID_TEST: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// Cambia de pantalla. El inicio es la base del historial: ir a una calculadora deja una
 /// entrada encima (o reemplaza la de otra calculadora), para que el botón Atrás de Android o
 /// del navegador vuelva al inicio; volver al inicio desde la app hace lo mismo que Atrás. En
 /// pantalla ancha el inicio se ve como Gravedad API. Lo escrito en cada pantalla se
 /// conserva: los formularios viven en `App`, no en la pantalla.
 fn go_to(mut screen: Signal<Screen>, to: Screen) {
-    if screen() == to {
+    if screen() == to || !to.active_on(android()) {
         return;
     }
     screen.set(to);
@@ -2333,17 +2355,29 @@ fn NavBar(screen: Signal<Screen>, lang: Lang) -> Element {
     rsx! {
         nav { class: "modules", aria_label: "{t.nav_aria}",
             for s in Screen::ALL {
-                button {
-                    r#type: "button",
-                    class: if s == current { "mod-tab on" } else { "mod-tab" },
-                    aria_current: if s == current { "page" } else { "false" },
-                    onclick: move |_| {
-                        if s != current {
-                            go_to(screen, if s == Screen::Api { Screen::Home } else { s });
-                        }
-                    },
-                    span { class: "mod-icon", aria_hidden: "true", dangerous_inner_html: screen_icon(s) }
-                    span { "{screen_name(t, s)}" }
+                if s.active_on(android()) {
+                    button {
+                        r#type: "button",
+                        class: if s == current { "mod-tab on" } else { "mod-tab" },
+                        aria_current: if s == current { "page" } else { "false" },
+                        onclick: move |_| {
+                            if s != current {
+                                go_to(screen, if s == Screen::Api { Screen::Home } else { s });
+                            }
+                        },
+                        span { class: "mod-icon", aria_hidden: "true", dangerous_inner_html: screen_icon(s) }
+                        span { "{screen_name(t, s)}" }
+                    }
+                } else {
+                    // Aún no activa (Android): se ve, se anuncia como desactivada y no abre nada.
+                    button {
+                        r#type: "button",
+                        class: "mod-tab soon",
+                        aria_disabled: "true",
+                        span { class: "mod-icon", aria_hidden: "true", dangerous_inner_html: screen_icon(s) }
+                        span { "{screen_name(t, s)}" }
+                        span { class: "soon-badge", "{t.soon}" }
+                    }
                 }
             }
         }
@@ -2381,13 +2415,26 @@ fn HomeScreen(screen: Signal<Screen>, lang: Lang) -> Element {
             ul { class: "home-grid",
                 for s in Screen::ALL {
                     li {
-                        button {
-                            r#type: "button",
-                            class: "home-card",
-                            onclick: move |_| go_to(screen, s),
-                            span { class: "home-icon", aria_hidden: "true", dangerous_inner_html: screen_icon(s) }
-                            span { class: "home-name", "{screen_name(t, s)}" }
-                            span { class: "home-desc", "{screen_desc(t, s)}" }
+                        if s.active_on(android()) {
+                            button {
+                                r#type: "button",
+                                class: "home-card",
+                                onclick: move |_| go_to(screen, s),
+                                span { class: "home-icon", aria_hidden: "true", dangerous_inner_html: screen_icon(s) }
+                                span { class: "home-name", "{screen_name(t, s)}" }
+                                span { class: "home-desc", "{screen_desc(t, s)}" }
+                            }
+                        } else {
+                            // Aún no activa (Android): se ve inactiva, el lector la anuncia como
+                            // desactivada con «Próximamente» y no abre nada.
+                            button {
+                                r#type: "button",
+                                class: "home-card soon",
+                                aria_disabled: "true",
+                                span { class: "home-icon", aria_hidden: "true", dangerous_inner_html: screen_icon(s) }
+                                span { class: "home-name", "{screen_name(t, s)}" }
+                                span { class: "soon-badge", "{t.soon}" }
+                            }
                         }
                     }
                 }

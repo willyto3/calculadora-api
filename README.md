@@ -133,6 +133,13 @@ Las citas a las normas quedan iguales en los tres idiomas. El modo claro u oscur
 equipo (`prefers-color-scheme`); en Android eso requiere el tema DayNight de
 `app/android/res/values/styles.xml`, que reemplaza el tema claro fijo de dx.
 
+## Calculadoras activas en Android
+
+Al inicio la app de Android trae solo Gravedad API y Volumen (VCF); las otras cuatro se ven
+como «Próximamente» (tarjeta y pestaña inactivas, anunciadas como desactivadas al lector de
+pantalla) y no se abren por ningún camino: ni al recargar, ni con el botón Atrás, ni con un
+enlace. La web tiene las seis. Para activar una en Android se agrega a `form::ANDROID_ACTIVE`.
+
 ## Ícono de Android
 
 dx 0.7 no permite configurar el ícono de la app, así que el job de Android de CI copia

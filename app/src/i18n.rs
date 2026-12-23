@@ -134,6 +134,8 @@ pub struct Tr {
     /// Pantalla de inicio del teléfono: título, botón para volver y una línea por tarjeta.
     pub home_title: &'static str,
     pub home_btn: &'static str,
+    /// Etiqueta de una calculadora que aún no está activa (app de Android).
+    pub soon: &'static str,
     pub home_api: &'static str,
     pub home_vcf: &'static str,
     pub home_line: &'static str,
@@ -337,6 +339,7 @@ pub static ES: Tr = Tr {
     nav_fluids: "Agua y etanol",
     home_title: "Elige el cálculo",
     home_btn: "Inicio",
+    soon: "Próximamente",
     home_api: "Lectura de hidrómetro, ASTM D1298",
     home_vcf: "MPMS 11.1, Tipos 1 y 1M",
     home_line: "MPMS 11.1, Tipos 2, 2M, 3 y 3M",
@@ -488,6 +491,7 @@ pub static EN: Tr = Tr {
     nav_fluids: "Water and ethanol",
     home_title: "Choose a calculation",
     home_btn: "Home",
+    soon: "Coming soon",
     home_api: "Hydrometer reading, ASTM D1298",
     home_vcf: "MPMS 11.1, Types 1 and 1M",
     home_line: "MPMS 11.1, Types 2, 2M, 3 and 3M",
@@ -639,6 +643,7 @@ pub static PT: Tr = Tr {
     nav_fluids: "Água e etanol",
     home_title: "Escolha o cálculo",
     home_btn: "Início",
+    soon: "Em breve",
     home_api: "Leitura de densímetro, ASTM D1298",
     home_vcf: "MPMS 11.1, Tipos 1 e 1M",
     home_line: "MPMS 11.1, Tipos 2, 2M, 3 e 3M",
