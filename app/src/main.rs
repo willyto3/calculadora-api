@@ -1149,6 +1149,9 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                         label { "{c.insulation}"
                             {pick(f.insulated.clone(), vec![("no", c.not_insulated.into()), ("si", c.insulated.into())], |w, v| w.insulated = v)}
                         }
+                        if f.is_insulated() {
+                            p { class: "hint", "{c.insulated_hint}" }
+                        }
                         if !f.is_insulated() {
                             label { "{c.ta} ({tu})"
                                 {input(f.ta.clone(), |w, v| w.ta = v)}
