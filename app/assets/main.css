@@ -509,5 +509,6 @@ p.error {
 /* Agua y etanol en teléfonos angostos: el nombre de la fila se parte entre palabras. */
 @media (max-width: 360px) {
   .fluid-out .conv-table th { white-space: normal; }
-  .fluid-out .conv-table .raw { font-size: 0.75rem; }
+  .fluid-out .conv-table .raw { font-size: 0.6875rem; }
+  .fluid-out .conv-table th, .fluid-out .conv-table td { padding-right: 0.25rem; }
 }
