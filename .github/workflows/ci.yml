@@ -184,6 +184,15 @@ jobs:
           URL='?ayuda=1' shot 412-ayuda 412 1800
           URL='?ayuda=1' LENG=en-US shot 412-ayuda-ingles 412 1800
           ls -la dist/web/capturas
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Al recargar, la app debe quedarse en la calculadora abierta y Atrás volver al inicio.
+      - name: Prueba de recarga en Chrome
+        run: |
+          (cd dist/web/public && python3 -m http.server 8080 > /dev/null 2>&1 &)
+          sleep 2
+          node tools/prueba_recarga.mjs
       # En un pull request, las capturas quedan también en la rama pruebas-capturas (se
       # reemplaza en cada corrida), para revisarlas sin bajar los artefactos.
       - name: Publicar las capturas del pull request

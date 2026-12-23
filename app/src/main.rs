@@ -62,6 +62,10 @@ fn theme_options(t: &i18n::Tr) -> [(&'static str, &'static str, &'static str); 3
 /// VCF; "0|api" = pantalla Gravedad API sin ayuda.
 const JS_LISTEN_BACK: &str = "window.addEventListener('popstate', (e) => { const s = e.state; \
     dioxus.send((s && s.ayuda ? '1' : '0') + '|' + ((s && s.pantalla) || '')); });";
+/// Estado guardado en el historial, como "1|vcf" (ayuda abierta sobre VCF) o "0|tanque"; vacío
+/// si no hay. Sobrevive a la recarga de la página.
+const JS_HISTORY_STATE: &str = "const s = history.state; \
+    return (s && s.pantalla) ? ((s.ayuda ? '1' : '0') + '|' + s.pantalla) : '';";
 /// Al cambiar de pantalla: arriba de todo y el foco en su título (lector de pantalla).
 /// Al abrir un enlace a otra pantalla: solo trae la pestaña activa a la vista, sin mover el
 /// foco (no hay nada que anunciar todavía).
@@ -190,6 +194,17 @@ const JS_GET_LANG: &str = "let l = null; try { l = localStorage.getItem('lang');
      return l || navigator.language || 'es';";
 
 fn main() {
+    // En la web, Dioxus usa por omisión `WebHistory`, que al arrancar reemplaza el estado del
+    // historial por la posición de desplazamiento y borra la pantalla que guardamos ahí: al
+    // recargar, la app volvía a Gravedad API. La app no usa el enrutador, así que basta con un
+    // historial en memoria para Dioxus; el del navegador lo maneja la app (`go_to`).
+    #[cfg(all(feature = "web", target_arch = "wasm32"))]
+    {
+        let cfg = dioxus::web::Config::new()
+            .history(std::rc::Rc::new(dioxus::history::MemoryHistory::default()));
+        dioxus::LaunchBuilder::new().with_cfg(cfg).launch(App);
+    }
+    #[cfg(not(all(feature = "web", target_arch = "wasm32")))]
     dioxus::launch(App);
 }
 
@@ -259,9 +274,21 @@ pub fn App() -> Element {
                 if linked {
                     open_linked(screen, Screen::Api).await;
                 } else {
-                    document::eval(
-                        "try { history.replaceState({ pantalla: 'inicio' }, ''); } catch (e) {}",
-                    );
+                    // Al recargar, el navegador conserva el estado del historial: si ya
+                    // había una calculadora abierta, se vuelve a ella sin tocar el historial,
+                    // para que Atrás siga llevando al inicio.
+                    let state = document::eval(JS_HISTORY_STATE)
+                        .join::<String>()
+                        .await
+                        .unwrap_or_default();
+                    match form::screen_from_history(&state) {
+                        Some(s) => screen.set(s),
+                        None => {
+                            document::eval(
+                                "try { history.replaceState({ pantalla: 'inicio' }, ''); } catch (e) {}",
+                            );
+                        }
+                    }
                 }
             }
         }
@@ -289,6 +316,15 @@ pub fn App() -> Element {
             .unwrap_or_default();
         if q.trim_start_matches('?').split('&').any(|p| p == "ayuda=1") {
             open_help(help_open, screen());
+        } else if q.trim_start_matches('?').is_empty() {
+            // Recarga con la ayuda abierta: su entrada sigue en el historial.
+            let state = document::eval(JS_HISTORY_STATE)
+                .join::<String>()
+                .await
+                .unwrap_or_default();
+            if state.starts_with("1|") {
+                help_open.set(true);
+            }
         }
         if q.trim_start_matches('?').split('&').any(|p| p == "pasos=1") {
             *OPEN_STEPS.write() = true;
