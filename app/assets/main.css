@@ -357,11 +357,11 @@ p.error {
 /* Teléfono y tableta vertical (menos de 900 px): en vez de pestañas, la app abre en un
    inicio con una tarjeta por calculadora, y dentro de cada una una barra fija con el botón
    Inicio. En pantalla ancha no hay inicio: se ve Gravedad API con las pestañas. */
-.home, .phone-bar { display: none; }
+.home, .phone-bar, .sub-home { display: none; }
 @media (max-width: 899px) {
   .modules { display: none; }
-  .app.at-home .home { display: block; }
-  .app.at-home .home-api, .app.at-home .result-bar { display: none; }
+  .app.at-home .home, .app.at-home .sub-home { display: block; }
+  .app.at-home .home-api, .app.at-home .result-bar, .app.at-home .sub-api { display: none; }
   .phone-bar {
     position: sticky; top: var(--inset-top); z-index: 30;
     display: flex; align-items: center; gap: var(--space-2);

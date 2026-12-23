@@ -1,14 +1,16 @@
 # Calculadora API
 
-Calculadora de gravedad API, densidad a 15 °C y factor de corrección de volumen (VCF) de
-Black Dog Solutions. Para trabajar en el repo, empieza por la
+Calculadora de medición de hidrocarburos líquidos de Black Dog Solutions: gravedad API,
+densidad a la base, factor de corrección de volumen (VCF), conversiones y tanques. Para trabajar en el repo, empieza por la
 [guía del repo](./GUIA-DEL-REPO.md). Todo en Rust: un núcleo de cálculo sin interfaz (`api_core`) y una app
 en [Dioxus 0.7](https://dioxuslabs.com) que compila para **web (WASM)** y **Android**.
 
 ## Qué calcula y con qué normas
 
-La norma principal es ASTM D1298-24 (API MPMS 9.1): la lectura del hidrómetro y sus
-correcciones. API MPMS 11.1-2004 entra para el paso a condiciones base y el VCF.
+Cada calculadora muestra su norma bajo el título: ASTM D1298-24 (API MPMS 9.1) para la lectura
+del hidrómetro, API MPMS 11.1-2004 para el paso a la base y el VCF, API MPMS 11.5 para masa y
+volumen y API MPMS 12.1.1 para tanques. En el inicio del teléfono la línea es general:
+«Medición de hidrocarburos líquidos».
 
 | Operación | Norma y sección |
 |---|---|

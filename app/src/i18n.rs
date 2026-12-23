@@ -72,7 +72,10 @@ pub fn n(lang: Lang, s: impl AsRef<str>) -> String {
 pub struct Tr {
     pub page_title: &'static str,
     pub title: &'static str,
-    pub with_mpms: &'static str,
+    /// Línea bajo el título en el inicio del teléfono, sin normas.
+    pub header_home: &'static str,
+    /// Normas de Conversiones en la línea bajo el título.
+    pub header_conv: &'static str,
     pub language: &'static str,
     pub help: &'static str,
     pub back: &'static str,
@@ -225,9 +228,10 @@ pub struct Tr {
 }
 
 pub static ES: Tr = Tr {
-    page_title: "Calculadora API · ASTM D1298 · Black Dog Solutions",
+    page_title: "Calculadora API · Black Dog Solutions",
     title: "Calculadora API",
-    with_mpms: " · API MPMS 11.1",
+    header_home: "Medición de hidrocarburos líquidos",
+    header_conv: "API MPMS 11.1 y 11.5",
     language: "Idioma",
     help: "Ayuda",
     theme: "Tema",
@@ -370,9 +374,10 @@ pub static ES: Tr = Tr {
 };
 
 pub static EN: Tr = Tr {
-    page_title: "API Calculator · ASTM D1298 · Black Dog Solutions",
+    page_title: "API Calculator · Black Dog Solutions",
     title: "API Calculator",
-    with_mpms: " · API MPMS 11.1",
+    header_home: "Liquid hydrocarbon measurement",
+    header_conv: "API MPMS 11.1 and 11.5",
     language: "Language",
     help: "Help",
     theme: "Theme",
@@ -515,9 +520,10 @@ pub static EN: Tr = Tr {
 };
 
 pub static PT: Tr = Tr {
-    page_title: "Calculadora API · ASTM D1298 · Black Dog Solutions",
+    page_title: "Calculadora API · Black Dog Solutions",
     title: "Calculadora API",
-    with_mpms: " · API MPMS 11.1",
+    header_home: "Medição de hidrocarbonetos líquidos",
+    header_conv: "API MPMS 11.1 e 11.5",
     language: "Idioma",
     help: "Ajuda",
     theme: "Tema",

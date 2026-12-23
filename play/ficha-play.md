@@ -6,7 +6,7 @@ Textos y archivos para crear la app en Play Console. Revisa y ajusta antes de pe
 
 | Campo | Valor |
 |---|---|
-| Nombre (máx. 30) | Calculadora API · ASTM D1298 |
+| Nombre (máx. 30) | Calculadora API |
 | Id. del paquete | com.blackdogsolutions.calculadoraapi |
 | Categoría | Herramientas |
 | Idioma predeterminado | Español (Latinoamérica), es-419 |
@@ -14,24 +14,24 @@ Textos y archivos para crear la app en Play Console. Revisa y ajusta antes de pe
 
 ## Descripción breve (máx. 80)
 
-Gravedad API y densidad a 15 °C con ASTM D1298 y API MPMS 11.1.
+Gravedad API, VCF, conversiones y tanques con ASTM D1298 y API MPMS.
 
 ## Descripción completa
 
-Calculadora de gravedad API para crudo y productos del petróleo, pensada para el
-laboratorio y el campo.
+Calculadora para la medición de hidrocarburos líquidos (crudo, productos refinados y
+lubricantes), pensada para el laboratorio y el campo. Cada resultado trae sus pasos, con la
+sección de la norma, para comprobarlo.
 
-Ingresa la lectura del hidrómetro y la temperatura, y obtén al instante:
-• Gravedad API a 60 °F, densidad relativa 60/60 °F y densidad a 15 °C y 20 °C.
-• Factor de corrección de volumen (CTL, CPL y CTPL) a la temperatura y presión que elijas.
-
-Sigue el procedimiento de ASTM D1298 (API MPMS 9.1), sección 10:
-• Corrección del certificado del termómetro y del hidrómetro.
-• Temperatura inicial y final, con su promedio y aviso si difieren más de 0.05 °C.
-• Corrección de menisco y corrección por expansión del vidrio del hidrómetro.
-
-El paso a condiciones base y el VCF usan API MPMS 11.1-2004 (tablas A para crudo, B para
-productos refinados y D para lubricantes).
+Cinco calculadoras:
+• Gravedad API: lectura de hidrómetro de vidrio con ASTM D1298 (API MPMS 9.1), sección 10,
+  con certificados, menisco, promedio de temperaturas y corrección del vidrio, llevada a
+  60 °F, 15 °C o 20 °C.
+• Volumen (VCF): CTL, CPL y CTPL con API MPMS 11.1-2004, y el volumen a la base.
+• Densidad en línea: densímetro en línea o digital de laboratorio a su temperatura y
+  presión, con la condición del medidor.
+• Conversiones: unidades de API MPMS 11.1, escala IPTS-68, y masa y volumen con API MPMS 11.5.
+• Tanque: tanque en tierra con API MPMS 12.1.1, de la tabla de aforo al volumen neto y al
+  peso o la masa.
 
 Funciona sin conexión a internet y no pide registro.
 

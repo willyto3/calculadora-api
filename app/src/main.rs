@@ -424,10 +424,12 @@ pub fn App() -> Element {
                 div { class: "logo", dangerous_inner_html: LOGO_SVG }
                 div { class: "titles",
                     h1 { "{t.title}" }
-                    p { class: "sub",
-                        strong { "ASTM D1298" }
-                        "{t.with_mpms}"
+                    // Norma de la calculadora abierta. En el inicio del teléfono, una línea
+                    // general; en pantalla ancha el inicio es Gravedad API (lo decide el CSS).
+                    if at_home {
+                        p { class: "sub sub-home", "{t.header_home}" }
                     }
+                    p { class: if at_home { "sub sub-api" } else { "sub" }, "{screen_norm(t, screen())}" }
                 }
                 DeskPrefs { lang, theme }
                 button {
@@ -1936,6 +1938,16 @@ fn screen_name(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Line => t.nav_line,
         Screen::Conv => t.nav_conv,
         Screen::Tank => t.nav_tank,
+    }
+}
+
+/// Norma de cada calculadora, en la línea bajo el título.
+fn screen_norm(t: &i18n::Tr, s: Screen) -> &'static str {
+    match s {
+        Screen::Home | Screen::Api => "ASTM D1298 · API MPMS 11.1",
+        Screen::Vcf | Screen::Line => "API MPMS 11.1",
+        Screen::Conv => t.header_conv,
+        Screen::Tank => "API MPMS 12.1.1",
     }
 }
 
