@@ -209,11 +209,19 @@ pub enum Screen {
     Line,
     /// Conversiones de unidades (MPMS 11.1 §11.1.5.1) y paso a IPTS-68 (§11.1.5.3).
     Conv,
+    /// Cantidades estáticas en un tanque en tierra (MPMS 12.1.1).
+    Tank,
 }
 
 impl Screen {
     /// Las calculadoras, en el orden de las pestañas y de las tarjetas del inicio.
-    pub const ALL: [Screen; 4] = [Screen::Api, Screen::Vcf, Screen::Line, Screen::Conv];
+    pub const ALL: [Screen; 5] = [
+        Screen::Api,
+        Screen::Vcf,
+        Screen::Line,
+        Screen::Conv,
+        Screen::Tank,
+    ];
 
     pub fn key(self) -> &'static str {
         match self {
@@ -222,6 +230,7 @@ impl Screen {
             Screen::Vcf => "vcf",
             Screen::Line => "linea",
             Screen::Conv => "conversiones",
+            Screen::Tank => "tanque",
         }
     }
 

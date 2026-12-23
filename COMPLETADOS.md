@@ -8,10 +8,12 @@ request o en el commit. Fechas de los commits (UTC).
 
 ---
 
-## Del 17 al 22 de diciembre de 2026
+## Del 17 al 23 de diciembre de 2026
 
 | Fecha | Qué quedó | Versión | Referencia |
 |---|---|---|---|
+| 23 dic | Calculadora 5, Tanque en tierra (MPMS 12.1.1): CTSh, techo flotante, GSV, NSV y peso o masa, con el ejemplo A.3 y los anexos B y C.2 | 0.7.0 | PR 20 |
+| 23 dic | Unidades completas en tableta y computador: el desplegable toma el ancho de su opción más larga | 0.6.3 | PR 18 |
 | 22 dic | VCF: la base del volumen sigue a la densidad base y el grupo muestra la tabla exacta (6, 24, 54 o 60); sin tabla, solo el nombre del grupo | 0.6.2 | PR 17 |
 | 22 dic | Masa y volumen (API MPMS 11.5) en Conversiones, con los ejemplos de 11.5.1 y 11.5.3; encabezado IPTS-68 con §11.1.5.2 | 0.6.2 | PR 15 |
 | 22 dic | Pantalla de inicio en el teléfono (una tarjeta por calculadora, botón Inicio y Atrás al inicio); en computador siguen las pestañas | 0.6.1 | PR 13 |

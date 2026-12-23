@@ -72,7 +72,10 @@ pub fn n(lang: Lang, s: impl AsRef<str>) -> String {
 pub struct Tr {
     pub page_title: &'static str,
     pub title: &'static str,
-    pub with_mpms: &'static str,
+    /// Línea bajo el título en el inicio del teléfono, sin normas.
+    pub header_home: &'static str,
+    /// Normas de Conversiones en la línea bajo el título.
+    pub header_conv: &'static str,
     pub language: &'static str,
     pub help: &'static str,
     pub back: &'static str,
@@ -125,6 +128,7 @@ pub struct Tr {
     /// Pantalla de densidad en línea o de densímetro digital.
     pub nav_line: &'static str,
     pub nav_conv: &'static str,
+    pub nav_tank: &'static str,
     /// Pantalla de inicio del teléfono: título, botón para volver y una línea por tarjeta.
     pub home_title: &'static str,
     pub home_btn: &'static str,
@@ -132,6 +136,7 @@ pub struct Tr {
     pub home_vcf: &'static str,
     pub home_line: &'static str,
     pub home_conv: &'static str,
+    pub home_tank: &'static str,
     pub line_title: &'static str,
     pub line_hint: &'static str,
     pub line_kind: &'static str,
@@ -223,9 +228,10 @@ pub struct Tr {
 }
 
 pub static ES: Tr = Tr {
-    page_title: "Calculadora API · ASTM D1298 · Black Dog Solutions",
+    page_title: "Calculadora API · Black Dog Solutions",
     title: "Calculadora API",
-    with_mpms: " · API MPMS 11.1",
+    header_home: "Medición de hidrocarburos líquidos",
+    header_conv: "API MPMS 11.1 y 11.5",
     language: "Idioma",
     help: "Ayuda",
     theme: "Tema",
@@ -318,12 +324,14 @@ pub static ES: Tr = Tr {
     table_ctl_only: "para el CTL; la tabla es solo de temperatura y el CPL sale de MPMS 11.1",
     nav_line: "Densidad en línea",
     nav_conv: "Conversiones",
+    nav_tank: "Tanque",
     home_title: "Elige el cálculo",
     home_btn: "Inicio",
     home_api: "Lectura de hidrómetro, ASTM D1298",
     home_vcf: "MPMS 11.1, Tipos 1 y 1M",
     home_line: "MPMS 11.1, Tipos 2, 2M, 3 y 3M",
     home_conv: "Unidades, IPTS-68 y masa, MPMS 11.1 y 11.5",
+    home_tank: "Tanque en tierra, MPMS 12.1.1",
     line_title: "Densidad en línea o de densímetro digital",
     line_hint: "Lleva a la base una densidad medida por densímetro a su temperatura y presión (MPMS 11.1 Tipos 2 y 2M). Para el densímetro digital de laboratorio (ASTM D4052; en crudo, D5002) deja la presión en 0. No se aplica la corrección del vidrio.",
     line_kind: "Unidad de la medición",
@@ -366,9 +374,10 @@ pub static ES: Tr = Tr {
 };
 
 pub static EN: Tr = Tr {
-    page_title: "API Calculator · ASTM D1298 · Black Dog Solutions",
+    page_title: "API Calculator · Black Dog Solutions",
     title: "API Calculator",
-    with_mpms: " · API MPMS 11.1",
+    header_home: "Liquid hydrocarbon measurement",
+    header_conv: "API MPMS 11.1 and 11.5",
     language: "Language",
     help: "Help",
     theme: "Theme",
@@ -461,12 +470,14 @@ pub static EN: Tr = Tr {
     table_ctl_only: "for CTL; the table covers temperature only and CPL comes from MPMS 11.1",
     nav_line: "Line density",
     nav_conv: "Conversions",
+    nav_tank: "Tank",
     home_title: "Choose a calculation",
     home_btn: "Home",
     home_api: "Hydrometer reading, ASTM D1298",
     home_vcf: "MPMS 11.1, Types 1 and 1M",
     home_line: "MPMS 11.1, Types 2, 2M, 3 and 3M",
     home_conv: "Units, IPTS-68 and mass, MPMS 11.1 and 11.5",
+    home_tank: "Land tank, MPMS 12.1.1",
     line_title: "In-line or digital meter density",
     line_hint: "Corrects to base a density measured by a density meter at its temperature and pressure (MPMS 11.1 Types 2 and 2M). For a laboratory digital density meter (ASTM D4052; for crude, D5002) leave the pressure at 0. No glass correction is applied.",
     line_kind: "Measurement unit",
@@ -509,9 +520,10 @@ pub static EN: Tr = Tr {
 };
 
 pub static PT: Tr = Tr {
-    page_title: "Calculadora API · ASTM D1298 · Black Dog Solutions",
+    page_title: "Calculadora API · Black Dog Solutions",
     title: "Calculadora API",
-    with_mpms: " · API MPMS 11.1",
+    header_home: "Medição de hidrocarbonetos líquidos",
+    header_conv: "API MPMS 11.1 e 11.5",
     language: "Idioma",
     help: "Ajuda",
     theme: "Tema",
@@ -604,12 +616,14 @@ pub static PT: Tr = Tr {
     table_ctl_only: "para o CTL; a tabela é só de temperatura e o CPL vem da MPMS 11.1",
     nav_line: "Densidade em linha",
     nav_conv: "Conversões",
+    nav_tank: "Tanque",
     home_title: "Escolha o cálculo",
     home_btn: "Início",
     home_api: "Leitura de densímetro, ASTM D1298",
     home_vcf: "MPMS 11.1, Tipos 1 e 1M",
     home_line: "MPMS 11.1, Tipos 2, 2M, 3 e 3M",
     home_conv: "Unidades, IPTS-68 e massa, MPMS 11.1 e 11.5",
+    home_tank: "Tanque em terra, MPMS 12.1.1",
     line_title: "Densidade em linha ou de densímetro digital",
     line_hint: "Leva à base uma densidade medida por densímetro na sua temperatura e pressão (MPMS 11.1 Tipos 2 e 2M). Para o densímetro digital de laboratório (ASTM D4052; em petróleo, D5002) deixe a pressão em 0. Não se aplica a correção do vidro.",
     line_kind: "Unidade da medição",

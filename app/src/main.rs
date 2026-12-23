@@ -7,6 +7,7 @@ mod conv;
 mod form;
 mod i18n;
 mod steps;
+mod tank;
 
 use api_core::Group;
 use api_core::calculator::{BaseDensities, ReadingKind, T_SPREAD_LIMIT_C};
@@ -37,6 +38,8 @@ const API_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="
 const VCF_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg>"#;
 /// Ícono de Conversiones: flechas en ambos sentidos.
 const CONV_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14"/><path d="M15 5l3 3-3 3"/><path d="M20 16H6"/><path d="M9 13l-3 3 3 3"/></svg>"#;
+/// Ícono de Tanque: un tanque vertical con su nivel.
+const TANK_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="7" ry="2.5"/><path d="M5 5v14c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V5"/><path d="M5 13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg>"#;
 const HOME_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>"#;
 const LINE_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4"/><path d="M17 12h4"/><circle cx="12" cy="12" r="5"/><path d="M12 12l2.5-2.5"/></svg>"#;
 /// Íconos del tema: pantalla (según el dispositivo), sol (claro) y luna (oscuro).
@@ -197,6 +200,7 @@ pub fn App() -> Element {
     let mut screen = use_signal(|| Screen::Home);
     let mut line = use_signal(form::LineForm::default);
     let mut conv = use_signal(conv::ConvForm::default);
+    let mut tank = use_signal(tank::TankForm::default);
     // Datos que trae la dirección: `?tipo=…&valor=…` llena Gravedad API y
     // `?pantalla=vcf&d15=…&t=…` abre la pantalla VCF con sus datos.
     let mut link_problems = use_signal(Vec::<&'static str>::new);
@@ -217,6 +221,12 @@ pub fn App() -> Element {
                 conv.set(f);
                 link_problems.set(problems);
                 open_linked(screen, Screen::Conv).await;
+            }
+            Ok(Some(Screen::Tank)) => {
+                let (f, problems) = tank::tank_from_query(&q);
+                tank.set(f);
+                link_problems.set(problems);
+                open_linked(screen, Screen::Tank).await;
             }
             Ok(Some(Screen::Vcf)) => {
                 let d = form::vcf_from_query(&q);
@@ -414,10 +424,12 @@ pub fn App() -> Element {
                 div { class: "logo", dangerous_inner_html: LOGO_SVG }
                 div { class: "titles",
                     h1 { "{t.title}" }
-                    p { class: "sub",
-                        strong { "ASTM D1298" }
-                        "{t.with_mpms}"
+                    // Norma de la calculadora abierta. En el inicio del teléfono, una línea
+                    // general; en pantalla ancha el inicio es Gravedad API (lo decide el CSS).
+                    if at_home {
+                        p { class: "sub sub-home", "{t.header_home}" }
                     }
+                    p { class: if at_home { "sub sub-api" } else { "sub" }, "{screen_norm(t, screen())}" }
                 }
                 DeskPrefs { lang, theme }
                 button {
@@ -452,6 +464,7 @@ pub fn App() -> Element {
                 Screen::Vcf => rsx! { VcfScreen { vcf, from_result, lang: l } },
                 Screen::Line => rsx! { LineScreen { line, lang: l } },
                 Screen::Conv => rsx! { ConvScreen { conv, lang: l } },
+                Screen::Tank => rsx! { TankScreen { tank, lang: l } },
             }
         }
     }
@@ -1040,6 +1053,190 @@ fn ConvScreen(conv: Signal<conv::ConvForm>, lang: Lang) -> Element {
                         },
                     }
                     p { class: "cite", "{c.mv_cite}" }
+                }
+            }
+        }
+    }
+}
+
+/// Pantalla 5, Tanque en tierra (MPMS 12.1.1): de la tabla de aforo al peso o la masa neta.
+#[component]
+fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
+    let c = tank::texts(lang);
+    let f = tank.read().clone();
+    let base = f.base();
+    let vu = tank::vol_unit(base);
+    let tu = tank::temp_unit(base);
+    let wu = if base == api_core::mpms12_1_1::TankBase::F60 {
+        "lb"
+    } else {
+        "kg"
+    };
+    let d_unit = f.density_unit();
+    let group = f.group();
+    let result = f.compute();
+    let pick =
+        |value: String, opts: Vec<(&'static str, String)>, set: fn(&mut tank::TankForm, String)| {
+            rsx! {
+                select {
+                    value: "{value}",
+                    onchange: move |e| set(&mut tank.write(), e.value()),
+                    for (k, label) in opts {
+                        option { value: k, selected: k == value, "{label}" }
+                    }
+                }
+            }
+        };
+    let input = |value: String, set: fn(&mut tank::TankForm, String)| {
+        rsx! {
+            input { r#type: "text", inputmode: "decimal", value: "{value}", oninput: move |e| set(&mut tank.write(), e.value()) }
+        }
+    };
+    let d_opts: Vec<(&'static str, String)> = tank::density_units(base)
+        .iter()
+        .map(|k| (*k, tank::density_label(lang, k)))
+        .collect();
+    rsx! {
+        div { class: "cols",
+            div { class: "col",
+                section { class: "card",
+                    h2 { id: "pantalla-titulo", tabindex: "-1", "{c.title}" }
+                    p { class: "hint", "{c.hint}" }
+                    div { class: "row",
+                        label { "{c.base}"
+                            {pick(f.base.clone(), vec![("60F", "60 °F (bbl)".into()), ("15C", "15 °C (m³)".into()), ("20C", "20 °C (m³)".into())], |w, v| w.base = v)}
+                        }
+                        label { "{c.group}"
+                            select {
+                                value: "{f.group}",
+                                onchange: move |e| tank.write().group = e.value(),
+                                for g in [Group::Crude, Group::Product, Group::Lubricant] {
+                                    option {
+                                        value: form::group_key(g),
+                                        selected: g == group,
+                                        "{i18n::group_option(lang, g, Some(&tank::ctpl_table(base, d_unit, g)))}"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    h3 { "{c.gauge_head}" }
+                    label { "{c.tov} ({vu})"
+                        {input(f.tov.clone(), |w, v| w.tov = v)}
+                    }
+                    label { "{c.fw} ({vu})"
+                        {input(f.fw.clone(), |w, v| w.fw = v)}
+                    }
+                    h3 { "{c.liquid_head}" }
+                    label { "{c.density}"
+                        div { class: "unit",
+                            {input(f.d.clone(), |w, v| w.d = v)}
+                            {pick(d_unit.to_string(), d_opts, |w, v| w.d_unit = v)}
+                        }
+                    }
+                    label { "{c.tl} ({tu})"
+                        {input(f.tl.clone(), |w, v| w.tl = v)}
+                    }
+                    label { "{c.sw}"
+                        {input(f.sw.clone(), |w, v| w.sw = v)}
+                    }
+                }
+                section { class: "card",
+                    h2 { "{c.shell_head}" }
+                    label { "{c.shell_apply}"
+                        {pick(f.ctsh.clone(), vec![("si", c.yes.into()), ("no", c.no_ctsh.into())], |w, v| w.ctsh = v)}
+                    }
+                    p { class: "hint", "{c.shell_hint}" }
+                    if f.shell_on() {
+                        label { "{c.insulation}"
+                            {pick(f.insulated.clone(), vec![("no", c.not_insulated.into()), ("si", c.insulated.into())], |w, v| w.insulated = v)}
+                        }
+                        if f.is_insulated() {
+                            p { class: "hint", "{c.insulated_hint}" }
+                        }
+                        if !f.is_insulated() {
+                            label { "{c.ta} ({tu})"
+                                {input(f.ta.clone(), |w, v| w.ta = v)}
+                            }
+                        }
+                        label { "{c.tref} ({tu})"
+                            {input(f.tref.clone(), |w, v| w.tref = v)}
+                        }
+                        p { class: "hint", "{c.tref_hint}" }
+                        label { "{c.material}"
+                            {pick(f.material.clone(), vec![
+                                ("carbono", c.mat_carbon.into()),
+                                ("inox304", c.mat_304.into()),
+                                ("inox316", c.mat_316.into()),
+                                ("monel", c.mat_monel.into()),
+                                ("otro", c.mat_other.into()),
+                            ], |w, v| w.material = v)}
+                        }
+                        if f.material == "otro" {
+                            label { "{c.alpha} (1/{tu})"
+                                {input(f.alpha.clone(), |w, v| w.alpha = v)}
+                            }
+                        }
+                    }
+                }
+                section { class: "card",
+                    h2 { "{c.roof_head}" }
+                    {pick(f.roof.clone(), vec![("no", c.roof_none.into()), ("fra", c.roof_fra.into()), ("frc", c.roof_frc.into())], |w, v| w.roof = v)}
+                    if f.roof == "fra" {
+                        label { "{c.fra} ({vu})"
+                            {input(f.fra.clone(), |w, v| w.fra = v)}
+                        }
+                        p { class: "hint", "{c.fra_hint}" }
+                    }
+                    if f.roof == "frc" {
+                        label { "{c.roof_weight} ({wu})"
+                            {input(f.roof_w.clone(), |w, v| w.roof_w = v)}
+                        }
+                        p { class: "hint", "{c.frc_hint}" }
+                    }
+                }
+                section { class: "card",
+                    h2 { "{c.mass_head}" }
+                    div { class: "row",
+                        {pick(f.mass.clone(), vec![("aire", c.mass_air.into()), ("vacio", c.mass_vacuum.into())], |w, v| w.mass = v)}
+                        label { "{c.tons}"
+                            {pick(f.tons.clone(), vec![("lt", "LT".into()), ("mt", "MT".into()), ("st", "ST".into())], |w, v| w.tons = v)}
+                        }
+                    }
+                }
+            }
+            div { class: "col", aria_live: "polite",
+                section { class: "card results tank-out",
+                    h2 { "{c.results}" }
+                    if f.is_empty() {
+                        p { class: "hint", "{c.empty}" }
+                    } else {
+                        match &result {
+                            Ok(r) => rsx! {
+                                h3 { "{c.factors_head}" }
+                                ConvRows { lang, rows: tank::factor_rows(lang, &f, r), head: c.chain }
+                                ZoneWarnings { lang, group, rho60: r.densities.kgm3_60, t_f: r.vcf.t_f, p_psig: 0.0 }
+                                h3 { "{c.volumes_head}" }
+                                ConvRows { lang, rows: tank::volume_rows(lang, &f, r), head: c.reported }
+                                h3 { "{c.mass_result_head}" }
+                                ConvRows { lang, rows: tank::mass_rows(lang, &f, r), head: c.reported }
+                                p { class: "hint", "{c.chain_note}" }
+                                if base == api_core::mpms12_1_1::TankBase::C20 {
+                                    p { class: "hint", "{c.c20_note}" }
+                                }
+                                p { class: "cite", "{c.cite}" }
+                                {
+                                    let st = tank::tank_steps(lang, &f, r);
+                                    let tsv = steps::to_tsv(lang, VERSION, "API MPMS 12.1.1 (2019)", &tank::tank_inputs(lang, &f), &st);
+                                    rsx! { StepsPanel { lang, meta: c.steps_meta.to_string(), steps: st, tsv } }
+                                }
+                            },
+                            Err(tank::TankProblem::Missing(k)) => rsx! { p { class: "hint", "{c.missing}: {tank::missing_name(lang, k)}." } },
+                            Err(tank::TankProblem::NotANumber(s)) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
+                            Err(tank::TankProblem::BadVolumes) => rsx! { p { class: "error", "{c.bad_volumes}" } },
+                            Err(tank::TankProblem::Invalid) => rsx! { p { class: "error", "{c.invalid}" } },
+                        }
+                    }
                 }
             }
         }
@@ -1728,6 +1925,7 @@ fn screen_icon(s: Screen) -> &'static str {
         Screen::Vcf => VCF_ICON,
         Screen::Line => LINE_ICON,
         Screen::Conv => CONV_ICON,
+        Screen::Tank => TANK_ICON,
     }
 }
 
@@ -1739,6 +1937,17 @@ fn screen_name(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Vcf => t.nav_vcf,
         Screen::Line => t.nav_line,
         Screen::Conv => t.nav_conv,
+        Screen::Tank => t.nav_tank,
+    }
+}
+
+/// Norma de cada calculadora, en la línea bajo el título.
+fn screen_norm(t: &i18n::Tr, s: Screen) -> &'static str {
+    match s {
+        Screen::Home | Screen::Api => "ASTM D1298 · API MPMS 11.1",
+        Screen::Vcf | Screen::Line => "API MPMS 11.1",
+        Screen::Conv => t.header_conv,
+        Screen::Tank => "API MPMS 12.1.1",
     }
 }
 
@@ -1750,6 +1959,7 @@ fn screen_desc(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Vcf => t.home_vcf,
         Screen::Line => t.home_line,
         Screen::Conv => t.home_conv,
+        Screen::Tank => t.home_tank,
     }
 }
 
@@ -2612,5 +2822,64 @@ mod tests {
         ] {
             assert!(pt.contains(s), "falta «{s}» en portugués");
         }
+        let tank = render(Lang::En, Screen::Tank);
+        assert!(tank.contains("Land tank, MPMS 12.1.1"));
+        assert!(tank.contains("class=\"phone-bar-name\">Tank<"));
+    }
+
+    /// Tanque con el ejemplo A.3 de MPMS 12.1.1: cantidades, pasos y textos en tres idiomas.
+    #[test]
+    fn tank_screen_example_a3() {
+        #[component]
+        fn In(lang: Lang, q: String) -> Element {
+            let tank = use_signal(|| tank::tank_from_query(&q).0);
+            rsx! { TankScreen { tank, lang } }
+        }
+        let render = |lang, q: &str| {
+            let mut dom = VirtualDom::new_with_props(
+                In,
+                InProps {
+                    lang,
+                    q: q.to_string(),
+                },
+            );
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        };
+        let q = "?tov=435218.32&fw=154.37&d=33.7&tl=88.3&ta=71&techo=fra&fra=37.89&sw=0.12";
+        let es = render(Lang::Es, q);
+        for s in [
+            "Tanque en tierra",
+            "Crudo (tabla 6A)",
+            "1,00032",
+            "0,98676",
+            "429478,47",
+            "428963,09",
+            "57365,235",
+            "Pasos del cálculo",
+            "MPMS 12.1.1 Ec. 3 (§9.2.3.2)",
+        ] {
+            assert!(es.contains(s), "falta «{s}» en español");
+        }
+        let en = render(Lang::En, &format!("{q}&masa=vacio"));
+        for s in [
+            "Land tank",
+            "Mass in vacuo (NSM)",
+            "57438.158",
+            "Density in vacuo (LT/bbl)",
+        ] {
+            assert!(en.contains(s), "falta «{s}» en inglés");
+        }
+        let pt = render(Lang::Pt, "?base=20C&tov=5000&d=852&tl=31.3&ctsh=no&ton=mt");
+        for s in [
+            "Tanque em terra",
+            "tabela 60A",
+            "20 °C (m³)",
+            "a 20 °C usa-se a mesma massa",
+        ] {
+            assert!(pt.contains(s), "falta «{s}» en portugués");
+        }
+        let empty = render(Lang::Es, "");
+        assert!(empty.contains("Escribe el TOV, la densidad y la temperatura"));
     }
 }

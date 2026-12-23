@@ -153,6 +153,19 @@ jobs:
           URL="$l3" shot 1024-linea-unidades 1024 1400 "$desk"
           URL="$q" LENG=en-US shot 1024-api-unidades 1024 900 "$desk"
           # Pantalla de ayuda con la sección Autor.
+          # Tanque en tierra (MPMS 12.1.1): ejemplo A.3, techo por peso (C.2), base de 20 °C y pasos.
+          tk='?pantalla=tanque&tov=435218.32&fw=154.37&d=33.7&tl=88.3&ta=71&techo=fra&fra=37.89&sw=0.12'
+          URL="$tk" shot 1366x650-tanque 1366 650 "$desk"
+          URL="$tk" shot 1920-tanque 1920 1080 "$desk"
+          URL="$tk" shot 1024-tanque 1024 1600 "$desk" --force-dark-mode
+          URL="$tk" shot 412-tanque 412 3000
+          URL="$tk" shot 320-tanque 320 3400
+          URL="$tk&masa=vacio" LENG=en-US shot 412-tanque-ingles 412 3000
+          URL='?pantalla=tanque&tov=242362.15&d=40.3&tl=84&ctsh=no&techo=frc&peso=1215000' LENG=pt-BR shot 412-tanque-techo-portugues 412 3000 --force-dark-mode
+          URL='?pantalla=tanque&base=20C&tov=5000&fw=12.5&d=852&tl=31.3&aislado=si&ton=mt' shot 1366x650-tanque-20c 1366 650 "$desk"
+          URL="$tk&pasos=1" shot 412-tanque-pasos 412 6200
+          URL="$tk&pasos=1" LENG=en-US shot 1536x730-tanque-pasos-ingles 1536 2600 "$desk"
+          shot 412-inicio-cinco 412 915
           URL='?ayuda=1' shot 1366x650-ayuda 1366 650 "$desk"
           URL='?ayuda=1' shot 412-ayuda 412 1800
           URL='?ayuda=1' LENG=en-US shot 412-ayuda-ingles 412 1800
@@ -213,7 +226,7 @@ jobs:
           sed -i 's#"/\./assets/#"./assets/#g' site/index.html site/assets/*.js
           if grep -q '"/\./assets/' site/index.html site/assets/*.js; then echo "quedan rutas absolutas"; exit 1; fi
           sed -i 's#<html>#<html lang="es">#' site/index.html
-          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de gravedad API, densidad a 15 °C y VCF según ASTM D1298 y API MPMS 11.1.">#' site/index.html
+          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF (API MPMS 11.1), masa y volumen (11.5) y tanques (12.1.1).">#' site/index.html
           touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:

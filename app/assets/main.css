@@ -357,11 +357,11 @@ p.error {
 /* Teléfono y tableta vertical (menos de 900 px): en vez de pestañas, la app abre en un
    inicio con una tarjeta por calculadora, y dentro de cada una una barra fija con el botón
    Inicio. En pantalla ancha no hay inicio: se ve Gravedad API con las pestañas. */
-.home, .phone-bar { display: none; }
+.home, .phone-bar, .sub-home { display: none; }
 @media (max-width: 899px) {
   .modules { display: none; }
-  .app.at-home .home { display: block; }
-  .app.at-home .home-api, .app.at-home .result-bar { display: none; }
+  .app.at-home .home, .app.at-home .sub-home { display: block; }
+  .app.at-home .home-api, .app.at-home .result-bar, .app.at-home .sub-api { display: none; }
   .phone-bar {
     position: sticky; top: var(--inset-top); z-index: 30;
     display: flex; align-items: center; gap: var(--space-2);
@@ -501,3 +501,6 @@ p.error {
 .conv-table thead th { font-size: 0.8125rem; color: var(--muted); font-weight: 500; }
 .conv-table .raw { font-family: ui-monospace, monospace; font-size: 0.875rem; color: var(--muted); overflow-wrap: anywhere; }
 .conv h3 { margin: 1rem 0 0.25rem; font-size: 1rem; }
+
+/* Tanque: las cifras no se parten en dos líneas; si falta ancho, se parte el nombre de la fila. */
+.tank-out .conv-table td { white-space: nowrap; }

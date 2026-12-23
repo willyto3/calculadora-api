@@ -4,16 +4,17 @@ Lo que está en curso, lo que espera una decisión de Willy y lo que falta compr
 que no urge están en [MEJORAS-FUTURAS.md](MEJORAS-FUTURAS.md); lo cerrado, en
 [COMPLETADOS.md](COMPLETADOS.md).
 
-**Decisión pendiente** significa que no se toca hasta que Willy decida. Estado al 22 de diciembre
-de 2026, versión 0.6.2 publicada.
+**Decisión pendiente** significa que no se toca hasta que Willy decida. Estado al 23 de diciembre
+de 2026, versión 0.6.3 publicada.
 
 ---
 
 ## Siguiente
 
-- [ ] **Unidades completas en tableta y computador**: el desplegable de unidad se cortaba («°API @ 6»,
-      «×10⁻⁶ 1/»). En su pull request (0.6.3), espera aprobación.
-- [ ] **Siguiente calculadora** · **decisión pendiente**: cuál sigue ahora que GLP y LGN va al final.
+- [ ] **Calculadora 5, Tanque en tierra** (MPMS 12.1.1, bases 60 °F, 15 °C y 20 °C). En su pull
+      request (0.7.0), espera aprobación.
+- [ ] **Buque** (MPMS 12.1.1 §9.3, ejemplo A.4: trimado y escora, sin CTSh), después de tanque.
+- [ ] **FRA desde la gravedad API de referencia** (MPMS 12.1.1 Anexo C.1), después de tanque.
 - [ ] **GLP y LGN** (MPMS 11.2.2, 11.2.4 y 11.2.5), al final de la lista. 11.2.4 necesita su Tabla 2
       entera y 11.2.5 su Tabla 1 entera: no se publican hasta aclarar la licencia con API. 11.2.2 usa
       solo las constantes de sus ecuaciones.

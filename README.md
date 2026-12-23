@@ -1,14 +1,16 @@
 # Calculadora API
 
-Calculadora de gravedad API, densidad a 15 °C y factor de corrección de volumen (VCF) de
-Black Dog Solutions. Para trabajar en el repo, empieza por la
+Calculadora de medición de hidrocarburos líquidos de Black Dog Solutions: gravedad API,
+densidad a la base, factor de corrección de volumen (VCF), conversiones y tanques. Para trabajar en el repo, empieza por la
 [guía del repo](./GUIA-DEL-REPO.md). Todo en Rust: un núcleo de cálculo sin interfaz (`api_core`) y una app
 en [Dioxus 0.7](https://dioxuslabs.com) que compila para **web (WASM)** y **Android**.
 
 ## Qué calcula y con qué normas
 
-La norma principal es ASTM D1298-24 (API MPMS 9.1): la lectura del hidrómetro y sus
-correcciones. API MPMS 11.1-2004 entra para el paso a condiciones base y el VCF.
+Cada calculadora muestra su norma bajo el título: ASTM D1298-24 (API MPMS 9.1) para la lectura
+del hidrómetro, API MPMS 11.1-2004 para el paso a la base y el VCF, API MPMS 11.5 para masa y
+volumen y API MPMS 12.1.1 para tanques. En el inicio del teléfono la línea es general:
+«Medición de hidrocarburos líquidos».
 
 | Operación | Norma y sección |
 |---|---|
@@ -20,12 +22,14 @@ correcciones. API MPMS 11.1-2004 entra para el paso a condiciones base y el VCF.
 | ρ15/ρ20 → CTL, CPL, CTPL a t y P (base 15/20 °C) | API MPMS 11.1-2004 §11.1.7.1 (Tipo 1M) |
 | Densidad observada → densidad y CTPL a la condición del medidor, pasando por la base | API MPMS 11.1-2004 §11.1.6.3 (Tipo 3) y §11.1.7.3 (Tipo 3M) |
 | Paso ITS-90 → IPTS-68 y redondeo mitad al par | API MPMS 11.1-2004 §11.1.5.3 y §11.1.5.4 |
+| Densidad, masa y volumen a 60 °F y 15 °C | API MPMS 11.5.1, 11.5.2 y 11.5.3 (2009) |
+| Tanque en tierra: TOV → GOV → GSV → NSV → peso o masa, con CTSh y techo flotante | API MPMS 12.1.1 (2019) §9 a §14 |
 
 Grupos: crudo (tablas A), productos refinados (tablas B, subgrupo por densidad), lubricantes
 (tablas D). El núcleo también acepta α60 dado (aplicaciones especiales, tablas C), aunque la
 interfaz todavía no lo expone.
 
-**No cubre:** GLP y LGN (MPMS 11.2.4) ni MPMS 11.5 (masa y peso).
+**No cubre:** GLP y LGN (MPMS 11.2.4) ni buques de MPMS 12.1.1 (trimado y escora).
 Fuera de los límites de MPMS 11.1 (−50 a 150 °C, 0 a 1500 psig, rangos de densidad de
 §11.1.2) el cálculo devuelve un error de rango; no extrapola.
 
@@ -59,6 +63,8 @@ calculadora-api/
 │   ├── src/mpms11_1.rs        # MPMS 11.1-2004: tipos 1, 2, 1M, 2M
 │   ├── src/d1298.rs           # D1298-24 §10
 │   ├── src/calculator.rs      # operaciones que usa la interfaz
+│   ├── src/mpms11_5.rs        # MPMS 11.5: masa y volumen
+│   ├── src/mpms12_1_1.rs      # MPMS 12.1.1: tanque en tierra
 │   ├── tests/norm_examples.rs # ejemplos publicados en las normas
 │   └── examples/cross_check.rs
 ├── app/                       # interfaz Dioxus (web y Android)
@@ -265,6 +271,24 @@ reporta con la tabla 1 de 11.5.1, mitad hacia arriba. Enlace: `md`, `umd` (`api`
 `aire`). Pruebas (`crates/api_core/tests/mpms11_5_examples.rs`): los ejemplos de 11.5.1 (gasolina de
 58,61 °API: VCF 1,00068, factores de §4.4 a §4.20, 361 901 bbl = 42 783,4818 MT) y de 11.5.3
 (743,57 kg/m³: VCF 0,99932, 58,74 °API, 10 L = 7,4248 kg en aire).
+
+**Tanque** (`?pantalla=tanque`): tanque cilíndrico vertical en tierra con API MPMS 12.1.1 (2019).
+De lo leído en la tabla de aforo (TOV y agua libre) al GOV, GSV, TCV, NSV, volumen de S&W y peso
+en aire (NSW) o masa en vacío (NSM), en LT, MT o ST. Bases: 60 °F (bbl, °API o DR), 15 °C o 20 °C
+(m³, kg/m³). Corrección por la pared (CTSh, Ec. 2 y 3), que se puede omitir (§9.2.3.6): tanque
+aislado o no, temperatura de la tabla y material de la Tabla D.1 o un coeficiente propio. Techo
+flotante: ajuste escrito (FRA) o corrección por el peso del techo (FRC, Anexo C.2). El CTPL sale
+de MPMS 11.1 a presión atmosférica y los factores de masa, de MPMS 11.5 con los decimales de la
+Tabla 6. Los volúmenes van en cadena sin redondear (§14.2); CTSh, CTPL y CSW entran a 5
+decimales y la temperatura de la pared al grado, mitad hacia arriba (§6.2). A 20 °C el peso y la
+masa salen del volumen llevado a 15 °C. Enlace: `base` (`60F`, `15C`, `20C`), `tov`, `fw`, `d`,
+`ud` (`api`, `dr`, `d15`, `d20`), `grupo`, `tl`, `sw`, `ctsh` (`si`, `no`), `aislado`, `ta`,
+`tref`, `mat` (`carbono`, `inox304`, `inox316`, `monel`, `otro`), `alfa` (10⁻⁶ por grado), `techo`
+(`no`, `fra`, `frc`), `fra`, `peso`, `masa` (`aire`, `vacio`) y `ton` (`lt`, `mt`, `st`). Pruebas
+(`crates/api_core/tests/mpms12_1_1_examples.rs`): el ejemplo A.3 completo, los casos del Anexo B y
+puntos de las Tablas B.1 y B.2, el Anexo C.2 y tres tanques comparados con `tank_12_1.py`. C.2
+imprime 179 335,26 gal, pero con sus propios datos la cuenta da 179 342,57 gal (−4270,06 bbl): se
+prueba la cuenta correcta.
 
 ### Publicación en GitHub Pages
 
