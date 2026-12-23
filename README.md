@@ -250,10 +250,21 @@ escribe un valor y salen los demás, redondeados como pide §11.1.5.4 y sin redo
 temperatura (°C y °F), presión manométrica (psig, kPa y bar), densidad a 60 °F en vacío (°API,
 DR y kg/m³; agua a 60 °F: 999,016 kg/m³) y α60 (10⁻⁶ 1/°F y 1/°C). Cambia la unidad, no la
 temperatura. La temperatura muestra además su equivalente en IPTS-68 (§11.1.5.3) con 4
-decimales y la diferencia. Fuera de los límites de §11.1.2.3 avisa sin bloquear. Enlace: `t`,
-`ut`, `p`, `up`, `d`, `ud` (`api`, `dr` o `kgm3`), `a` y `ua` (`F` o `C`). Pruebas: las 10
-temperaturas de §11.1.5.2, 60 °F → 60,0068749 °F, ida y vuelta, y los límites equivalentes de
-§11.1.2.3. Está pensada para sumar después API MPMS 11.5.
+decimales (§11.1.5.2) y la diferencia. Fuera de los límites de §11.1.2.3 avisa sin bloquear.
+Enlace: `t`, `ut`, `p`, `up`, `d`, `ud` (`api`, `dr` o `kgm3`), `a` y `ua` (`F` o `C`). Pruebas:
+las 10 temperaturas de §11.1.5.2, 60 °F → 60,0068749 °F, ida y vuelta, y los límites
+equivalentes de §11.1.2.3.
+
+La tarjeta **Masa y volumen** es API MPMS 11.5 (2009): parte de °API o DR a 60 °F (11.5.1 y
+11.5.2) o de kg/m³ a 15 °C (11.5.3), lleva la densidad a la otra base con el VCF de MPMS 11.1 del
+grupo (tablas 6 o 54, redondeado a 5 decimales) y pasa una cantidad entre bbl y gal a 60 °F, m³ y
+L a 15 °C, MT, LT, ST, kg y lb, con masas en vacío o en aire (peso de báscula). Muestra también los
+factores por unidad de volumen con las 10 cifras de la norma. El cálculo va sin redondear y se
+reporta con la tabla 1 de 11.5.1, mitad hacia arriba. Enlace: `md`, `umd` (`api`, `dr` o `d15`),
+`grupo`, `q`, `uq` (`bbl`, `gal`, `m3`, `l`, `mt`, `lt`, `st`, `kg` o `lb`) y `masa` (`vacio` o
+`aire`). Pruebas (`crates/api_core/tests/mpms11_5_examples.rs`): los ejemplos de 11.5.1 (gasolina de
+58,61 °API: VCF 1,00068, factores de §4.4 a §4.20, 361 901 bbl = 42 783,4818 MT) y de 11.5.3
+(743,57 kg/m³: VCF 0,99932, 58,74 °API, 10 L = 7,4248 kg en aire).
 
 ### Publicación en GitHub Pages
 

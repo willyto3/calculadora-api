@@ -1,0 +1,87 @@
+//! Ejemplos de API MPMS 11.5.1 y 11.5.3 (2009): gasolina de 58,61 °API y de 743,57 kg/m³ a
+//! 15 °C. Solo valores sueltos de los ejemplos, no tablas.
+
+use api_core::mpms11_1::Group;
+use api_core::mpms11_5::{
+    DensityBasis, QtyUnit, air_density, convert, densities, factors, round_half_up, significant,
+    vacuum_density,
+};
+
+/// Posición de una unidad en el resultado de `convert`.
+fn at(u: QtyUnit) -> usize {
+    QtyUnit::ALL.iter().position(|x| *x == u).unwrap()
+}
+
+#[test]
+fn example_11_5_1_gasoline_58_61_api() {
+    let d = densities(58.61, DensityBasis::Api60, Group::Product).unwrap();
+    // §4.3: VCF de la tabla 6B a 59 °F y D15.
+    assert_eq!(d.vcf, 1.00068);
+    assert!(!d.vcf_from_15);
+    assert_eq!(round_half_up(d.kgm3_15, 0.01), 744.08);
+    // §4.4 a §4.20: factores en vacío, con las 10 cifras de la norma.
+    let f = factors(&d, false);
+    for (name, x, want) in [
+        ("lb/gal §4.4", f.lb_per_gal, "6.205421857"),
+        ("gal/lb §4.5", f.gal_per_lb, "0.1611493986"),
+        ("ST/bbl §4.8", f.st_per_bbl, "0.1303138590"),
+        ("LT/bbl §4.12", f.lt_per_bbl, "0.1163516598"),
+        ("MT/bbl §4.15", f.mt_per_bbl, "0.1182187443"),
+        ("L15/bbl60 §4.20", f.l15_per_bbl60, "158.8792570"),
+    ] {
+        assert_eq!(significant(x, 10), want, "{name}");
+    }
+    // ST/1000 gal (§4.6), LT/1000 gal (§4.10), MT/1000 gal (§4.14) y bbl/ST (§4.9).
+    assert_eq!(significant(f.st_per_bbl * 1000.0 / 42.0, 10), "3.102710928");
+    assert_eq!(significant(f.lt_per_bbl * 1000.0 / 42.0, 10), "2.770277615");
+    assert_eq!(significant(f.mt_per_bbl * 1000.0 / 42.0, 10), "2.814732007");
+    assert_eq!(significant(1.0 / f.st_per_bbl, 10), "7.673780883");
+    assert_eq!(significant(f.l15_per_bbl60 / 42.0, 10), "3.782839453");
+    // §4.4: 24 386 gal = 151 325 lb; §4.8 y §4.15: 361 901 bbl = 47 160,7159 ST y
+    // 42 783,4818 MT.
+    let q = convert(&d, 24386.0, QtyUnit::Gal60, false).unwrap();
+    assert_eq!(round_half_up(q[at(QtyUnit::Lb)], 0.1), 151325.4);
+    let q = convert(&d, 361901.0, QtyUnit::Bbl60, false).unwrap();
+    assert_eq!(round_half_up(q[at(QtyUnit::St)], 0.0001), 47160.7159);
+    assert_eq!(round_half_up(q[at(QtyUnit::Mt)], 0.0001), 42783.4818);
+    // Ida y vuelta: las 42 783,48 MT vuelven a ser 361 901 bbl.
+    let back = convert(&d, q[at(QtyUnit::Mt)], QtyUnit::Mt, false).unwrap();
+    assert!((back[at(QtyUnit::Bbl60)] - 361901.0).abs() < 1e-6);
+}
+
+#[test]
+fn example_11_5_3_gasoline_743_57_at_15c() {
+    let d = densities(743.57, DensityBasis::Kgm3At15, Group::Product).unwrap();
+    // §4.2: VCF de la tabla 54B a 60 °F, D60 y °API.
+    assert_eq!(d.vcf, 0.99932);
+    assert!(d.vcf_from_15);
+    assert_eq!(round_half_up(d.kgm3_60, 0.01), 743.06);
+    assert_eq!(round_half_up(d.api60, 0.01), 58.74);
+    // §4.5 y §4.6: densidad en aire y su inversa.
+    assert_eq!(round_half_up(air_density(743.57), 0.01), 742.48);
+    assert_eq!(round_half_up(vacuum_density(742.48), 0.01), 743.57);
+    // 10 L a 15 °C pesan 7,4248 kg en báscula, 10,9 g menos que en vacío.
+    let air = convert(&d, 10.0, QtyUnit::LAt15, true).unwrap();
+    let vac = convert(&d, 10.0, QtyUnit::LAt15, false).unwrap();
+    assert_eq!(round_half_up(air[at(QtyUnit::Kg)], 0.0001), 7.4248);
+    assert_eq!(
+        round_half_up((vac[at(QtyUnit::Kg)] - air[at(QtyUnit::Kg)]) * 1000.0, 0.1),
+        10.9
+    );
+    // §4.7: m³ a 15 °C por tonelada métrica, en vacío.
+    assert_eq!(significant(factors(&d, false).m3_per_mt, 10), "1.344863295");
+}
+
+#[test]
+fn relative_density_and_crude_paths_agree() {
+    // DR 60/60 °F (11.5.2) da lo mismo que su °API (11.5.1).
+    let a = densities(32.0, DensityBasis::Api60, Group::Crude).unwrap();
+    let r = densities(a.rd60, DensityBasis::Rd60, Group::Crude).unwrap();
+    assert!((a.kgm3_15 - r.kgm3_15).abs() < 1e-9);
+    // En vacío, un volumen a 60 °F y su equivalente a 15 °C dan la misma masa.
+    let q = convert(&a, 1000.0, QtyUnit::Bbl60, false).unwrap();
+    let q2 = convert(&a, q[at(QtyUnit::M3At15)], QtyUnit::M3At15, false).unwrap();
+    assert!((q[at(QtyUnit::Mt)] - q2[at(QtyUnit::Mt)]).abs() < 1e-9);
+    // Una densidad fuera de MPMS 11.1 no tiene VCF.
+    assert!(densities(400.0, DensityBasis::Kgm3At15, Group::Crude).is_err());
+}

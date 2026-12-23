@@ -72,8 +72,15 @@ versionan en `main`.
   unen desde el pull request cuando Willy lo aprueba.
 - Commits en inglés, en imperativo y con la versión cuando cambia (`…; version 0.5.3`). Autor: Willy
   Corzo Lubo con el correo noreply de GitHub. Comentarios y documentación en español.
-- Cada cambio visible sube la versión en `Cargo.toml` (`[workspace.package] version`): el APK toma
-  de ahí `versionName`, y `versionCode` sube con cada ejecución de CI.
+- La versión está en `Cargo.toml` (`[workspace.package] version`): el APK toma de ahí
+  `versionName`, y `versionCode` sube con cada ejecución de CI, siempre. Antes de la 1.0 la versión
+  sube despacio:
+  - el segundo número sube solo con una calculadora nueva (GLP y LGN será la 0.7.0; agua y etanol,
+    la 0.8.0);
+  - todo lo demás sube el tercero, que puede pasar de 9 (0.6.10);
+  - los cambios que se publican juntos comparten una sola versión;
+  - la 1.0.0 queda para la salida en Google Play;
+  - lo ya publicado no se renumera.
 
 ## Cómo se publica una versión
 
