@@ -188,7 +188,8 @@ jobs:
           URL='?ayuda=1' LENG=en-US shot 412-ayuda-ingles 412 1800
           # Skeleton de carga: una copia del index.html sin el script de la app, para verlo
           # quieto. En el teléfono imita el inicio o, con datos o al recargar, la calculadora.
-          sed -e '/rel="preload"/d' -e '/<script type="module"/d' dist/web/public/index.html > dist/web/public/carga.html
+          sed -e 's#<link rel="preload"[^>]*>##' -e 's#<script type="module"[^>]*></script>##' dist/web/public/index.html > dist/web/public/carga.html
+          if grep -q 'type="module"' dist/web/public/carga.html; then echo "carga.html aún carga la app"; exit 1; fi
           URL=carga.html shot carga-412-inicio 412 915
           URL=carga.html shot carga-412-inicio-oscuro 412 915 --force-dark-mode
           URL='carga.html?pantalla=tanque' shot carga-412-calculadora 412 915

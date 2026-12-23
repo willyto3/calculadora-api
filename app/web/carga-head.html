@@ -1,3 +1,4 @@
+
 <!-- Pantalla de carga (skeleton): se ve mientras baja y arranca el WASM, sin esperar a Dioxus.
      Lo inserta tools/insertar_carga.py en el index.html que arma dx. -->
 <script>
@@ -26,6 +27,7 @@
 body { margin: 0; background: #f4f5f7; padding-top: env(safe-area-inset-top, 0px); }
 /* En cuanto la app dibuja algo, el skeleton desaparece (no queda encima de nada). */
 #main:not(:empty) ~ #carga { display: none; }
+#carga, #carga * { box-sizing: border-box; }
 #carga { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--sk-text); }
 .sk-app { max-width: 640px; margin: 0 auto; padding: 16px 16px 48px; }
 .sk-b { display: block; background: var(--sk-block); border-radius: 6px;

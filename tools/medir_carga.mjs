@@ -47,6 +47,12 @@ const perfiles = [
   ['4G lento (1,6 Mbps, 150 ms)', 1.6e6 / 8, 150],
   ['3G (0,4 Mbps, 400 ms)', 0.4e6 / 8, 400],
 ];
+// Marca, desde dentro de la página, cuándo la app dibuja algo en #main.
+await send('Page.enable');
+await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+  new MutationObserver((_, o) => { const m = document.getElementById('main');
+    if (m && m.childElementCount) { window.__appListo = performance.now(); o.disconnect(); } })
+    .observe(document, { childList: true, subtree: true });` });
 await send('Network.enable');
 await send('Network.setCacheDisabled', { cacheDisabled: true });
 await send('Emulation.setDeviceMetricsOverride', { width: 412, height: 915, deviceScaleFactor: 1, mobile: true });
@@ -56,14 +62,13 @@ for (const [nombre, bps, lat] of perfiles) {
   await sleep(300);
   const t0 = Date.now();
   await send('Page.navigate', { url: 'http://localhost:8091/' });
-  let skeleton = null, app = null;
+  let app = null;
   while (Date.now() - t0 < 60000 && app === null) {
-    if (skeleton === null && await ev(`!!document.getElementById('carga')`)) skeleton = Date.now() - t0;
-    if (await ev(`!!(document.getElementById('main') && document.getElementById('main').childElementCount)`)) app = Date.now() - t0;
-    await sleep(50);
+    app = (await ev('window.__appListo || null')) ?? null;
+    await sleep(100);
   }
-  const fcp = await ev(`(performance.getEntriesByName('first-contentful-paint')[0] || {}).startTime || null`);
-  const s = (ms) => (ms === null ? 'no llegó' : `${(ms / 1000).toFixed(1)} s`);
-  console.log(`${nombre}: skeleton visible ${fcp ? s(fcp) : s(skeleton)}, app lista ${s(app)}`);
+  const fcp = await ev(`(performance.getEntriesByName('first-paint')[0] || {}).startTime || null`);
+  const s = (ms) => (ms === null || ms === undefined ? 'no llegó' : `${(ms / 1000).toFixed(1)} s`);
+  console.log(`${nombre}: primer pintado (skeleton) ${s(fcp)}, app lista ${s(app)}`);
 }
 ws.close(); chrome.kill(); server.close();
