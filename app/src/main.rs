@@ -1204,7 +1204,7 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                 }
             }
             div { class: "col", aria_live: "polite",
-                section { class: "card results",
+                section { class: "card results tank-out",
                     h2 { "{c.results}" }
                     if f.is_empty() {
                         p { class: "hint", "{c.empty}" }

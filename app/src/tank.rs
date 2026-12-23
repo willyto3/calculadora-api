@@ -297,13 +297,12 @@ fn row(lang: Lang, unit: &str, x: f64, inc: f64, raw_dec: usize) -> Row {
     }
 }
 
-/// Un factor que entra redondeado a la cadena: se muestra igual en las dos columnas.
-fn fixed(lang: Lang, unit: &str, x: f64, dec: usize) -> Row {
-    let v = n(lang, format!("{x:.dec$}"));
+/// Un factor que entra redondeado a la cadena, junto a su valor sin redondear.
+fn fixed(lang: Lang, unit: &str, x: f64, dec: usize, raw: f64, raw_dec: usize) -> Row {
     Row {
         unit: unit.to_string(),
-        rounded: v.clone(),
-        raw: v,
+        rounded: n(lang, format!("{x:.dec$}")),
+        raw: n(lang, format!("{raw:.raw_dec$}")),
     }
 }
 
@@ -312,26 +311,15 @@ pub fn factor_rows(lang: Lang, f: &TankForm, r: &TankResult) -> Vec<Row> {
     let c = texts(lang);
     let base = f.base();
     let mut rows = Vec::new();
-    if let Some(tsh) = r.shell_t {
-        rows.push(fixed(
-            lang,
-            &format!("{} ({})", c.tsh, temp_unit(base)),
-            tsh,
-            0,
-        ));
-        rows.push(fixed(lang, "CTSh", r.ctsh, 5));
+    if let (Some(tsh), Some(raw)) = (r.shell_t, r.shell_t_raw) {
+        let label = format!("{} ({})", c.tsh, temp_unit(base));
+        rows.push(fixed(lang, &label, tsh, 0, raw, 4));
+        rows.push(fixed(lang, "CTSh", r.ctsh, 5, r.ctsh_raw, 9));
     }
-    rows.push(fixed(
-        lang,
-        &format!(
-            "CTPL ({} {})",
-            c.table,
-            ctpl_table(base, f.density_unit(), f.group())
-        ),
-        r.ctpl,
-        5,
-    ));
-    rows.push(fixed(lang, "CSW", r.csw, 5));
+    let table = ctpl_table(base, f.density_unit(), f.group());
+    let label = format!("CTPL ({} {table})", c.table);
+    rows.push(fixed(lang, &label, r.ctpl, 5, r.vcf.ctpl, 9));
+    rows.push(fixed(lang, "CSW", r.csw, 5, r.csw_raw, 9));
     rows
 }
 
@@ -382,7 +370,14 @@ pub fn mass_rows(lang: Lang, f: &TankForm, r: &TankResult) -> Vec<Row> {
         (c.factor_vacuum, "NSM")
     };
     vec![
-        fixed(lang, &format!("{factor} ({tons}/{per})"), r.mass_factor, 5),
+        fixed(
+            lang,
+            &format!("{factor} ({tons}/{per})"),
+            r.mass_factor,
+            5,
+            r.mass_factor_raw,
+            9,
+        ),
         row(lang, &format!("{name} ({tons})"), r.net_mass, 0.001, 6),
     ]
 }
@@ -1136,7 +1131,10 @@ mod tests {
         let fac = factor_rows(Lang::Es, &f, &r);
         assert_eq!(fac[0].unit, "Temperatura de la pared (°F)");
         assert_eq!(fac[0].rounded, "86");
+        assert_eq!(fac[0].raw, "86,1375");
         assert_eq!(fac[1].rounded, "1,00032");
+        assert_eq!(fac[1].raw, "1,000322426");
+        assert_eq!(fac[2].raw, "0,986762550");
         assert_eq!(fac[2].unit, "CTPL (tabla 6A)");
         assert_eq!(fac[2].rounded, "0,98676");
         assert_eq!(fac[3].rounded, "0,99880");
@@ -1154,6 +1152,7 @@ mod tests {
         let m = mass_rows(Lang::En, &f, &r);
         assert_eq!(m[0].unit, "Density in air (LT/bbl)");
         assert_eq!(m[0].rounded, "0.13373");
+        assert_eq!(m[0].raw, "0.133728364");
         assert_eq!(m[1].rounded, "57365.235");
         let st = tank_steps(Lang::Pt, &f, &r);
         assert!((st.first().unwrap().value - 86.1375).abs() < 1e-9);

@@ -172,10 +172,14 @@ pub struct TankInput {
 pub struct TankResult {
     /// Temperatura de la pared, redondeada al grado entero (`None` sin CTSh).
     pub shell_t: Option<f64>,
+    /// Temperatura de la pared sin redondear (Ec. 3, o la del líquido si está aislado).
+    pub shell_t_raw: Option<f64>,
     /// Coeficiente lineal usado (`None` sin CTSh).
     pub alpha: Option<f64>,
     /// CTSh redondeado a 5 decimales (1 sin CTSh).
     pub ctsh: f64,
+    /// CTSh sin redondear.
+    pub ctsh_raw: f64,
     /// TOV − agua libre.
     pub tov_less_fw: f64,
     /// (TOV − agua libre) × CTSh.
@@ -192,10 +196,14 @@ pub struct TankResult {
     pub tcv: f64,
     /// CSW redondeado a 5 decimales.
     pub csw: f64,
+    /// CSW sin redondear.
+    pub csw_raw: f64,
     pub nsv: f64,
     pub sw_volume: f64,
     /// Toneladas por unidad de volumen de la base, en aire o en vacío (Tabla 6, x.xxxxx).
     pub mass_factor: f64,
+    /// El mismo factor sin redondear.
+    pub mass_factor_raw: f64,
     /// Peso (NSW) o masa (NSM) neta, en las toneladas pedidas.
     pub net_mass: f64,
     pub densities: q::Densities,
@@ -285,8 +293,8 @@ pub fn tank(input: &TankInput) -> Result<TankResult> {
     };
 
     // §9.2.3: temperatura de la pared al grado entero y CTSh a 5 decimales.
-    let (shell_t, alpha, ctsh) = match input.shell {
-        None => (None, None, 1.0),
+    let (shell_t, shell_t_raw, alpha, ctsh_raw, ctsh) = match input.shell {
+        None => (None, None, None, 1.0, 1.0),
         Some(s) => {
             let alpha = s.material.alpha(base);
             finite(&[s.reference, alpha, s.ambient.unwrap_or(0.0)])?;
@@ -298,8 +306,14 @@ pub fn tank(input: &TankInput) -> Result<TankResult> {
                 None => input.liquid_t,
             };
             let tsh = round_half_up(raw, 1.0);
-            let c = round_half_up(ctsh(tsh, s.reference, alpha), 1e-5);
-            (Some(tsh), Some(alpha), c)
+            let c_raw = ctsh(tsh, s.reference, alpha);
+            (
+                Some(tsh),
+                Some(raw),
+                Some(alpha),
+                c_raw,
+                round_half_up(c_raw, 1e-5),
+            )
         }
     };
 
@@ -346,7 +360,8 @@ pub fn tank(input: &TankInput) -> Result<TankResult> {
 
     let gsv = gov * ctpl;
     let tcv = gsv + input.free_water;
-    let csw = round_half_up(csw(round_half_up(input.sw_percent, 0.001)), 1e-5);
+    let csw_raw = csw(round_half_up(input.sw_percent, 0.001));
+    let csw = round_half_up(csw_raw, 1e-5);
     let nsv = gsv * csw;
 
     // §12 y Tabla 6: toneladas por barril o por 1000 L, a 5 decimales.
@@ -361,12 +376,15 @@ pub fn tank(input: &TankInput) -> Result<TankResult> {
         }
         TankBase::C15 | TankBase::C20 => per_m3(&dens, kgm3_20, input.in_air),
     };
-    let mass_factor = round_half_up(kg_per_unit / input.tons.kg(), 1e-5);
+    let mass_factor_raw = kg_per_unit / input.tons.kg();
+    let mass_factor = round_half_up(mass_factor_raw, 1e-5);
 
     Ok(TankResult {
         shell_t,
+        shell_t_raw,
         alpha,
         ctsh,
+        ctsh_raw,
         tov_less_fw,
         after_ctsh,
         roof,
@@ -377,9 +395,11 @@ pub fn tank(input: &TankInput) -> Result<TankResult> {
         gsv,
         tcv,
         csw,
+        csw_raw,
         nsv,
         sw_volume: gsv - nsv,
         mass_factor,
+        mass_factor_raw,
         net_mass: nsv * mass_factor,
         densities: dens,
         kgm3_20,
