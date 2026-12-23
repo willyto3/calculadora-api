@@ -506,6 +506,9 @@ p.error {
 
 /* Tanque: las cifras no se parten en dos líneas; si falta ancho, se parte el nombre de la fila. */
 .tank-out .conv-table td { white-space: nowrap; }
-/* Agua y etanol: la columna sin redondear puede partirse (F tiene 15 cifras). */
-.fluid-out .conv-table td.raw { white-space: normal; }
-@media (max-width: 400px) { .fluid-out .conv-table th, .fluid-out .conv-table td.raw { white-space: normal; overflow-wrap: anywhere; } }
+/* Agua y etanol en teléfonos angostos: F tiene 15 cifras, así que el nombre se parte entre
+   palabras y la columna sin redondear donde haga falta; lo reportado queda entero. */
+@media (max-width: 360px) {
+  .fluid-out .conv-table th { white-space: normal; }
+  .fluid-out .conv-table td.raw { white-space: normal; overflow-wrap: anywhere; }
+}
