@@ -589,14 +589,19 @@ pub fn tank_steps(lang: Lang, f: &TankForm, r: &TankResult) -> Vec<Step> {
     } else {
         (c.factor_vacuum, c.st_nsm, "Ec. 12 (§12.2)")
     };
+    let (and, table6) = match lang {
+        Lang::Es => ("y", "Tabla 6"),
+        Lang::En => ("and", "Table 6"),
+        Lang::Pt => ("e", "Tabela 6"),
+    };
     let sec_f = match base {
-        TankBase::F60 => "MPMS 11.5.1 y MPMS 12.1.1 Tabla 6",
-        TankBase::C15 => "MPMS 11.5.3 y MPMS 12.1.1 Tabla 6",
-        TankBase::C20 => "MPMS 11.5.3 y MPMS 11.1 (20 °C), MPMS 12.1.1 Tabla 6",
+        TankBase::F60 => format!("MPMS 11.5.1 {and} MPMS 12.1.1 {table6}"),
+        TankBase::C15 => format!("MPMS 11.5.3 {and} MPMS 12.1.1 {table6}"),
+        TankBase::C20 => format!("MPMS 11.5.3, MPMS 11.1 (20 °C) {and} MPMS 12.1.1 {table6}"),
     };
     s.push(step(
         what_f,
-        sec_f,
+        &sec_f,
         String::new(),
         r.mass_factor,
         5,
