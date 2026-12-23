@@ -2379,7 +2379,7 @@ mod tests {
         assert!(!html.contains("type=\"checkbox\""));
         assert!(html.contains("Certificado del termómetro"));
         assert!(html.contains("Temperatura usada"));
-        assert!(html.contains("Logo API Gravity"), "falta el logo");
+        assert!(html.contains("Logo Calculadora API"), "falta el logo");
         assert!(html.contains("menisco y/o certificados"));
         let tipo = html.find("Tipo de lectura").expect("falta tipo");
         let grupo = html.find("Grupo de producto").expect("falta grupo");

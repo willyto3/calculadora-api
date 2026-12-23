@@ -12,6 +12,7 @@ request o en el commit. Fechas de los commits (UTC).
 
 | Fecha | Qué quedó | Versión | Referencia |
 |---|---|---|---|
+| 23 dic | Logo con solo la gota, sin el texto «API Gravity ASTM D 1298», en la web, el ícono de Android y las imágenes de Play | 0.7.1 | PR 21 |
 | 23 dic | Calculadora 5, Tanque en tierra (MPMS 12.1.1): CTSh, techo flotante, GSV, NSV y peso o masa, con el ejemplo A.3 y los anexos B y C.2 | 0.7.0 | PR 20 |
 | 23 dic | Unidades completas en tableta y computador: el desplegable toma el ancho de su opción más larga | 0.6.3 | PR 18 |
 | 22 dic | VCF: la base del volumen sigue a la densidad base y el grupo muestra la tabla exacta (6, 24, 54 o 60); sin tabla, solo el nombre del grupo | 0.6.2 | PR 17 |
