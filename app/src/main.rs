@@ -7,6 +7,7 @@ mod conv;
 mod fluids;
 mod form;
 mod i18n;
+mod news;
 mod steps;
 mod store;
 mod tank;
@@ -2496,6 +2497,18 @@ fn HelpScreen(lang: Signal<Lang>, theme: Signal<String>) -> Element {
                         }
                     }
                     p { class: "hint", "{t.theme_hint}" }
+                }
+                // Novedades para quien usa la app (en Android, sin las calculadoras inactivas).
+                section { class: "card news",
+                    h2 { "{t.news_title}" }
+                    ul { class: "news-list",
+                        for (ver , text) in news::for_app(l, android()) {
+                            li {
+                                span { class: "news-ver", "v{ver}" }
+                                " {text}"
+                            }
+                        }
+                    }
                 }
                 section { class: "card notes",
                     h2 { "{t.about}" }

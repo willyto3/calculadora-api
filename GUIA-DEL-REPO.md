@@ -29,6 +29,11 @@ tiene que bastar para retomarlo: lo que no esté aquí no lo sabe la otra sesió
 - **Al terminar:** en el mismo pull request, pasar el punto de su lista a `COMPLETADOS.md`, anotar
   en `docs/decisiones.md` lo que la otra sesión deba saber y actualizar el `README.md` si cambió algo
   de lo que describe.
+- **Novedades de la app:** si el cambio se ve en la app, el mismo pull request agrega su línea al
+  principio de `app/src/news.rs`, en español, inglés y portugués, escrita para quien usa la app (qué
+  cambió para él, sin detalles técnicos). Se marca si es solo de la web o solo de Android y, si habla
+  de una calculadora, cuál: en Android no se anuncian las calculadoras que aún no están activas.
+  `COMPLETADOS.md` sigue siendo el registro por pull request.
 
 ## Qué va en el repo y qué en Drive
 

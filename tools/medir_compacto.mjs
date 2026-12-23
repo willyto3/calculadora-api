@@ -168,6 +168,20 @@ async function selectsFit() {
   log(fails ? `Desplegables con texto cortado: ${fails}` : 'Desplegables: todo el texto cabe en todos los anchos e idiomas');
 }
 
+// Ayuda con las Novedades a la vista, en teléfono y computador.
+async function newsShots() {
+  for (const [w, h, phone, name] of [[390, 759, true, 'novedades-390'], [1366, 650, false, 'novedades-1366']]) {
+    await device(w, h, phone);
+    await open('?pantalla=api');
+    await ev(`(() => { const b = document.querySelector('.help-btn'); b && b.click(); return true; })()`);
+    await waitFor(`!!document.querySelector('.news')`, 'la Ayuda muestra Novedades');
+    await ev(`document.querySelector('.news').scrollIntoView({ block: 'start' }); window.scrollBy(0, -16); true`);
+    await sleep(400);
+    log(`${name}: ${await ev(`document.querySelectorAll('.news-list li').length`)} novedades`);
+    await shot(name);
+  }
+}
+
 let failed = false;
 try {
   if (baseline) {
@@ -177,6 +191,7 @@ try {
     url = here;
   }
   await phoneScreens();
+  await newsShots().catch((e) => log(`novedades: ${e.message}`));
   await selectsFit();
 } catch (e) {
   console.error(e.message);
