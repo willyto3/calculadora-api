@@ -7,6 +7,7 @@ mod conv;
 mod fluids;
 mod form;
 mod i18n;
+mod marine;
 mod meter;
 mod modules;
 mod news;
@@ -50,6 +51,7 @@ const TANK_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill=
 const FLUIDS_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6.5L4.6 18.2A1.8 1.8 0 0 0 6.1 21h11.8a1.8 1.8 0 0 0 1.5-2.8L14 9.5V3"/><path d="M7.5 15h9"/></svg>"#;
 const METER_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h3"/><path d="M19 12h3"/><rect x="5" y="7" width="14" height="10" rx="2"/><path d="M9 12h2l1-2 1 4 1-2h1"/></svg>"#;
 const PROVER_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h14a4 4 0 0 1 0 8H3"/><path d="M3 5v16"/><path d="M8 13h6"/></svg>"#;
+const MARINE_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15h18l-2 4H5z"/><path d="M6 15V9h8l3 6"/><path d="M9 9V5"/><path d="M2 21c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1 2-1 4-1"/></svg>"#;
 const STATS_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/><path d="M7 7h12" stroke-dasharray="2 2"/></svg>"#;
 const HOME_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>"#;
 const LINE_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4"/><path d="M17 12h4"/><circle cx="12" cy="12" r="5"/><path d="M12 12l2.5-2.5"/></svg>"#;
@@ -2838,6 +2840,7 @@ fn screen_icon(s: Screen) -> &'static str {
         Screen::Fluids => FLUIDS_ICON,
         Screen::Meter => METER_ICON,
         Screen::Prover => PROVER_ICON,
+        Screen::Marine => MARINE_ICON,
         Screen::Stats => STATS_ICON,
     }
 }
@@ -2854,6 +2857,7 @@ fn screen_name(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Fluids => t.nav_fluids,
         Screen::Meter => t.nav_meter,
         Screen::Prover => t.nav_prover,
+        Screen::Marine => t.nav_marine,
         Screen::Stats => t.nav_stats,
     }
 }
@@ -2869,6 +2873,7 @@ fn screen_norm(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Meter => "API MPMS 12.2",
         Screen::Prover => "API MPMS 12.2.4",
         Screen::Stats => "API MPMS 13.2 · 13.3",
+        Screen::Marine => "API MPMS 17.9 · 17.4",
     }
 }
 
@@ -2884,6 +2889,7 @@ fn screen_desc(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Fluids => t.home_fluids,
         Screen::Meter => t.home_meter,
         Screen::Prover => t.home_prover,
+        Screen::Marine => t.home_marine,
         Screen::Stats => t.home_stats,
     }
 }

@@ -238,6 +238,8 @@ pub enum Screen {
     Prover,
     /// Límites de control de factores de medidor (MPMS 13.2) e incertidumbre (MPMS 13.3).
     Stats,
+    /// Factor de experiencia del buque (MPMS 17.9) y fórmula de cuña (MPMS 17.4).
+    Marine,
 }
 
 /// Calculadoras activas en la app de Android. Para activar otra, basta con agregarla aquí; las
@@ -275,7 +277,7 @@ impl Screen {
     }
 
     /// Las calculadoras, en el orden de las pestañas y de las tarjetas del inicio.
-    pub const ALL: [Screen; 9] = [
+    pub const ALL: [Screen; 10] = [
         Screen::Api,
         Screen::Vcf,
         Screen::Line,
@@ -285,6 +287,7 @@ impl Screen {
         Screen::Meter,
         Screen::Prover,
         Screen::Stats,
+        Screen::Marine,
     ];
 
     pub fn key(self) -> &'static str {
@@ -298,6 +301,7 @@ impl Screen {
             Screen::Fluids => "agua-etanol",
             Screen::Meter => "medidor",
             Screen::Prover => "probador",
+            Screen::Marine => "marina",
             Screen::Stats => "estadistica",
         }
     }

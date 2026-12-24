@@ -1,4 +1,4 @@
-//! Lo escrito en las siete calculadoras se guarda en `sessionStorage` del navegador, para que
+//! Lo escrito en las calculadoras se guarda en `sessionStorage` del navegador, para que
 //! sobreviva a una recarga de la página. Dura lo que dure la pestaña (o la app abierta en
 //! Android): al cerrarla, se borra. No sale del equipo.
 //!

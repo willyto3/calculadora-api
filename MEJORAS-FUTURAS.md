@@ -21,10 +21,8 @@ Después, según el plan de una sola app, cálculos de cantidades y medición:
 
 - Hechos: **MPMS 12.1.1** (Tanque), **12.2** (Medidor, con la prueba) y **11.3.3/11.3.4** (Agua
   y etanol).
-- **Pantallas de MPMS 12.2.4** (volumen base de probador), **13.2** y **13.3** (control de
-  factores e incertidumbre), **17.9** y **17.4** (medición marina): el cálculo ya está en el
-  núcleo con sus ejemplos (0.9.2); falta la pantalla, que espera la decisión de la barra
-  de pestañas.
+- Hechos también: **MPMS 12.2.4** (Probador), **13.2 y 13.3** (Estadística) y **17.9 y 17.4**
+  (Medición marina), en 0.10.0.
 - **MPMS 18.2, 23.1, 16.2 y 2.2A**, de uso más específico.
 - **MPMS 19.1** (pérdidas) al final: necesita las tablas de propiedades de 19.4.
 - **ASTM D3230 e ISO 13528** · **decisión pendiente**: no son normas API; decidir si entran.

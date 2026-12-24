@@ -12,6 +12,7 @@ request o en el commit. Fechas de los commits (UTC).
 
 | Fecha | Qué quedó | Versión | Referencia |
 |---|---|---|---|
+| 24 dic | Calculadora 10, Medición marina: VEF por el método primario y el alterno de Dixon (MPMS 17.9) y cuña de OBQ y ROB con la fórmula simplificada (MPMS 17.4); pasan en la pantalla los Anexos A y F de 17.9 y A.3.1 y C.3 de 17.4 | 0.10.0 | PR 42 |
 | 24 dic | Calculadora 9, Estadística: límites de control de factores de medidor (MPMS 13.2: XmR, rango de las corridas y factores de prueba) e incertidumbre (MPMS 13.3: Tipo A, por rango, combinada y expandida); pasan en la pantalla los ejemplos 1 y 2 de §5.5.5.4 y el Anexo B.1 | 0.10.0 | PR 41 |
 | 24 dic | Calculadora 8, Probador: volumen base por extracción de agua (MPMS 12.2.4), pasada y BPV con repetibilidad; pasan los ejemplos 1 y 2 de §13 en la pantalla | 0.10.0 | PR 40 |
 | 24 dic | Barra de pestañas con botón «Más»: fijas Gravedad API, VCF y Densidad en línea, más la abierta; el resto en un menú con el nombre y la norma de cada una, que se usa con teclado | 0.9.3 | PR 39 |

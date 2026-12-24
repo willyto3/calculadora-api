@@ -246,7 +246,11 @@ pub fn spec(s: Screen) -> Option<&'static Spec> {
     SPECS.iter().copied().find(|x| x.screen == s)
 }
 
-pub static SPECS: &[&Spec] = &[&crate::prover::SPEC, &crate::stats::SPEC];
+pub static SPECS: &[&Spec] = &[
+    &crate::prover::SPEC,
+    &crate::marine::SPEC,
+    &crate::stats::SPEC,
+];
 
 #[cfg(test)]
 /// Enlaces con el ejemplo de cada norma y un valor que debe salir (para las pruebas y las
