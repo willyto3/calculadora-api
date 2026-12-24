@@ -79,6 +79,7 @@ fn run(f: &[&str]) -> Result<Vec<f64>, String> {
                 meniscus: 0.0,
                 cert_correction: 0.0,
                 group: group(f[1]),
+                scale_ref: None,
             })
             .map_err(e)?;
             vec![

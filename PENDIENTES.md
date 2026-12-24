@@ -15,8 +15,9 @@ de 2026, versión 0.8.5 publicada. Los pull request abiertos esperan su aprobaci
       C.1). En su pull request (0.8.6), espera aprobación.
 - [ ] **Calculadora 7, Medidor** (MPMS 12.2: tiquete y repetibilidad, ejemplos D.1, B.1, F.1 y
       F.2). En su pull request (0.9.0), después del de buque; espera aprobación.
-- [ ] **Hidrómetro calibrado a otra temperatura** (ASTM D1298-24 Ec. 10) en Gravedad API, y el
-      reporte de D4052 a 4 cifras significativas en Densidad en línea.
+- [ ] **Hidrómetro con la escala a otra temperatura** (ASTM D1298-24 Ec. 10) y reporte de D4052
+      a 4 cifras significativas. En su pull request (0.9.1), después del de Medidor; espera
+      aprobación.
 - [ ] **GLP y LGN** (MPMS 11.2.2, 11.2.4 y 11.2.5), al final de la lista. 11.2.4 necesita su Tabla 2
       entera y 11.2.5 su Tabla 1 entera: no se publican hasta aclarar la licencia con API. 11.2.2 usa
       solo las constantes de sus ecuaciones.

@@ -339,6 +339,7 @@ fn d1298_input(reading: f64, unit: ReadingUnit, t: f64, base: Base) -> d1298::In
         meniscus: 0.0,
         cert_correction: 0.0,
         group: Group::Crude,
+        scale_ref: None,
     }
 }
 
@@ -431,6 +432,7 @@ fn calculator_matches_d1298_example_1_with_celsius_input() {
         cert_correction: 0.0,
         thermometer_correction: 0.0,
         glass_hydrometer: true,
+        scale_ref: None,
     })
     .unwrap();
     close("°API", r.api60, 31.955643312, 1e-7);
@@ -452,6 +454,7 @@ fn calculator_without_glass_correction_is_plain_11_1() {
         cert_correction: 0.0,
         thermometer_correction: 0.0,
         glass_hydrometer: false,
+        scale_ref: None,
     })
     .unwrap();
     // §11.1.7.2 ej. 2 a 0 kPa (la presión negativa del ejemplo se fuerza a 0).
@@ -539,6 +542,7 @@ fn certificate_corrections_add_to_reading_and_temperature() {
         cert_correction: 0.0,
         thermometer_correction: 0.0,
         glass_hydrometer: true,
+        scale_ref: None,
     };
     let reference = calculator::observed_to_base(&base).unwrap();
     let corrected = calculator::observed_to_base(&ObservedInput {
@@ -577,6 +581,7 @@ fn initial_and_final_temperatures_are_averaged_after_correction() {
         cert_correction: 0.0,
         thermometer_correction: 0.1,
         glass_hydrometer: true,
+        scale_ref: None,
     };
     let r = calculator::observed_to_base(&input).unwrap();
     close("t usada", r.t_used, 77.0, 1e-12);
@@ -610,6 +615,7 @@ fn averaged_temperature_is_recorded_to_one_decimal() {
         cert_correction: 0.0,
         thermometer_correction: 0.0,
         glass_hydrometer: true,
+        scale_ref: None,
     };
     let t_used = |t: f64, t2: Option<f64>, corr: f64| {
         calculator::observed_to_base(&ObservedInput {
@@ -674,6 +680,7 @@ fn base_density_entries_give_the_same_rho60() {
         cert_correction: 0.0,
         thermometer_correction: 0.0,
         glass_hydrometer: true,
+        scale_ref: None,
     })
     .unwrap();
     for (kind, x) in [
@@ -713,6 +720,7 @@ fn without_glass_hydrometer_keeps_its_steps() {
         cert_correction: 0.1,
         thermometer_correction: 0.0,
         glass_hydrometer: false,
+        scale_ref: None,
     };
     let r = calculator::observed_to_base(&input).unwrap();
     assert!(r.d1298.is_none());
@@ -730,6 +738,7 @@ fn without_glass_hydrometer_keeps_its_steps() {
     // Con vidrio hay pasos de D1298 y no los directos.
     let g = calculator::observed_to_base(&ObservedInput {
         glass_hydrometer: true,
+        scale_ref: None,
         ..input
     })
     .unwrap();
@@ -2947,4 +2956,29 @@ fn vcf_intermediates_11_1_6_1_and_11_1_7_1() {
             near(&format!("7.1 ej{ex} {name}"), got, want);
         }
     }
+}
+
+// ---------- ASTM D1298-24 §10.5, Ec. 10 ----------
+// La norma no trae un ejemplo numérico de la Ec. 10: se comprueba la ecuación tal como está
+// impresa y que entra antes del HYC.
+#[test]
+fn d1298_eq10_scale_reference() {
+    let mut i = d1298_input(858.29, ReadingUnit::KgM3, 25.0, Base::C15);
+    let plain = d1298::calculate(&i).unwrap();
+    // Escala a la misma temperatura de la base: no cambia nada.
+    i.scale_ref = Some(15.0);
+    let same = d1298::calculate(&i).unwrap();
+    assert_eq!(same.scale_corrected, Some(858.29));
+    assert_eq!(same.step5_kgm3_base, plain.step5_kgm3_base);
+    // Escala de 20 °C para reportar a 15 °C: 858,29 / (1 − (23e−6·5 − 2e−8·25)).
+    i.scale_ref = Some(20.0);
+    let s = d1298::calculate(&i).unwrap();
+    let want = 858.29 / (1.0 - (23e-6 * 5.0 - 2e-8 * 25.0));
+    assert!((s.scale_corrected.unwrap() - want).abs() < 1e-9);
+    assert_eq!(s.step1_kgm3, s.scale_corrected.unwrap());
+    assert!((s.step3_kgm3_hyc - want * s.step2_hyc).abs() < 1e-9);
+    // Solo con lecturas en kg/m³ y base métrica.
+    let mut api = d1298_input(33.2, ReadingUnit::Api, 77.0, Base::F60);
+    api.scale_ref = Some(20.0);
+    assert!(d1298::calculate(&api).is_err());
 }

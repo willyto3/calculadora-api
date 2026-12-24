@@ -92,8 +92,10 @@ pub fn hyc(t: f64, base: Base) -> f64 {
     }
 }
 
-/// Ec. 10: densidad para un hidrómetro calibrado a una temperatura `r` (°C) distinta de
-/// la de referencia `t_cal` (°C).
+/// Ec. 10 (§10.5): lectura de un hidrómetro cuya escala tiene como referencia `t_cal` (°C),
+/// llevada a la escala de referencia `r` (°C), la de la base. Se aplica a la lectura ya
+/// corregida por menisco y certificado, antes del HYC. El término cuadrático va como en la
+/// norma (restando dentro del corchete).
 pub fn calibration_temperature_correction(rho_t: f64, t_cal: f64, r: f64) -> f64 {
     let d = t_cal - r;
     rho_t / (1.0 - (23e-6 * d - 2e-8 * d * d))
@@ -114,12 +116,19 @@ pub struct Input {
     pub cert_correction: f64,
     /// Grupo de MPMS 11.1 para el paso a base.
     pub group: Group,
+    /// Temperatura de referencia de la escala del hidrómetro, °C, cuando no es la de la base
+    /// (§10.5, Ec. 10). Solo para lecturas en kg/m³ con base de 15 o 20 °C. `None`: la escala
+    /// es la de la base.
+    pub scale_ref: Option<f64>,
 }
 
 /// Resultado paso a paso de §10 (sin redondear).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Steps {
     pub corrected_reading: f64,
+    /// Con otra temperatura de referencia de la escala: la lectura llevada a la de la base
+    /// (Ec. 10), en kg/m³.
+    pub scale_corrected: Option<f64>,
     /// Paso 1: lectura en kg/m³.
     pub step1_kgm3: f64,
     /// Paso 2: HYC.
@@ -148,15 +157,23 @@ pub fn calculate(input: &Input) -> Result<Steps> {
     if !lect.is_finite() || (input.unit == ReadingUnit::Api && lect <= -131.5) {
         return Err(OutOfRange(RangeError::InvalidReading));
     }
+    let scale_corrected = match (input.scale_ref, input.unit, input.base.celsius()) {
+        (None, _, _) => None,
+        (Some(t_scale), ReadingUnit::KgM3, Some(base_c)) if t_scale.is_finite() => {
+            Some(calibration_temperature_correction(lect, t_scale, base_c))
+        }
+        _ => return Err(OutOfRange(RangeError::InvalidReading)),
+    };
     let rho = match input.unit {
         ReadingUnit::Api => api_to_kgm3(lect),
         ReadingUnit::RelativeDensity => dr_to_kgm3(lect),
-        ReadingUnit::KgM3 => lect,
+        ReadingUnit::KgM3 => scale_corrected.unwrap_or(lect),
     };
     let h = hyc(input.t, input.base);
     let rho_h = rho * h;
     let mut steps = Steps {
         corrected_reading: lect,
+        scale_corrected,
         step1_kgm3: rho,
         step2_hyc: h,
         step3_kgm3_hyc: rho_h,
