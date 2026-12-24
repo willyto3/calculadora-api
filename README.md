@@ -306,16 +306,22 @@ De lo leído en la tabla de aforo (TOV y agua libre) al GOV, GSV, TCV, NSV, volu
 en aire (NSW) o masa en vacío (NSM), en LT, MT o ST. Bases: 60 °F (bbl, °API o DR), 15 °C o 20 °C
 (m³, kg/m³). Corrección por la pared (CTSh, Ec. 2 y 3), que se puede omitir (§9.2.3.6): tanque
 aislado o no, temperatura de la tabla y material de la Tabla D.1 o un coeficiente propio. Techo
-flotante: ajuste escrito (FRA) o corrección por el peso del techo (FRC, Anexo C.2). El CTPL sale
+flotante: ajuste escrito (FRA), ajuste desde la °API de referencia de la tabla (Anexo C.1, solo
+60 °F: la °API observada sale de ρ60 × CTPL a la temperatura del tanque, a 0,1) o corrección por
+el peso del techo (FRC, Anexo C.2). Con «Buque» (§9.3, Ec. 4) no hay CTSh ni techo y se suma al
+TOV la corrección de trimado o escora, en volumen, leída de las tablas del buque. El CTPL sale
 de MPMS 11.1 a presión atmosférica y los factores de masa, de MPMS 11.5 con los decimales de la
 Tabla 6. Los volúmenes van en cadena sin redondear (§14.2); CTSh, CTPL y CSW entran a 5
 decimales y la temperatura de la pared al grado, mitad hacia arriba (§6.2). A 20 °C el peso y la
 masa salen del volumen llevado a 15 °C. Enlace: `base` (`60F`, `15C`, `20C`), `tov`, `fw`, `d`,
 `ud` (`api`, `dr`, `d15`, `d20`), `grupo`, `tl`, `sw`, `ctsh` (`si`, `no`), `aislado`, `ta`,
 `tref`, `mat` (`carbono`, `inox304`, `inox316`, `monel`, `otro`), `alfa` (10⁻⁶ por grado), `techo`
-(`no`, `fra`, `frc`), `fra`, `peso`, `masa` (`aire`, `vacio`) y `ton` (`lt`, `mt`, `st`). Pruebas
+(`no`, `fra`, `ref`, `frc`), `fra`, `apiref`, `bblapi`, `peso`, `masa` (`aire`, `vacio`), `ton`
+(`lt`, `mt`, `st`), `tipo` (`tierra`, `buque`) y `trim`. Pruebas
 (`crates/api_core/tests/mpms12_1_1_examples.rs`): el ejemplo A.3 completo, los casos del Anexo B y
-puntos de las Tablas B.1 y B.2, el Anexo C.2 y tres tanques comparados con `tank_12_1.py`. C.2
+puntos de las Tablas B.1 y B.2, los Anexos C.1 y C.2, el buque del ejemplo A.4 y tres tanques
+comparados con `tank_12_1.py`. A.4 imprime GOV 34 940,13 bbl pero su GSV sale de 34 940,03: con
+el GOV impreso, GSV = 34 471,58 bbl. C.2
 imprime 179 335,26 gal, pero con sus propios datos la cuenta da 179 342,57 gal (−4270,06 bbl): se
 prueba la cuenta correcta.
 
