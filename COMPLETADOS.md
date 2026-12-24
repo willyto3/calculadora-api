@@ -12,6 +12,7 @@ request o en el commit. Fechas de los commits (UTC).
 
 | Fecha | Qué quedó | Versión | Referencia |
 |---|---|---|---|
+| 24 dic | Núcleo: límites de control de los factores de medidor (API MPMS 13.2, Anexo C) por desviación estándar, por rango de las corridas y con gráfico XmR. Pasa el factor de Student del Anexo C; las Tablas C.4 a C.6 se comprobaron con los datos de la Tabla 3 fuera del repositorio. Sin pantalla todavía | 0.9.2 | PR 35 |
 | 24 dic | Núcleo: volumen base de un probador por extracción de agua (API MPMS 12.2.4): llenados, pasadas, CPS y CPL del agua, rango y BPV. Pasan los ejemplos 1 y 2 de §13. Sin pantalla todavía | 0.9.2 | PR 34 |
 | 24 dic | Medidor: prueba del medidor (MPMS 12.2 §9.5, §10.5 y §12) con probador de detectores internos, desplazador cautivo, doble pared o tanque y con medidor maestro; factor compuesto (CMF, CPL = 1), medidor compensado (CTL o CPL = 1) y lectura de hidrómetro en el tiquete. Pasan los tiquetes D.2, D.3 y D.4, las pruebas E.1, E.2 y E.4, y la E.3 en lo que la figura es coherente | 0.9.2 | PR 33 |
 | 24 dic | Núcleo con la norma de cada cálculo en un solo lugar: regla de redondeo por norma, cita (norma y sección) de cada resultado y de cada límite; Tanque y Medidor dicen qué límite de MPMS 11.1 se pasó y su sección | 0.9.2 | PR 32 |
