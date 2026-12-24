@@ -30,7 +30,7 @@ pub const SHOWN: usize = 5;
 
 pub const ITEMS: &[Item] = &[
     Item {
-        version: "0.9.3",
+        version: "0.9.2",
         place: Where::Web,
         screen: Some(Screen::Meter),
         text: [

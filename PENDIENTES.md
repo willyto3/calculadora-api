@@ -14,8 +14,7 @@ aprobación.
 
 - [ ] **Núcleo: redondeo por norma, citas y errores con su sección** (0.9.2). En su pull
       request, espera aprobación.
-- [ ] **Medidor: prueba del medidor, CMF, medidor compensado e hidrómetro** (0.9.3, sobre el
-      núcleo). Pasan D.2, D.3, D.4, E.1, E.2 y E.4; la E.3 solo en parte, porque la figura no es
+- [ ] **Medidor: prueba del medidor, CMF, medidor compensado e hidrómetro** (0.9.2). Pasan D.2, D.3, D.4, E.1, E.2 y E.4; la E.3 solo en parte, porque la figura no es
       coherente en el medidor. En su pull request, espera aprobación.
 - [ ] **Método continuo de 12.2** (cálculo en cada ciclo del computador de flujo): sin ejemplo
       comprobable en la norma; queda sin hacer.
