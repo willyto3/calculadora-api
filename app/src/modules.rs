@@ -1,0 +1,277 @@
+//! Calculadoras sencillas descritas por datos: cada una es una lista de campos (número, lista o
+//! elección) y una función que calcula bloques de renglones. Las usan las pantallas de MPMS
+//! 12.2.4, 13.2, 13.3, 17.9 y 17.4, que comparten la misma forma: un modo, unos datos y unas
+//! tablas de resultado. El cálculo está en `api_core`; aquí solo se leen los datos y se
+//! presentan los resultados redondeados como pide cada norma.
+
+use crate::conv::Row;
+use crate::form::{Screen, parse_num, url_decode};
+use crate::i18n::{Lang, n};
+use std::collections::BTreeMap;
+
+/// Texto en español, inglés y portugués.
+pub type T3 = [&'static str; 3];
+
+pub fn pick(lang: Lang, t: &T3) -> &'static str {
+    match lang {
+        Lang::Es => t[0],
+        Lang::En => t[1],
+        Lang::Pt => t[2],
+    }
+}
+
+/// Lo escrito en una de estas pantallas, campo por campo.
+#[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct ModForm {
+    pub vals: BTreeMap<String, String>,
+}
+
+impl ModForm {
+    pub fn get(&self, k: &str) -> &str {
+        self.vals.get(k).map(String::as_str).unwrap_or("")
+    }
+
+    pub fn set(&mut self, k: &str, v: String) {
+        self.vals.insert(k.to_string(), v);
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Kind {
+    /// Un número.
+    Num,
+    /// Varios números o renglones (un área de texto).
+    Area,
+    /// Una opción de la lista: clave y texto.
+    Choice(&'static [(&'static str, T3)]),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Field {
+    pub key: &'static str,
+    pub label: T3,
+    pub kind: Kind,
+    /// Vacío permitido (el cálculo pone su valor por defecto).
+    pub optional: bool,
+    pub hint: Option<T3>,
+    /// Solo se ve con estos valores del campo `modo`.
+    pub modes: &'static [&'static str],
+}
+
+/// Un bloque de resultados con su título.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Block {
+    pub title: String,
+    pub rows: Vec<Row>,
+    pub notes: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Problem {
+    /// Falta un dato: la clave del campo.
+    Missing(&'static str),
+    /// Un número que no se entiende: el texto escrito.
+    NotANumber(String),
+    /// Datos que no sirven: el mensaje.
+    Bad(String),
+}
+
+pub struct Spec {
+    pub screen: Screen,
+    pub title: T3,
+    pub intro: T3,
+    pub fields: &'static [Field],
+    pub compute: fn(&ModForm, Lang) -> Result<Vec<Block>, Problem>,
+    /// Norma y sección de lo calculado, según el modo.
+    pub cite: fn(&ModForm, Lang) -> String,
+    /// Valores iniciales (por ejemplo, el modo).
+    pub defaults: &'static [(&'static str, &'static str)],
+}
+
+impl Spec {
+    pub fn form(&self) -> ModForm {
+        let mut f = ModForm::default();
+        for (k, v) in self.defaults {
+            f.set(k, v.to_string());
+        }
+        f
+    }
+
+    /// Campos visibles con el modo elegido.
+    pub fn visible(&self, f: &ModForm) -> Vec<&'static Field> {
+        let mode = f.get("modo");
+        self.fields
+            .iter()
+            .filter(|x| x.modes.is_empty() || x.modes.contains(&mode))
+            .collect()
+    }
+
+    /// ¿Hay algo escrito en los campos de números del modo?
+    pub fn is_empty(&self, f: &ModForm) -> bool {
+        self.visible(f)
+            .iter()
+            .filter(|x| !matches!(x.kind, Kind::Choice(_)))
+            .all(|x| f.get(x.key).trim().is_empty())
+    }
+
+    pub fn label(&self, lang: Lang, key: &str) -> &'static str {
+        self.fields
+            .iter()
+            .find(|x| x.key == key)
+            .map(|x| pick(lang, &x.label))
+            .unwrap_or("")
+    }
+
+    /// Lee el enlace (`?pantalla=…&campo=valor`). Devuelve el formulario y los nombres de los
+    /// parámetros que no sirven.
+    pub fn parse_query(&self, query: &str) -> (ModForm, Vec<&'static str>) {
+        let mut f = self.form();
+        let mut problems = Vec::new();
+        for pair in query
+            .trim_start_matches('?')
+            .split('&')
+            .filter(|p| !p.is_empty())
+        {
+            let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+            let Some(key) = url_decode(k) else { continue };
+            let Some(field) = self.fields.iter().find(|x| x.key == key) else {
+                continue;
+            };
+            let v = url_decode(v)
+                .map(|v| v.trim().to_string())
+                .unwrap_or_default();
+            let ok = match field.kind {
+                Kind::Choice(opts) => opts.iter().any(|(k, _)| *k == v.to_lowercase()),
+                Kind::Num => parse_num(&v).is_some(),
+                Kind::Area => numbers(&v).is_ok(),
+            };
+            if ok {
+                let v = if matches!(field.kind, Kind::Choice(_)) {
+                    v.to_lowercase()
+                } else {
+                    v
+                };
+                f.set(field.key, v);
+            } else {
+                problems.push(field.key);
+            }
+        }
+        (f, problems)
+    }
+}
+
+/// Números separados por espacios, punto y coma o saltos de línea (la coma decimal vale).
+pub fn numbers(s: &str) -> Result<Vec<f64>, Problem> {
+    s.split(|c: char| c.is_whitespace() || c == ';')
+        .filter(|t| !t.is_empty())
+        .map(|t| parse_num(t).ok_or_else(|| Problem::NotANumber(t.to_string())))
+        .collect()
+}
+
+/// Renglones de números (uno por línea).
+pub fn lines(s: &str) -> Result<Vec<Vec<f64>>, Problem> {
+    s.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(numbers)
+        .collect()
+}
+
+/// Un número obligatorio u opcional (vacío = `None`).
+pub fn num(f: &ModForm, key: &'static str, required: bool) -> Result<Option<f64>, Problem> {
+    let s = f.get(key).trim();
+    if s.is_empty() {
+        return if required {
+            Err(Problem::Missing(key))
+        } else {
+            Ok(None)
+        };
+    }
+    parse_num(s)
+        .map(Some)
+        .ok_or_else(|| Problem::NotANumber(s.to_string()))
+}
+
+pub fn need(f: &ModForm, key: &'static str) -> Result<f64, Problem> {
+    Ok(num(f, key, true)?.unwrap_or(0.0))
+}
+
+/// Un renglón con el valor redondeado a `dec` decimales (ya redondeado por la norma) y el valor
+/// sin redondear con `raw_dec`.
+pub fn row(lang: Lang, unit: &str, x: f64, dec: usize, raw: f64, raw_dec: usize) -> Row {
+    Row {
+        unit: unit.to_string(),
+        rounded: n(lang, format!("{x:.dec$}")),
+        raw: n(lang, format!("{raw:.raw_dec$}")),
+    }
+}
+
+/// Un renglón de un conteo o de un dato sin redondeo propio.
+pub fn plain(unit: &str, text: String) -> Row {
+    Row {
+        unit: unit.to_string(),
+        rounded: text.clone(),
+        raw: text,
+    }
+}
+
+pub fn block(lang: Lang, title: &T3, rows: Vec<Row>) -> Block {
+    Block {
+        title: pick(lang, title).to_string(),
+        rows,
+        notes: Vec::new(),
+    }
+}
+
+/// La cita de la norma en el idioma de la pantalla: las secciones y los números no cambian.
+pub fn localize_cite(lang: Lang, s: &str) -> String {
+    let pairs: &[(&str, &str)] = match lang {
+        Lang::Es => return s.to_string(),
+        Lang::En => &[
+            (" y ", " and "),
+            ("Anexo", "Annex"),
+            ("Tabla", "Table"),
+            ("Ec.", "Eq."),
+            (" a ", " to "),
+        ],
+        Lang::Pt => &[(" y ", " e "), ("Tabla", "Tabela"), ("Ec.", "Eq.")],
+    };
+    pairs
+        .iter()
+        .fold(s.to_string(), |acc, (a, b)| acc.replace(a, b))
+}
+
+pub fn spec(s: Screen) -> Option<&'static Spec> {
+    SPECS.iter().copied().find(|x| x.screen == s)
+}
+
+pub static SPECS: &[&Spec] = &[&crate::prover::SPEC];
+
+#[cfg(test)]
+/// Enlaces con el ejemplo de cada norma y un valor que debe salir (para las pruebas y las
+/// capturas del CI).
+pub const EXAMPLES: &[(Screen, &str, Lang, &str)] = &[
+    (Screen::Prover, crate::prover::EJ1, Lang::Es, "20869,8200"),
+    (
+        Screen::Prover,
+        crate::prover::EJ2_BPV,
+        Lang::En,
+        "42389.1924",
+    ),
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn numbers_and_lines() {
+        assert_eq!(numbers("1,5 2;3\n4").unwrap(), vec![1.5, 2.0, 3.0, 4.0]);
+        assert_eq!(numbers("1 x"), Err(Problem::NotANumber("x".to_string())));
+        assert_eq!(
+            lines("1 2\n\n3 4").unwrap(),
+            vec![vec![1.0, 2.0], vec![3.0, 4.0]]
+        );
+    }
+}

@@ -15,7 +15,7 @@ volumen, API MPMS 12.1.1 para tanques y API MPMS 11.4.1, 11.3.3 y 11.3.4 para ag
 | Operación | Norma y sección |
 |---|---|
 | Lectura de hidrómetro de vidrio → base: certificado del termómetro (a la temperatura), menisco y certificado del hidrómetro (a la lectura), corrección del vidrio (HYC) | ASTM D1298-24 (API MPMS 9.1) §10.4, Ec. 2 a 9 |
-| Hidrómetro calibrado a otra temperatura (función, aún no en la interfaz) | ASTM D1298-24 Ec. 10 |
+| Hidrómetro calibrado a otra temperatura (campo de la escala en Gravedad API) | ASTM D1298-24 Ec. 10 |
 | Densidad observada → densidad a 60 °F (°API, DR 60/60 °F) | API MPMS 11.1-2004 §11.1.6.2 (Tipo 2) |
 | Densidad observada (°C) → densidad a 15 °C o 20 °C | API MPMS 11.1-2004 §11.1.7.2 (Tipo 2M) |
 | ρ60 → CTL, CPL, CTPL a t y P (base 60 °F) | API MPMS 11.1-2004 §11.1.6.1 (Tipo 1) |
@@ -27,6 +27,7 @@ volumen, API MPMS 12.1.1 para tanques y API MPMS 11.4.1, 11.3.3 y 11.3.4 para ag
 | Agua: densidad, CTL, CPL, CTPL y CTDW | API MPMS 11.4.1 (2018) §6 y Tabla 2 |
 | Etanol combustible desnaturalizado: CTL, CPL y CTPL | API MPMS 11.3.3 (2019) §4 y Anexo E |
 | Mezclas de gasolina y etanol: α y volumen en exceso, CTPL, escenario 4 | API MPMS 11.3.4 (2019) §5 y §6.5 |
+| Volumen base de probador por extracción de agua: llenados, CPS y CPL del agua, rango y BPV | API MPMS 12.2.4 (1997, R2022) §7 a §13 |
 
 Grupos: crudo (tablas A), productos refinados (tablas B, subgrupo por densidad), lubricantes
 (tablas D). El núcleo también acepta α60 dado (aplicaciones especiales, tablas C), aunque la
@@ -372,6 +373,14 @@ el MF promedio de los IMF (Ec. 20). El método continuo no está. Enlace: `base`
 (`crates/api_core/tests/mpms12_2_examples.rs`): el tiquete D.1 (titulado crudo, pero sus números
 salen con las tablas de productos y sin la corrección del vidrio, como anota la ficha), GSV
 discretos de la Tabla B.1 y la repetibilidad de las Tablas F.1 y F.2.
+
+**Probador** (`?pantalla=probador`): volumen base de un probador por extracción de agua con API
+MPMS 12.2.4 (1997, R2022), en in³, °F y psig. Modo `pasada`: los llenados de las medidas de
+prueba (`llenados`, un renglón por medida con BMV, SR, Ttm y CTDW), `gcm`, `tp`, `pp`, `gc`,
+`pared` (`simple`, `doble`), `id`, `wt` y `e` dan BMVa, CCTS y WD de cada llenado y WDz, CPSp,
+CPLp y WDzb. Modo `bpv`: los volúmenes aceptados (`volumenes`; `tipo=bi` suma ida y vuelta) dan
+el rango (§9.4), si está dentro de 0,020 % y el BPV en in³, galones y barriles. El CTDW es dato
+(MPMS 11.2.3). Pruebas: ejemplos 1 y 2 de §13 en el núcleo y en la pantalla.
 - 11.3.4 §5.3 imprime ρ15 = 779,358, el mismo valor que a 20 °C; con la Ec. 10 da 783,868.
 - 11.3.3 Anexo E imprime una vez el CPL como 1,00518 (es 1,005518) y «100000» por 10 000 gal.
 

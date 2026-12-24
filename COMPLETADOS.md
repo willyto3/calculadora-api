@@ -12,6 +12,7 @@ request o en el commit. Fechas de los commits (UTC).
 
 | Fecha | Qué quedó | Versión | Referencia |
 |---|---|---|---|
+| 24 dic | Calculadora 8, Probador: volumen base por extracción de agua (MPMS 12.2.4), pasada y BPV con repetibilidad; pasan los ejemplos 1 y 2 de §13 en la pantalla | 0.10.0 | PR 40 |
 | 24 dic | Barra de pestañas con botón «Más»: fijas Gravedad API, VCF y Densidad en línea, más la abierta; el resto en un menú con el nombre y la norma de cada una, que se usa con teclado | 0.9.3 | PR 39 |
 | 24 dic | Núcleo: fórmula de cuña para OBQ y ROB (API MPMS 17.4, Anexo C) y la simplificada (C.3). Pasan A.3.1 (132,12 bbl en cadena; la norma imprime 131,98 con redondeos intermedios) y C.3. Sin pantalla todavía | 0.9.2 | PR 38 |
 | 24 dic | Núcleo: factor de experiencia del buque (API MPMS 17.9) por el método primario (banda de ±0,30 %) y el alterno (Dixon al 90 %). Pasan los Anexos A, B y F. Sin pantalla todavía | 0.9.2 | PR 37 |

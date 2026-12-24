@@ -8,7 +8,9 @@ mod fluids;
 mod form;
 mod i18n;
 mod meter;
+mod modules;
 mod news;
+mod prover;
 mod steps;
 mod store;
 mod tank;
@@ -46,6 +48,7 @@ const CONV_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill=
 const TANK_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="7" ry="2.5"/><path d="M5 5v14c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V5"/><path d="M5 13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg>"#;
 const FLUIDS_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6.5L4.6 18.2A1.8 1.8 0 0 0 6.1 21h11.8a1.8 1.8 0 0 0 1.5-2.8L14 9.5V3"/><path d="M7.5 15h9"/></svg>"#;
 const METER_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h3"/><path d="M19 12h3"/><rect x="5" y="7" width="14" height="10" rx="2"/><path d="M9 12h2l1-2 1 4 1-2h1"/></svg>"#;
+const PROVER_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h14a4 4 0 0 1 0 8H3"/><path d="M3 5v16"/><path d="M8 13h6"/></svg>"#;
 const HOME_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>"#;
 const LINE_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4"/><path d="M17 12h4"/><circle cx="12" cy="12" r="5"/><path d="M12 12l2.5-2.5"/></svg>"#;
 /// Íconos del tema: pantalla (según el dispositivo), sol (claro) y luna (oscuro).
@@ -224,6 +227,8 @@ pub fn App() -> Element {
     let mut tank = use_signal(tank::TankForm::default);
     let mut fluids = use_signal(fluids::FluidsForm::default);
     let mut meter = use_signal(meter::MeterForm::default);
+    // Las pantallas descritas por datos, por la clave de cada una.
+    let mut mods = use_signal(std::collections::BTreeMap::<String, modules::ModForm>::new);
     // Datos que trae la dirección: `?tipo=…&valor=…` llena Gravedad API y
     // `?pantalla=vcf&d15=…&t=…` abre la pantalla VCF con sus datos.
     let mut link_problems = use_signal(Vec::<&'static str>::new);
@@ -239,6 +244,7 @@ pub fn App() -> Element {
             tank: &tank.read(),
             fluids: &fluids.read(),
             meter: &meter.read(),
+            modules: &mods.read(),
         });
         if restored() {
             document::eval(&store::js_write(&json));
@@ -270,6 +276,9 @@ pub fn App() -> Element {
         }
         if let Some(f) = s.meter {
             meter.set(f);
+        }
+        if let Some(f) = s.modules {
+            mods.set(f);
         }
         restored.set(true);
         // Los datos de un enlace mandan sobre lo guardado.
@@ -307,6 +316,13 @@ pub fn App() -> Element {
                 meter.set(f);
                 link_problems.set(problems);
                 open_linked(screen, Screen::Meter).await;
+            }
+            Ok(Some(s)) if modules::spec(s).is_some() => {
+                let spec = modules::spec(s).unwrap_or(&prover::SPEC);
+                let (f, problems) = spec.parse_query(&q);
+                mods.write().insert(s.key().to_string(), f);
+                link_problems.set(problems);
+                open_linked(screen, s).await;
             }
             Ok(Some(Screen::Vcf)) => {
                 let d = form::vcf_from_query(&q);
@@ -595,6 +611,7 @@ pub fn App() -> Element {
                 Screen::Tank => rsx! { TankScreen { tank, lang: l } },
                 Screen::Fluids => rsx! { FluidsScreen { fluids, lang: l } },
                 Screen::Meter => rsx! { MeterScreen { meter, lang: l } },
+                s => rsx! { ModuleScreen { mods, screen: s, lang: l } },
             }
         }
     }
@@ -1778,6 +1795,98 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
     }
 }
 
+/// Pantalla descrita por datos (`modules`): un modo, sus campos y sus bloques de resultado.
+#[component]
+fn ModuleScreen(
+    mods: Signal<std::collections::BTreeMap<String, modules::ModForm>>,
+    screen: Screen,
+    lang: Lang,
+) -> Element {
+    let Some(spec) = modules::spec(screen) else {
+        return rsx! {};
+    };
+    let key = screen.key();
+    let f = mods.read().get(key).cloned().unwrap_or_else(|| spec.form());
+    let empty = spec.is_empty(&f);
+    let result = (spec.compute)(&f, lang);
+    let fields = spec.visible(&f);
+    let set = move |k: &'static str, v: String| {
+        let mut mods = mods;
+        let mut m = mods.write();
+        m.entry(key.to_string())
+            .or_insert_with(|| spec.form())
+            .set(k, v);
+    };
+    rsx! {
+        div { class: "cols",
+            div { class: "col",
+                section { class: "card",
+                    h2 { id: "pantalla-titulo", tabindex: "-1", "{modules::pick(lang, &spec.title)}" }
+                    p { class: "hint", "{modules::pick(lang, &spec.intro)}" }
+                    for x in fields {
+                        label {
+                            "{modules::pick(lang, &x.label)}"
+                            match x.kind {
+                                modules::Kind::Choice(opts) => rsx! {
+                                    select {
+                                        value: "{f.get(x.key)}",
+                                        onchange: move |e| set(x.key, e.value()),
+                                        for (k, t) in opts.iter() {
+                                            option { value: *k, selected: *k == f.get(x.key), "{modules::pick(lang, t)}" }
+                                        }
+                                    }
+                                },
+                                modules::Kind::Area => rsx! {
+                                    textarea { rows: "4", inputmode: "decimal", value: "{f.get(x.key)}", oninput: move |e| set(x.key, e.value()) }
+                                },
+                                modules::Kind::Num => rsx! {
+                                    input { r#type: "text", inputmode: "decimal", value: "{f.get(x.key)}", oninput: move |e| set(x.key, e.value()) }
+                                },
+                            }
+                        }
+                        if let Some(h) = x.hint {
+                            p { class: "hint", "{modules::pick(lang, &h)}" }
+                        }
+                    }
+                }
+            }
+            div { class: "col", aria_live: "polite",
+                section { class: "card results tank-out",
+                    h2 { "{modules::pick(lang, &RESULT)}" }
+                    if empty {
+                        p { class: "hint", "{modules::pick(lang, &EMPTY)}" }
+                    } else {
+                        match &result {
+                            Ok(blocks) => rsx! {
+                                for b in blocks.iter() {
+                                    h3 { "{b.title}" }
+                                    ConvRows { lang, rows: b.rows.clone(), head: Some(modules::pick(lang, &REPORTED)) }
+                                    for note in b.notes.iter() {
+                                        p { class: "hint", "{note}" }
+                                    }
+                                }
+                                p { class: "cite", "{modules::localize_cite(lang, &(spec.cite)(&f, lang))}" }
+                            },
+                            Err(modules::Problem::Missing(k)) => rsx! { p { class: "hint", "{modules::pick(lang, &MISSING)}: {spec.label(lang, k)}." } },
+                            Err(modules::Problem::NotANumber(s)) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
+                            Err(modules::Problem::Bad(m)) => rsx! { p { class: "error", "{m}" } },
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+const EMPTY: modules::T3 = [
+    "Escribe los datos para ver el resultado.",
+    "Enter the data to see the result.",
+    "Escreva os dados para ver o resultado.",
+];
+const MISSING: modules::T3 = ["Falta", "Missing", "Falta"];
+const RESULT: modules::T3 = ["Resultado", "Result", "Resultado"];
+const REPORTED: modules::T3 = ["Reportado", "Reported", "Reportado"];
+
 /// Pantalla 6, Agua y etanol (MPMS 11.4.1, 11.3.3 y 11.3.4): tres modos en una pantalla.
 #[component]
 fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
@@ -2726,6 +2835,7 @@ fn screen_icon(s: Screen) -> &'static str {
         Screen::Tank => TANK_ICON,
         Screen::Fluids => FLUIDS_ICON,
         Screen::Meter => METER_ICON,
+        Screen::Prover => PROVER_ICON,
     }
 }
 
@@ -2740,6 +2850,7 @@ fn screen_name(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Tank => t.nav_tank,
         Screen::Fluids => t.nav_fluids,
         Screen::Meter => t.nav_meter,
+        Screen::Prover => t.nav_prover,
     }
 }
 
@@ -2752,6 +2863,7 @@ fn screen_norm(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Tank => "API MPMS 12.1.1",
         Screen::Fluids => t.header_fluids,
         Screen::Meter => "API MPMS 12.2",
+        Screen::Prover => "API MPMS 12.2.4",
     }
 }
 
@@ -2766,6 +2878,7 @@ fn screen_desc(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Tank => t.home_tank,
         Screen::Fluids => t.home_fluids,
         Screen::Meter => t.home_meter,
+        Screen::Prover => t.home_prover,
     }
 }
 
@@ -3852,6 +3965,33 @@ mod tests {
         let html = dioxus_ssr::render(&dom);
         assert!(html.contains("Agua y etanol"));
         assert!(html.contains("Tiquete de medidor"));
+    }
+
+    /// Pantallas descritas por datos: cada una se dibuja con el ejemplo de su norma calculado.
+    #[test]
+    fn module_screens_show_their_examples() {
+        #[component]
+        fn One(screen: Screen, query: String, lang: Lang) -> Element {
+            let spec = modules::spec(screen).unwrap();
+            let (f, _) = spec.parse_query(&query);
+            let mut m = std::collections::BTreeMap::new();
+            m.insert(screen.key().to_string(), f);
+            let mods = use_signal(|| m);
+            rsx! { ModuleScreen { mods, screen, lang } }
+        }
+        for (screen, query, lang, want) in modules::EXAMPLES {
+            let mut dom = VirtualDom::new_with_props(
+                One,
+                OneProps {
+                    screen: *screen,
+                    query: query.to_string(),
+                    lang: *lang,
+                },
+            );
+            dom.rebuild_in_place();
+            let html = dioxus_ssr::render(&dom);
+            assert!(html.contains(want), "{screen:?} {lang:?}: falta «{want}»");
+        }
     }
 
     /// Medidor con el ejemplo D.1 y la Tabla F.2 de MPMS 12.2, en tres idiomas.

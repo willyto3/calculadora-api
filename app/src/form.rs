@@ -234,6 +234,8 @@ pub enum Screen {
     Fluids,
     /// Tiquete de medidor y repetibilidad de la prueba (MPMS 12.2).
     Meter,
+    /// Volumen base del probador por extracción de agua (MPMS 12.2.4).
+    Prover,
 }
 
 /// Calculadoras activas en la app de Android. Para activar otra, basta con agregarla aquí; las
@@ -271,7 +273,7 @@ impl Screen {
     }
 
     /// Las calculadoras, en el orden de las pestañas y de las tarjetas del inicio.
-    pub const ALL: [Screen; 7] = [
+    pub const ALL: [Screen; 8] = [
         Screen::Api,
         Screen::Vcf,
         Screen::Line,
@@ -279,6 +281,7 @@ impl Screen {
         Screen::Tank,
         Screen::Fluids,
         Screen::Meter,
+        Screen::Prover,
     ];
 
     pub fn key(self) -> &'static str {
@@ -291,6 +294,7 @@ impl Screen {
             Screen::Tank => "tanque",
             Screen::Fluids => "agua-etanol",
             Screen::Meter => "medidor",
+            Screen::Prover => "probador",
         }
     }
 

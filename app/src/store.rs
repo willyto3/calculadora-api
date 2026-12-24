@@ -11,9 +11,11 @@ use crate::conv::ConvForm;
 use crate::fluids::FluidsForm;
 use crate::form::{LineForm, ObservedForm, VcfForm};
 use crate::meter::MeterForm;
+use crate::modules::ModForm;
 use crate::tank::TankForm;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
+use std::collections::BTreeMap;
 
 /// Clave en `sessionStorage`. Si un día cambia el formato sin poder leer el anterior, se cambia
 /// el número y lo viejo se ignora.
@@ -29,6 +31,8 @@ pub struct Saved {
     pub tank: Option<TankForm>,
     pub fluids: Option<FluidsForm>,
     pub meter: Option<MeterForm>,
+    /// Pantallas descritas por datos (`modules`), por la clave de cada pantalla.
+    pub modules: Option<BTreeMap<String, ModForm>>,
 }
 
 /// Vista de los siete formularios para guardarlos.
@@ -40,6 +44,7 @@ pub struct Forms<'a> {
     pub tank: &'a TankForm,
     pub fluids: &'a FluidsForm,
     pub meter: &'a MeterForm,
+    pub modules: &'a BTreeMap<String, ModForm>,
 }
 
 fn field<T: DeserializeOwned>(m: &Map<String, Value>, k: &str) -> Option<T> {
@@ -59,6 +64,7 @@ pub fn load(json: &str) -> Saved {
         tank: field(&m, "tanque"),
         fluids: field(&m, "agua-etanol"),
         meter: field(&m, "medidor"),
+        modules: field(&m, "modulos"),
     }
 }
 
@@ -77,6 +83,7 @@ pub fn dump(f: &Forms) -> String {
     put("tanque", serde_json::to_value(f.tank));
     put("agua-etanol", serde_json::to_value(f.fluids));
     put("medidor", serde_json::to_value(f.meter));
+    put("modulos", serde_json::to_value(f.modules));
     Value::Object(m).to_string()
 }
 
@@ -142,6 +149,7 @@ mod tests {
             tank: &tank,
             fluids: &fluids,
             meter: &meter,
+            modules: &Default::default(),
         });
         let s = load(&json);
         assert_eq!(s.api.as_ref(), Some(&api));

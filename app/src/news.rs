@@ -30,6 +30,16 @@ pub const SHOWN: usize = 5;
 
 pub const ITEMS: &[Item] = &[
     Item {
+        version: "0.10.0",
+        place: Where::Web,
+        screen: Some(Screen::Prover),
+        text: [
+            "Calculadora nueva, Probador: volumen base de un probador por extracción de agua (MPMS 12.2.4), con cada llenado, la pasada, la repetibilidad y el BPV.",
+            "New calculator, Prover: base prover volume by waterdraw (MPMS 12.2.4), with each fill, the pass, repeatability and the BPV.",
+            "Calculadora nova, Provador: volume base de um provador por extração de água (MPMS 12.2.4), com cada enchimento, a passagem, a repetibilidade e o BPV.",
+        ],
+    },
+    Item {
         version: "0.9.3",
         place: Where::Web,
         screen: None,
