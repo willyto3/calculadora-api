@@ -260,7 +260,11 @@ jobs:
         run: node tools/medir_compacto.mjs http://localhost:8080/ dist/web/capturas https://willyto3.github.io/calculadora-api/ || true
       # Tamaño del WASM y tiempo de carga con red lenta (informativo, no falla).
       - name: Medir la carga con red lenta
-        run: node tools/medir_carga.mjs dist/web/public || true
+        run: node tools/medir_carga.mjs dist/web/public | tee dist/web/capturas/carga.txt || true
+      # Accesibilidad (axe, teclado, zoom 200 %, movimiento reducido) y Lighthouse, de la compilada
+      # y de la publicada (informativo, no falla; el resultado queda en accesibilidad.txt).
+      - name: Medir accesibilidad y velocidad
+        run: node tools/medir_accesibilidad.mjs dist/web/public dist/web/capturas https://willyto3.github.io/calculadora-api/ || true
       # En un pull request, las capturas quedan también en la rama pruebas-capturas (se
       # reemplaza en cada corrida), para revisarlas sin bajar los artefactos.
       - name: Publicar las capturas del pull request
