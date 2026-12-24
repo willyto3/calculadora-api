@@ -110,3 +110,23 @@ fn tables_f1_f2_repeatability() {
     assert_eq!(meter_factor_from_imf(&imf).unwrap(), 0.9933);
     assert!(repeatability(&[1.0]).is_err());
 }
+
+#[test]
+fn results_carry_their_norm_and_section() {
+    use api_core::norm::Cited;
+    let r = ticket(&d1()).unwrap();
+    assert_eq!(
+        r.cite().to_string(),
+        "API MPMS 12.2 (2021) §10, Ec. 13 y 17"
+    );
+    let f2 = repeatability(&[0.99321, 0.99343]).unwrap();
+    assert_eq!(f2.cite().section, "§12.3");
+    // Un límite de MPMS 11.1 sale con su sección.
+    let mut hot = d1();
+    hot.t = 200.0;
+    let e = ticket(&hot).unwrap_err();
+    assert_eq!(
+        e.cite().unwrap().to_string(),
+        "API MPMS 11.1-2004 §11.1.6.1 paso 1"
+    );
+}

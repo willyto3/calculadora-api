@@ -15,6 +15,9 @@
 //! - API MPMS 11.3.3 (2019): etanol combustible desnaturalizado ([`mpms11_3_3`]).
 //! - API MPMS 11.3.4 (2019): mezclas de gasolina y etanol, escenario 4 ([`mpms11_3_4`]).
 //!
+//! [`norm`] reúne el nombre y la edición de cada norma, su regla de redondeo y la cita (norma y
+//! sección) de cada resultado y de cada error de rango.
+//!
 //! [`conversions`] cambia unidades (§11.1.5.1) y pasa temperaturas a IPTS-68 (§11.1.5.3).
 //!
 //! [`calculator`] reúne ambos en las dos operaciones que usa la interfaz.
@@ -29,6 +32,7 @@ pub mod mpms11_4_1;
 pub mod mpms11_5;
 pub mod mpms12_1_1;
 pub mod mpms12_2;
+pub mod norm;
 pub mod zones;
 
 pub use mpms11_1::{Group, OutOfRange, PressureUnit, RangeError};

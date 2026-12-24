@@ -5,19 +5,22 @@ que no urge están en [MEJORAS-FUTURAS.md](MEJORAS-FUTURAS.md); lo cerrado, en
 [COMPLETADOS.md](COMPLETADOS.md).
 
 **Decisión pendiente** significa que no se toca hasta que Willy decida. Estado al 24 de diciembre
-de 2026, versión 0.8.5 publicada. Los pull request abiertos esperan su aprobación.
+de 2026, versión 0.9.1 publicada (PR 29, 30 y 31 unidos). Los pull request abiertos esperan su
+aprobación.
 
 ---
 
 ## Siguiente
 
-- [ ] **Buque y FRA desde la °API de referencia** (MPMS 12.1.1 §9.3 y Anexo C.1, ejemplos A.4 y
-      C.1). En su pull request (0.8.6), espera aprobación.
-- [ ] **Calculadora 7, Medidor** (MPMS 12.2: tiquete y repetibilidad, ejemplos D.1, B.1, F.1 y
-      F.2). En su pull request (0.9.0), después del de buque; espera aprobación.
-- [ ] **Hidrómetro con la escala a otra temperatura** (ASTM D1298-24 Ec. 10) y reporte de D4052
-      a 4 cifras significativas. En su pull request (0.9.1), después del de Medidor; espera
-      aprobación.
+- [ ] **Núcleo: redondeo por norma, citas y errores con su sección** (0.9.2). En su pull
+      request, espera aprobación.
+- [ ] **Medidor: ejemplos D.2 a D.4 y E.1 a E.4 de 12.2** (densímetro con DMF, CMF, medidor
+      compensado y prueba con probador: CTS, CPS e IMF). Los valores se leyeron de las figuras
+      del PDF; van en pull requests propios.
+- [ ] **Módulos de MEJORAS-FUTURAS.md con ejemplos en la biblioteca** (12.2.4, 13.2, 13.3, 17.9
+      y 17.4), un pull request por módulo.
+- [ ] **Barra de pestañas para más de siete calculadoras** · **decisión pendiente**: propuesta en
+      docs/decisiones.md («Por decidir»).
 - [ ] **GLP y LGN** (MPMS 11.2.2, 11.2.4 y 11.2.5), al final de la lista. 11.2.4 necesita su Tabla 2
       entera y 11.2.5 su Tabla 1 entera: no se publican hasta aclarar la licencia con API. 11.2.2 usa
       solo las constantes de sus ecuaciones.

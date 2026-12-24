@@ -19,7 +19,12 @@
 use crate::calculator::{self, BaseKind, LineInput, TempUnit, VcfInput};
 use crate::d1298::{Base, ReadingUnit};
 use crate::mpms11_1::{self, Group, OutOfRange, PressureUnit, RangeError, Result};
-use crate::mpms11_5::round_half_up;
+use crate::norm::{Cite, Cited, Norm};
+
+/// Redondeo de MPMS 12.2 (§6.2.2): la mitad sube.
+fn round_half_up(x: f64, inc: f64) -> f64 {
+    Norm::Mpms12_2.round(x, inc)
+}
 
 /// De dónde sale la densidad del tiquete.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -214,4 +219,16 @@ pub fn repeatability(values: &[f64]) -> Result<Repeatability> {
 /// decimales (Tabla 7).
 pub fn meter_factor_from_imf(imf: &[f64]) -> Result<f64> {
     Ok(round_half_up(repeatability(imf)?.mean, 1e-4))
+}
+
+impl Cited for TicketResult {
+    fn cite(&self) -> Cite {
+        Norm::Mpms12_2.at("§10, Ec. 13 y 17")
+    }
+}
+
+impl Cited for Repeatability {
+    fn cite(&self) -> Cite {
+        Norm::Mpms12_2.at("§12.3")
+    }
 }

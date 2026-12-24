@@ -95,8 +95,9 @@ pub enum TankProblem {
     Missing(&'static str),
     /// El texto no es un número.
     NotANumber(String),
-    /// La norma no define el caso (densidad fuera del grupo, temperatura fuera de rango…).
-    Invalid,
+    /// La norma no define el caso (densidad fuera del grupo, temperatura fuera de rango…), con
+    /// el límite que se pasó y su sección.
+    Invalid(api_core::OutOfRange),
     /// Agua libre mayor que el TOV, valores negativos o S&W de 100 % o más.
     BadVolumes,
 }
@@ -329,7 +330,7 @@ impl TankForm {
         {
             return Err(TankProblem::BadVolumes);
         }
-        t12::tank(&input).map_err(|_| TankProblem::Invalid)
+        t12::tank(&input).map_err(TankProblem::Invalid)
     }
 }
 
@@ -1442,7 +1443,7 @@ mod tests {
         let (f, _) = tank_from_query("?tov=100&fw=200&d=30&tl=70&ctsh=no");
         assert_eq!(f.compute().err(), Some(TankProblem::BadVolumes));
         let (f, _) = tank_from_query("?tov=100&d=300&tl=70&ctsh=no");
-        assert_eq!(f.compute().err(), Some(TankProblem::Invalid));
+        assert!(matches!(f.compute().err(), Some(TankProblem::Invalid(_))));
         // Base de 15 °C con kg/m³: tabla 54A; con 20 °C, 60A. La unidad de densidad sigue a la base.
         let (f, p) = tank_from_query("?base=15C&tov=5000&d=856&ud=api&tl=31.3&aislado=si&ton=mt");
         assert!(p.is_empty());
