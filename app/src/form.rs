@@ -247,6 +247,29 @@ impl Screen {
         self == Screen::Home || !android || ANDROID_ACTIVE.contains(&self)
     }
 
+    /// Pestañas que siempre se ven en pantalla ancha (decisión de Willy, 24 dic). Las demás van en
+    /// el menú «Más», salvo la que esté abierta, que se ve como pestaña después de estas.
+    pub const FIXED: [Screen; 3] = [Screen::Api, Screen::Vcf, Screen::Line];
+
+    /// Pestañas a la vista y calculadoras del menú «Más», en el orden de `ALL`.
+    pub fn tabs(current: Screen) -> (Vec<Screen>, Vec<Screen>) {
+        let current = if current == Screen::Home {
+            Screen::Api
+        } else {
+            current
+        };
+        let mut shown: Vec<Screen> = Self::FIXED.to_vec();
+        if !shown.contains(&current) {
+            shown.push(current);
+        }
+        let more = Self::ALL
+            .iter()
+            .copied()
+            .filter(|s| !shown.contains(s))
+            .collect();
+        (shown, more)
+    }
+
     /// Las calculadoras, en el orden de las pestañas y de las tarjetas del inicio.
     pub const ALL: [Screen; 7] = [
         Screen::Api,
@@ -1054,6 +1077,18 @@ pub fn line_from_query(query: &str) -> LineLinkData {
 #[cfg(test)]
 #[allow(clippy::excessive_precision)]
 mod tests {
+    #[test]
+    fn tabs_keep_three_fixed_and_the_open_one() {
+        let (shown, more) = Screen::tabs(Screen::Home);
+        assert_eq!(shown, Screen::FIXED.to_vec());
+        assert_eq!(shown.len() + more.len(), Screen::ALL.len());
+        let (shown, more) = Screen::tabs(Screen::Meter);
+        assert_eq!(shown.last(), Some(&Screen::Meter));
+        assert!(!more.contains(&Screen::Meter) && more.contains(&Screen::Tank));
+        let (shown, _) = Screen::tabs(Screen::Vcf);
+        assert_eq!(shown, Screen::FIXED.to_vec());
+    }
+
     #[test]
     fn four_significant_figures() {
         use super::fmt_sig4;

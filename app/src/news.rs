@@ -30,6 +30,16 @@ pub const SHOWN: usize = 5;
 
 pub const ITEMS: &[Item] = &[
     Item {
+        version: "0.9.3",
+        place: Where::Web,
+        screen: None,
+        text: [
+            "En pantalla ancha quedan a la vista Gravedad API, VCF y Densidad en línea, más la calculadora abierta; las demás están en el botón «Más».",
+            "On wide screens API Gravity, VCF and In-line density stay in view, plus the open calculator; the others are under the «More» button.",
+            "Em tela larga ficam à vista Gravidade API, VCF e Densidade em linha, mais a calculadora aberta; as outras estão no botão «Mais».",
+        ],
+    },
+    Item {
         version: "0.9.2",
         place: Where::Web,
         screen: Some(Screen::Meter),

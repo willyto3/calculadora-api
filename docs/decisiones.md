@@ -31,6 +31,7 @@ la decidió él en la conversación.
 
 | Fecha | Decisión | Motivo | Referencia |
 |---|---|---|---|
+| 2026-12-24 | Barra de pestañas en pantalla ancha: fijas Gravedad API, VCF y Densidad en línea, más la calculadora abierta; las demás en el menú «Más ▾», con el nombre y la norma de cada una. El menú se recorre con Tab, se cierra con Escape (el foco vuelve al botón), al elegir o con un clic fuera. En el teléfono no cambia nada: allí está el inicio | Con siete calculadoras la fila ya estaba llena y vienen cinco más | Decisión de Willy: «Únelos y usa «Más»» (24 dic) |
 | 2026-12-24 | API MPMS 17.4 en el núcleo, sin pantalla. Se calcula en cadena como pide §7, así que A.3.1 da 132,12 bbl y no los 131,98 que imprime la norma con redondeos intermedios; la prueba comprueba los dos. Redondeo de la mitad hacia arriba, supuesto | Pedido: módulos de MEJORAS-FUTURAS.md con ejemplos en la biblioteca | Decisión mía dentro de «continuas después con lo que más puedas» (Willy, 24 dic); se puede cambiar |
 | 2026-12-24 | API MPMS 17.9 en el núcleo, sin pantalla. Los valores críticos de Dixon al 90 % son los de la estadística de Dixon (Tabla F.1). Redondeo de la mitad hacia arriba (§6.2, nota) | Pedido: módulos de MEJORAS-FUTURAS.md con ejemplos en la biblioteca | Decisión mía dentro de «continuas después con lo que más puedas» (Willy, 24 dic); se puede cambiar |
 | 2026-12-24 | API MPMS 13.3 en el núcleo, sin pantalla. D(n) del Anexo E son las constantes d2 de los gráficos de control. Redondeo de la mitad hacia arriba, supuesto | Pedido: módulos de MEJORAS-FUTURAS.md con ejemplos en la biblioteca | Decisión mía dentro de «continuas después con lo que más puedas» (Willy, 24 dic); se puede cambiar |
@@ -77,13 +78,6 @@ la decidió él en la conversación.
 
 ## Por decidir
 
-- **Pestañas con más de siete calculadoras.** Con siete ya llenan los 1056 px del ancho útil
-  (en español sobran unos 10 px). Propuesta: dejar fijas las tres más usadas (Gravedad API, VCF y
-  Densidad en línea) más la abierta, y llevar el resto a un botón «Más ▾» al final de la fila,
-  que abre una lista con el nombre y la norma de cada una (como las tarjetas del inicio). No suma
-  alto, aguanta cualquier número de calculadoras y en el teléfono no cambia nada (allí está el
-  inicio). Alternativa: agrupar por capítulo (Densidad y VCF · Cantidades · Otros fluidos) con un
-  menú por grupo.
 - **Qué agregar a Densidad en línea:** botón para enviar el resultado al VCF, comprobación de dos
   determinaciones (D4052: dentro de 0,0002 g/mL) o nada.
 - **Licencia de las normas antes de publicar en Play:** ninguna norma revisada trae excepción para

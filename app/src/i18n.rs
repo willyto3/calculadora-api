@@ -120,6 +120,8 @@ pub struct Tr {
     pub link_problem: &'static str,
     /// Barra de navegación entre calculadoras.
     pub nav_aria: &'static str,
+    /// Botón del menú con las demás calculadoras.
+    pub nav_more: &'static str,
     pub nav_api: &'static str,
     pub nav_vcf: &'static str,
     /// Pantalla VCF.
@@ -329,6 +331,7 @@ pub static ES: Tr = Tr {
     notes_scope: "Fuera de alcance: GLP y LGN (MPMS 11.2.4), el cálculo de la cuña o la escora de un buque desde los calados (MPMS 12.1.1 toma la corrección ya leída de sus tablas), el método continuo de MPMS 12.2, y los escenarios 1 a 3 de mezclas de gasolina y etanol (MPMS 11.3.4); la calculadora de mezclas trae el escenario 4. Los tipos 3 y 3M de MPMS 11.1 están en Densidad en línea, con la condición del medidor. Los rangos de MPMS 11.1 son −50 a 150 °C, 0 a 1500 psig y −10 a 100 °API (crudo).",
     rd: "DR",
     nav_aria: "Calculadoras",
+    nav_more: "Más",
     nav_api: "Gravedad API",
     nav_vcf: "Volumen (VCF)",
     base_kind: "Densidad base",
@@ -490,6 +493,7 @@ pub static EN: Tr = Tr {
     notes_scope: "Out of scope: LPG and NGL (MPMS 11.2.4), computing a vessel's wedge or list from its drafts (MPMS 12.1.1 takes the correction already read from its tables), the MPMS 12.2 continuous method, and gasoline-ethanol blend scenarios 1 to 3 (MPMS 11.3.4); the blend calculator covers scenario 4. MPMS 11.1 types 3 and 3M are in In-line density, with the meter condition. MPMS 11.1 ranges are −50 to 150 °C, 0 to 1500 psig and −10 to 100 °API (crude oil).",
     rd: "RD",
     nav_aria: "Calculators",
+    nav_more: "More",
     nav_api: "API gravity",
     nav_vcf: "Volume (VCF)",
     base_kind: "Base density",
@@ -651,6 +655,7 @@ pub static PT: Tr = Tr {
     notes_scope: "Fora do escopo: GLP e LGN (MPMS 11.2.4), o cálculo da cunha ou da banda de um navio a partir dos calados (a MPMS 12.1.1 toma a correção já lida das suas tabelas), o método contínuo da MPMS 12.2, e os cenários 1 a 3 de misturas de gasolina e etanol (MPMS 11.3.4); a calculadora de misturas traz o cenário 4. Os tipos 3 e 3M da MPMS 11.1 estão em Densidade em linha, com a condição do medidor. As faixas da MPMS 11.1 são −50 a 150 °C, 0 a 1500 psig e −10 a 100 °API (petróleo bruto).",
     rd: "DR",
     nav_aria: "Calculadoras",
+    nav_more: "Mais",
     nav_api: "Gravidade API",
     nav_vcf: "Volume (VCF)",
     base_kind: "Densidade base",
