@@ -224,6 +224,24 @@ pub fn block(lang: Lang, title: &T3, rows: Vec<Row>) -> Block {
     }
 }
 
+/// La cita de la norma en el idioma de la pantalla: las secciones y los números no cambian.
+pub fn localize_cite(lang: Lang, s: &str) -> String {
+    let pairs: &[(&str, &str)] = match lang {
+        Lang::Es => return s.to_string(),
+        Lang::En => &[
+            (" y ", " and "),
+            ("Anexo", "Annex"),
+            ("Tabla", "Table"),
+            ("Ec.", "Eq."),
+            (" a ", " to "),
+        ],
+        Lang::Pt => &[(" y ", " e "), ("Tabla", "Tabela"), ("Ec.", "Eq.")],
+    };
+    pairs
+        .iter()
+        .fold(s.to_string(), |acc, (a, b)| acc.replace(a, b))
+}
+
 pub fn spec(s: Screen) -> Option<&'static Spec> {
     SPECS.iter().copied().find(|x| x.screen == s)
 }
