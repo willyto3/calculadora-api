@@ -398,14 +398,14 @@ p.error {
 .mod-tab.on { color: var(--text); border-bottom-color: var(--accent); }
 .mod-tab:focus-visible { outline-offset: -2px; }
 .mod-icon svg { display: block; }
-/* Menú «Más»: las calculadoras que no son pestaña fija. Se abre debajo del botón, por encima
-   del contenido; la capa transparente cierra el menú con un clic fuera. */
+/* Menú «Más»: las calculadoras que no son pestaña fija. Se abre debajo del botón, alineado a su
+   borde derecho para que no se salga de la ventana, por encima del contenido; la capa transparente cierra el menú con un clic fuera. */
 .more-wrap { position: relative; display: flex; }
 .more-caret { font-size: 0.75rem; }
 .more-btn.open { color: var(--text); background: var(--hover); }
 .more-shade { position: fixed; inset: 0; z-index: 31; }
 .more-menu {
-  position: absolute; top: 100%; inset-inline-start: 0; z-index: 32; min-width: 240px;
+  position: absolute; top: 100%; inset-inline-end: 0; z-index: 32; min-width: 240px;
   display: flex; flex-direction: column; padding: var(--space-1);
   background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-control);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
