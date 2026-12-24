@@ -1,7 +1,8 @@
 //! Pantalla 5, Tanque: cantidades estáticas en un tanque cilíndrico vertical en tierra con
 //! API MPMS 12.1.1 (2019). De lo leído en la tabla de aforo (TOV y agua libre) al volumen
 //! bruto y neto a la base (GSV y NSV) y al peso o la masa neta, con el CTPL de MPMS 11.1 y
-//! los factores de MPMS 11.5. Los buques (trimado y escora, sin CTSh) quedan para después.
+//! los factores de MPMS 11.5. También la cisterna de un buque (§9.3): sin CTSh ni techo, con
+//! la corrección de trimado o escora (Ec. 4).
 
 use crate::conv::Row;
 use crate::form::{group_from_key, parse_num, url_decode};
@@ -20,7 +21,11 @@ use api_core::mpms12_1_1::{
 pub struct TankForm {
     /// `60F`, `15C` o `20C`.
     pub base: String,
+    /// `tierra` (tanque en tierra) o `buque` (cisterna de buque, §9.3).
+    pub kind: String,
     pub tov: String,
+    /// Buque: corrección de trimado o escora en volumen, con su signo.
+    pub trim: String,
     pub fw: String,
     /// Densidad a la base y su unidad: `api` o `dr` con 60 °F; `d15` o `d20` con base métrica.
     pub d: String,
@@ -40,9 +45,12 @@ pub struct TankForm {
     pub material: String,
     /// Coeficiente propio, en 10⁻⁶ por grado de la base.
     pub alpha: String,
-    /// Techo flotante: `no`, `fra` (ajuste escrito) o `frc` (por el peso del techo).
+    /// Techo flotante: `no`, `fra` (ajuste escrito), `ref` (ajuste desde la °API de
+    /// referencia de la tabla, Anexo C.1) o `frc` (por el peso del techo).
     pub roof: String,
     pub fra: String,
+    pub api_ref: String,
+    pub bbl_api: String,
     pub roof_w: String,
     /// `aire` (peso, NSW) o `vacio` (masa, NSM).
     pub mass: String,
@@ -54,7 +62,9 @@ impl Default for TankForm {
     fn default() -> Self {
         Self {
             base: "60F".into(),
+            kind: "tierra".into(),
             tov: String::new(),
+            trim: String::new(),
             fw: String::new(),
             d: String::new(),
             d_unit: "api".into(),
@@ -69,6 +79,8 @@ impl Default for TankForm {
             alpha: String::new(),
             roof: "no".into(),
             fra: String::new(),
+            api_ref: String::new(),
+            bbl_api: String::new(),
             roof_w: String::new(),
             mass: "aire".into(),
             tons: "lt".into(),
@@ -189,8 +201,24 @@ impl TankForm {
         group_from_key(&self.group)
     }
 
+    /// Cisterna de buque (§9.3).
+    pub fn is_vessel(&self) -> bool {
+        self.kind == "buque"
+    }
+
+    /// En buques no hay CTSh (§9.2.3.7).
     pub fn shell_on(&self) -> bool {
-        self.ctsh != "no"
+        !self.is_vessel() && self.ctsh != "no"
+    }
+
+    /// Techo que se aplica: ninguno en buques, y el de la °API de referencia solo con 60 °F.
+    pub fn roof_key(&self) -> &str {
+        match self.roof.as_str() {
+            _ if self.is_vessel() => "no",
+            "ref" if self.base() != TankBase::F60 => "no",
+            k @ ("fra" | "ref" | "frc") => k,
+            _ => "no",
+        }
     }
 
     pub fn is_insulated(&self) -> bool {
@@ -228,6 +256,11 @@ impl TankForm {
             };
         let base = self.base();
         let tov = num(&self.tov, "tov", true)?.unwrap_or(0.0);
+        let trim = if self.is_vessel() {
+            num(&self.trim, "trim", false)?.unwrap_or(0.0)
+        } else {
+            0.0
+        };
         let fw = num(&self.fw, "fw", false)?.unwrap_or(0.0);
         let d = num(&self.d, "d", true)?.unwrap_or(0.0);
         let tl = num(&self.tl, "tl", true)?.unwrap_or(0.0);
@@ -252,8 +285,12 @@ impl TankForm {
         } else {
             None
         };
-        let roof = match self.roof.as_str() {
+        let roof = match self.roof_key() {
             "fra" => Roof::Adjustment(num(&self.fra, "fra", true)?.unwrap_or(0.0)),
+            "ref" => Roof::Reference {
+                api_ref: num(&self.api_ref, "api_ref", true)?.unwrap_or(0.0),
+                bbl_per_api: num(&self.bbl_api, "bbl_api", true)?.unwrap_or(0.0),
+            },
             "frc" => Roof::Weight(num(&self.roof_w, "roof_w", true)?.unwrap_or(0.0)),
             _ => Roof::None,
         };
@@ -265,7 +302,9 @@ impl TankForm {
         };
         let input = TankInput {
             base,
+            vessel: self.is_vessel(),
             tov,
+            trim,
             free_water: fw,
             density: d,
             density_kind,
@@ -277,11 +316,16 @@ impl TankForm {
             in_air: self.in_air(),
             tons: self.tons(),
         };
-        if tov < 0.0 || fw < 0.0 || fw > tov || !(0.0..100.0).contains(&sw) {
+        if tov < 0.0 || fw < 0.0 || fw > tov + trim || !(0.0..100.0).contains(&sw) {
             return Err(TankProblem::BadVolumes);
         }
         if let Roof::Weight(w) = roof
             && w < 0.0
+        {
+            return Err(TankProblem::BadVolumes);
+        }
+        if let Roof::Reference { bbl_per_api, .. } = roof
+            && bbl_per_api < 0.0
         {
             return Err(TankProblem::BadVolumes);
         }
@@ -330,18 +374,28 @@ pub fn volume_rows(lang: Lang, f: &TankForm, r: &TankResult) -> Vec<Row> {
     let base = f.base();
     let inc = base.volume_increment();
     let u = vol_unit(base);
-    let mut rows = vec![row(
+    let mut rows = Vec::new();
+    if f.is_vessel() {
+        rows.push(row(
+            lang,
+            &format!("{} ({u})", c.tov_trimmed),
+            r.tov_trimmed,
+            inc,
+            6,
+        ));
+    }
+    rows.push(row(
         lang,
         &format!("TOV − {} ({u})", c.fw_short),
         r.tov_less_fw,
         inc,
         6,
-    )];
+    ));
     if r.shell_t.is_some() {
         rows.push(row(lang, &format!("× CTSh ({u})"), r.after_ctsh, inc, 6));
     }
-    match f.roof.as_str() {
-        "fra" => rows.push(row(lang, &format!("FRA ({u})"), r.roof, inc, 6)),
+    match f.roof_key() {
+        "fra" | "ref" => rows.push(row(lang, &format!("FRA ({u})"), r.roof, inc, 6)),
         "frc" => rows.push(row(lang, &format!("FRC ({u})"), r.roof, inc, 6)),
         _ => {}
     }
@@ -459,14 +513,32 @@ pub fn tank_steps(lang: Lang, f: &TankForm, r: &TankResult) -> Vec<Step> {
     } else {
         txt(&f.fw)
     };
+    let tov_text = if f.is_vessel() {
+        let trim = if f.trim.trim().is_empty() {
+            "0".to_string()
+        } else {
+            txt(&f.trim)
+        };
+        s.push(step(
+            c.st_trim,
+            "MPMS 12.1.1 Ec. 4 (§9.3)",
+            format!("TOV = {} {vu}; {} = {trim} {vu}", txt(&f.tov), c.trim_short),
+            r.tov_trimmed,
+            6,
+            vu,
+        ));
+        num(r.tov_trimmed, 2)
+    } else {
+        txt(&f.tov)
+    };
     s.push(step(
         c.st_less_fw,
-        "MPMS 12.1.1 §9.2.2",
-        format!(
-            "TOV = {} {vu}; {} = {fw_text} {vu}",
-            txt(&f.tov),
-            c.fw_short
-        ),
+        if f.is_vessel() {
+            "MPMS 12.1.1 Ec. 4 (§9.3)"
+        } else {
+            "MPMS 12.1.1 §9.2.2"
+        },
+        format!("TOV = {tov_text} {vu}; {} = {fw_text} {vu}", c.fw_short),
         r.tov_less_fw,
         6,
         vu,
@@ -481,7 +553,7 @@ pub fn tank_steps(lang: Lang, f: &TankForm, r: &TankResult) -> Vec<Step> {
             vu,
         ));
     }
-    match f.roof.as_str() {
+    match f.roof_key() {
         "fra" => s.push(step(
             c.st_fra,
             "MPMS 12.1.1 §9.2.4 a)",
@@ -490,6 +562,36 @@ pub fn tank_steps(lang: Lang, f: &TankForm, r: &TankResult) -> Vec<Step> {
             6,
             vu,
         )),
+        "ref" => {
+            s.push(step(
+                c.st_api_obs,
+                "MPMS 12.1.1 Anexo C.1, paso 1; MPMS 11.1",
+                format!(
+                    "{} = {} kg/m³; {} = {} {tu}",
+                    c.rho_t_short,
+                    num(r.vcf.rho_tp, 4),
+                    c.tl_short,
+                    txt(&f.tl)
+                ),
+                r.roof_api_obs.unwrap_or(0.0),
+                1,
+                "°API",
+            ));
+            s.push(step(
+                c.st_fra_ref,
+                "MPMS 12.1.1 §9.2.4 a) y Anexo C.1, paso 2",
+                format!(
+                    "{} = {} °API; {} = {} {vu}",
+                    c.api_ref_short,
+                    txt(&f.api_ref),
+                    c.bbl_api_short,
+                    txt(&f.bbl_api)
+                ),
+                r.roof,
+                6,
+                vu,
+            ));
+        }
         "frc" => {
             let du = match base {
                 TankBase::F60 => "lb/gal",
@@ -519,7 +621,11 @@ pub fn tank_steps(lang: Lang, f: &TankForm, r: &TankResult) -> Vec<Step> {
     }
     s.push(step(
         c.st_gov,
-        "MPMS 12.1.1 Ec. 1 (§9.2)",
+        if f.is_vessel() {
+            "MPMS 12.1.1 Ec. 4 (§9.3)"
+        } else {
+            "MPMS 12.1.1 Ec. 1 (§9.2)"
+        },
         String::new(),
         r.gov,
         6,
@@ -628,6 +734,14 @@ pub fn tank_inputs(lang: Lang, f: &TankForm) -> Vec<(String, String)> {
             },
         ),
         (
+            c.kind.to_string(),
+            if f.is_vessel() {
+                c.kind_vessel.to_string()
+            } else {
+                c.kind_shore.to_string()
+            },
+        ),
+        (
             "TOV".to_string(),
             format!("{} {}", n(lang, f.tov.trim()), vol_unit(base)),
         ),
@@ -653,6 +767,12 @@ pub fn tank_inputs(lang: Lang, f: &TankForm) -> Vec<(String, String)> {
         ),
         ("S&W".to_string(), format!("{} %", n(lang, f.sw.trim()))),
     ];
+    if f.is_vessel() {
+        v.push((
+            c.trim_short.to_string(),
+            format!("{} {}", n(lang, f.trim.trim()), vol_unit(base)),
+        ));
+    }
     if f.shell_on() && !f.is_insulated() {
         v.push((
             "Ta".to_string(),
@@ -676,6 +796,26 @@ pub struct TankTexts {
     pub title: &'static str,
     pub hint: &'static str,
     pub cite: &'static str,
+    pub title_vessel: &'static str,
+    pub hint_vessel: &'static str,
+    pub cite_vessel: &'static str,
+    pub kind: &'static str,
+    pub kind_shore: &'static str,
+    pub kind_vessel: &'static str,
+    pub trim: &'static str,
+    pub trim_short: &'static str,
+    pub trim_hint: &'static str,
+    pub tov_trimmed: &'static str,
+    pub roof_ref: &'static str,
+    pub api_ref: &'static str,
+    pub api_ref_short: &'static str,
+    pub bbl_api: &'static str,
+    pub bbl_api_short: &'static str,
+    pub ref_hint: &'static str,
+    pub rho_t_short: &'static str,
+    pub st_trim: &'static str,
+    pub st_api_obs: &'static str,
+    pub st_fra_ref: &'static str,
     pub base: &'static str,
     pub group: &'static str,
     pub gauge_head: &'static str,
@@ -774,6 +914,8 @@ pub fn missing_name(lang: Lang, key: &str) -> &'static str {
         "ta" => c.ta,
         "alpha" => c.alpha,
         "fra" => c.fra,
+        "api_ref" => c.api_ref,
+        "bbl_api" => c.bbl_api,
         "roof_w" => c.roof_weight,
         _ => c.tref,
     }
@@ -783,6 +925,26 @@ static ES: TankTexts = TankTexts {
     title: "Tanque en tierra",
     hint: "Lleva lo leído en la tabla de aforo (TOV y agua libre) al volumen bruto y neto a la base y al peso o la masa, en un tanque cilíndrico vertical.",
     cite: "API MPMS 12.1.1 (2019), tanques en tierra, con el CTPL de API MPMS 11.1-2004 y los factores de API MPMS 11.5.",
+    title_vessel: "Cisterna de buque",
+    hint_vessel: "Lleva lo leído en la tabla de la cisterna (TOV, trimado o escora y agua libre) al volumen bruto y neto a la base y al peso o la masa. En buques no hay corrección por la pared ni techo.",
+    cite_vessel: "API MPMS 12.1.1 (2019) §9.3, cisternas de buque, con el CTPL de API MPMS 11.1-2004 y los factores de API MPMS 11.5.",
+    kind: "Medición en",
+    kind_shore: "Tanque en tierra",
+    kind_vessel: "Buque",
+    trim: "Corrección por trimado o escora, con su signo (opcional)",
+    trim_short: "Trimado o escora",
+    trim_hint: "En volumen, de las tablas del buque. Déjela vacía si ya corrigió el nivel antes de entrar a la tabla (§9.3, Ec. 4).",
+    tov_trimmed: "TOV con trimado o escora",
+    roof_ref: "Ajuste desde la °API de referencia",
+    api_ref: "°API observada de referencia de la tabla",
+    api_ref_short: "°API de referencia",
+    bbl_api: "Barriles por cada 1,0 °API",
+    bbl_api_short: "bbl por °API",
+    ref_hint: "La tabla de aforo descontó el techo con una °API observada de referencia: por cada °API por encima se restan esos barriles y por cada °API por debajo se suman (Anexo C.1). La °API observada sale de la densidad a la temperatura del tanque, a 0,1. Solo con base 60 °F.",
+    rho_t_short: "ρ a TL",
+    st_trim: "TOV más la corrección por trimado o escora",
+    st_api_obs: "°API observada a la temperatura del tanque, a 0,1",
+    st_fra_ref: "Ajuste del techo desde la °API de referencia (FRA)",
     base: "Base",
     group: "Grupo de producto",
     gauge_head: "Tabla de aforo",
@@ -867,6 +1029,26 @@ static EN: TankTexts = TankTexts {
     title: "Land tank",
     hint: "Takes the gauge table readings (TOV and free water) to gross and net standard volume and to weight or mass, in an upright cylindrical tank.",
     cite: "API MPMS 12.1.1 (2019), land tanks, with the CTPL from API MPMS 11.1-2004 and the factors from API MPMS 11.5.",
+    title_vessel: "Vessel cargo tank",
+    hint_vessel: "Takes the cargo tank table readings (TOV, trim or list and free water) to gross and net standard volume and to weight or mass. Vessels have no shell correction and no roof.",
+    cite_vessel: "API MPMS 12.1.1 (2019) §9.3, vessel cargo tanks, with the CTPL from API MPMS 11.1-2004 and the factors from API MPMS 11.5.",
+    kind: "Measured in",
+    kind_shore: "Land tank",
+    kind_vessel: "Vessel",
+    trim: "Trim or list correction, with its sign (optional)",
+    trim_short: "Trim or list",
+    trim_hint: "As a volume, from the vessel tables. Leave it empty if the level was already corrected before entering the table (§9.3, Eq. 4).",
+    tov_trimmed: "TOV with trim or list",
+    roof_ref: "Adjustment from the reference API",
+    api_ref: "Table reference observed API gravity",
+    api_ref_short: "Reference API",
+    bbl_api: "Barrels per 1.0 °API",
+    bbl_api_short: "bbl per °API",
+    ref_hint: "The gauge table deducted the roof at a reference observed API gravity: for each °API above it those barrels are subtracted, and for each °API below they are added (Annex C.1). The observed API comes from the density at tank temperature, to 0.1. 60 °F base only.",
+    rho_t_short: "ρ at TL",
+    st_trim: "TOV plus the trim or list correction",
+    st_api_obs: "Observed API gravity at tank temperature, to 0.1",
+    st_fra_ref: "Floating roof adjustment from the reference API (FRA)",
     base: "Base",
     group: "Product group",
     gauge_head: "Gauge table",
@@ -951,6 +1133,26 @@ static PT: TankTexts = TankTexts {
     title: "Tanque em terra",
     hint: "Leva o lido na tabela de arqueação (TOV e água livre) ao volume bruto e líquido na base e ao peso ou à massa, num tanque cilíndrico vertical.",
     cite: "API MPMS 12.1.1 (2019), tanques em terra, com o CTPL da API MPMS 11.1-2004 e os fatores da API MPMS 11.5.",
+    title_vessel: "Tanque de carga de navio",
+    hint_vessel: "Leva o lido na tabela do tanque (TOV, trim ou banda e água livre) ao volume bruto e líquido na base e ao peso ou à massa. Em navios não há correção pelo costado nem teto.",
+    cite_vessel: "API MPMS 12.1.1 (2019) §9.3, tanques de navio, com o CTPL da API MPMS 11.1-2004 e os fatores da API MPMS 11.5.",
+    kind: "Medição em",
+    kind_shore: "Tanque em terra",
+    kind_vessel: "Navio",
+    trim: "Correção de trim ou banda, com seu sinal (opcional)",
+    trim_short: "Trim ou banda",
+    trim_hint: "Em volume, das tabelas do navio. Deixe vazia se o nível já foi corrigido antes de entrar na tabela (§9.3, Eq. 4).",
+    tov_trimmed: "TOV com trim ou banda",
+    roof_ref: "Ajuste pela °API de referência",
+    api_ref: "°API observada de referência da tabela",
+    api_ref_short: "°API de referência",
+    bbl_api: "Barris por cada 1,0 °API",
+    bbl_api_short: "bbl por °API",
+    ref_hint: "A tabela de arqueação descontou o teto com uma °API observada de referência: para cada °API acima subtraem-se esses barris e para cada °API abaixo somam-se (Anexo C.1). A °API observada sai da densidade à temperatura do tanque, com 0,1. Só com base 60 °F.",
+    rho_t_short: "ρ a TL",
+    st_trim: "TOV mais a correção de trim ou banda",
+    st_api_obs: "°API observada à temperatura do tanque, com 0,1",
+    st_fra_ref: "Ajuste do teto pela °API de referência (FRA)",
     base: "Base",
     group: "Grupo de produto",
     gauge_head: "Tabela de arqueação",
@@ -1035,10 +1237,11 @@ static PT: TankTexts = TankTexts {
 /// `d`, `ud` (`api`, `dr`, `d15`, `d20`), `grupo`, `tl`, `sw`, `ctsh` (`si`, `no`),
 /// `aislado` (`si`, `no`), `ta`, `tref`, `mat` (`carbono`, `inox304`, `inox316`, `monel`,
 /// `otro`), `alfa`, `techo` (`no`, `fra`, `frc`), `fra`, `peso`, `masa` (`aire`, `vacio`) y
-/// `ton` (`lt`, `mt`, `st`). Un valor que no sirve se ignora y se reporta por su nombre.
-pub const TANK_LINK_PARAMS: [&str; 19] = [
-    "base", "tov", "fw", "d", "ud", "grupo", "tl", "sw", "ctsh", "aislado", "ta", "tref", "mat",
-    "alfa", "techo", "fra", "peso", "masa", "ton",
+/// `ton` (`lt`, `mt`, `st`). Con `tipo=buque` (cisterna de buque) también `trim`; con
+/// `techo=ref`, `apiref` y `bblapi`. Un valor que no sirve se ignora y se reporta por su nombre.
+pub const TANK_LINK_PARAMS: [&str; 23] = [
+    "base", "tipo", "tov", "trim", "fw", "d", "ud", "grupo", "tl", "sw", "ctsh", "aislado", "ta",
+    "tref", "mat", "alfa", "techo", "fra", "apiref", "bblapi", "peso", "masa", "ton",
 ];
 
 pub fn tank_from_query(query: &str) -> (TankForm, Vec<&'static str>) {
@@ -1063,7 +1266,8 @@ pub fn tank_from_query(query: &str) -> (TankForm, Vec<&'static str>) {
             "grupo" => Some(&["crudo", "producto", "lubricante"]),
             "ctsh" | "aislado" => Some(&["si", "no"]),
             "mat" => Some(&["carbono", "inox304", "inox316", "monel", "otro"]),
-            "techo" => Some(&["no", "fra", "frc"]),
+            "tipo" => Some(&["tierra", "buque"]),
+            "techo" => Some(&["no", "fra", "ref", "frc"]),
             "masa" => Some(&["aire", "vacio"]),
             "ton" => Some(&["lt", "mt", "st"]),
             _ => None,
@@ -1085,6 +1289,7 @@ pub fn tank_from_query(query: &str) -> (TankForm, Vec<&'static str>) {
                         "aislado" => f.insulated = u,
                         "mat" => f.material = u,
                         "techo" => f.roof = u,
+                        "tipo" => f.kind = u,
                         "masa" => f.mass = u,
                         _ => f.tons = u,
                     }
@@ -1104,6 +1309,9 @@ pub fn tank_from_query(query: &str) -> (TankForm, Vec<&'static str>) {
                         "tref" => f.tref = v,
                         "alfa" => f.alpha = v,
                         "fra" => f.fra = v,
+                        "trim" => f.trim = v,
+                        "apiref" => f.api_ref = v,
+                        "bblapi" => f.bbl_api = v,
                         _ => f.roof_w = v,
                     }
                 }
@@ -1162,6 +1370,64 @@ mod tests {
         let (f, _) = tank_from_query(&format!("{A3}&masa=vacio"));
         let r = f.compute().unwrap();
         assert_eq!(mass_rows(Lang::Es, &f, &r)[1].rounded, "57438,158");
+    }
+
+    /// Anexo C.1: ajuste del techo desde la °API de referencia, por enlace.
+    #[test]
+    fn annex_c1_from_link() {
+        let (f, p) =
+            tank_from_query("?tov=100000&d=40.3&tl=84&ctsh=no&techo=ref&apiref=35.0&bblapi=24.59");
+        assert!(p.is_empty(), "{p:?}");
+        let r = f.compute().unwrap();
+        assert_eq!(r.roof_api_obs, Some(42.4));
+        let vol = volume_rows(Lang::Es, &f, &r);
+        assert_eq!(
+            vol.iter()
+                .find(|x| x.unit.starts_with("FRA"))
+                .unwrap()
+                .rounded,
+            "-181,97"
+        );
+        let st = tank_steps(Lang::Es, &f, &r);
+        assert!(
+            st.iter()
+                .any(|s| s.unit == "°API" && (s.value - 42.4).abs() < 1e-9)
+        );
+        // Con base métrica el ajuste desde la referencia no se aplica.
+        let (f, _) = tank_from_query(
+            "?base=15C&tov=1000&d=856&tl=30&ctsh=no&techo=ref&apiref=35&bblapi=24.59",
+        );
+        assert_eq!(f.roof_key(), "no");
+    }
+
+    /// Ejemplo A.4 (buque) por enlace.
+    #[test]
+    fn example_a4_vessel_from_link() {
+        let (f, p) = tank_from_query(
+            "?pantalla=tanque&tipo=buque&tov=35118.65&trim=-135.72&fw=42.80&d=27.1&tl=91.1&sw=0.17&techo=fra&fra=10",
+        );
+        assert!(p.is_empty(), "{p:?}");
+        // En buques no hay CTSh ni techo aunque el enlace los traiga.
+        assert!(!f.shell_on());
+        assert_eq!(f.roof_key(), "no");
+        let r = f.compute().unwrap();
+        let fac = factor_rows(Lang::En, &f, &r);
+        assert_eq!(fac[0].rounded, "0.98659");
+        assert_eq!(fac[1].rounded, "0.99830");
+        let vol = volume_rows(Lang::En, &f, &r);
+        let get = |u: &str| {
+            vol.iter()
+                .find(|x| x.unit.starts_with(u))
+                .unwrap()
+                .rounded
+                .clone()
+        };
+        assert_eq!(get("TOV with"), "34982.93");
+        assert_eq!(get("GOV"), "34940.13");
+        assert_eq!(get("GSV"), "34471.58");
+        assert_eq!(mass_rows(Lang::En, &f, &r)[0].rounded, "0.13930");
+        let st = tank_steps(Lang::Es, &f, &r);
+        assert!(st.iter().any(|s| s.section == "MPMS 12.1.1 Ec. 4 (§9.3)"));
     }
 
     #[test]

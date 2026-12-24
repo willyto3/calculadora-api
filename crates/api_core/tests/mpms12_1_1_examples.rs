@@ -1,5 +1,6 @@
 //! Ejemplos de API MPMS 12.1.1 (2019): Anexo A (A.3), Anexo B (casos 1 y 2, puntos de las
-//! tablas B.1 y B.2) y Anexo C (C.2). Solo valores sueltos de cada ejemplo.
+//! tablas B.1 y B.2) y Anexo C (C.1 y C.2), y el buque de A.4. Solo valores sueltos de cada
+//! ejemplo.
 
 use api_core::Group;
 use api_core::calculator::BaseKind;
@@ -11,6 +12,8 @@ fn close(a: f64, b: f64, tol: f64) -> bool {
 
 fn a3(in_air: bool) -> TankInput {
     TankInput {
+        vessel: false,
+        trim: 0.0,
         base: TankBase::F60,
         tov: 435_218.32,
         free_water: 154.37,
@@ -97,6 +100,8 @@ fn annex_c2_roof_correction() {
     // 1 215 000 / (6,858 × 0,98786) = 179 342,57 gal = −4270,06 bbl: se prueba la cuenta
     // correcta (errata del ejemplo, como la del GOV de A.4).
     let input = TankInput {
+        vessel: false,
+        trim: 0.0,
         base: TankBase::F60,
         tov: 242_362.15,
         free_water: 0.0,
@@ -221,6 +226,8 @@ fn same_as_python_script() {
     ];
     for (tov, fw, api, group, tl, ta, fra, sw, (ctsh, ctpl, gsv, nsv, nsw)) in cases {
         let r = tank(&TankInput {
+            vessel: false,
+            trim: 0.0,
             tov,
             free_water: fw,
             density: api,
@@ -241,4 +248,76 @@ fn same_as_python_script() {
         assert_eq!(report_volume(TankBase::F60, r.nsv), nsv, "{tov}");
         assert_eq!(report_tons(r.net_mass), nsw, "{tov}");
     }
+}
+
+#[test]
+fn annex_c1_roof_adjustment_from_reference_api() {
+    // 40,3 °API a 60 °F y 84,0 °F en el tanque: 42,4 °API observada. La tabla descontó el
+    // techo con 35,0 °API y resta 24,59 bbl por cada °API por encima: 7,4 × (−24,59) =
+    // −181,97 bbl.
+    let mut input = a3(true);
+    input.density = 40.3;
+    input.liquid_t = 84.0;
+    input.roof = Roof::Reference {
+        api_ref: 35.0,
+        bbl_per_api: 24.59,
+    };
+    let r = tank(&input).unwrap();
+    assert_eq!(r.roof_api_obs, Some(42.4));
+    assert!(close(r.roof, -181.966, 1e-9), "FRA {}", r.roof);
+    assert_eq!(report_volume(TankBase::F60, r.roof), -181.97);
+    // Por debajo de la referencia se suma; solo con base 60 °F.
+    input.density = 30.0;
+    let below = tank(&input).unwrap();
+    assert!(below.roof > 0.0);
+    input.base = TankBase::C15;
+    input.density_kind = BaseKind::D15;
+    input.density = 865.0;
+    assert!(tank(&input).is_err());
+}
+
+fn a4(in_air: bool) -> TankInput {
+    TankInput {
+        vessel: true,
+        trim: -135.72,
+        base: TankBase::F60,
+        tov: 35_118.65,
+        free_water: 42.80,
+        density: 27.1,
+        density_kind: BaseKind::Api60,
+        group: Group::Crude,
+        liquid_t: 91.1,
+        shell: None,
+        roof: Roof::None,
+        sw_percent: 0.17,
+        in_air,
+        tons: Tons::Long,
+    }
+}
+
+#[test]
+fn example_a4_vessel() {
+    // Ejemplo A.4 (buque, sin CTSh): TOV de la tabla 35 118,65 bbl, trimado −135,72 bbl,
+    // agua libre 42,80 bbl, 27,1 °API a 91,1 °F, 0,17 % de S&W.
+    let r = tank(&a4(true)).unwrap();
+    assert!(close(r.tov_trimmed, 34_982.93, 1e-9));
+    assert!(close(r.gov, 34_940.13, 1e-9));
+    assert_eq!(r.ctsh, 1.0);
+    assert_eq!(r.ctpl, 0.98659);
+    assert_eq!(r.csw, 0.99830);
+    assert_eq!(r.mass_factor, 0.13930);
+    // Errata del ejemplo: imprime GOV 34 940,13 pero su GSV (34 471,48) sale de 34 940,03.
+    // Con el GOV que imprime, GSV = 34 940,13 × 0,98659 = 34 471,58.
+    assert_eq!(report_volume(TankBase::F60, r.gsv), 34_471.58);
+    assert!(close(r.nsv, r.gsv * 0.99830, 1e-9));
+    assert!(close(r.net_mass, r.nsv * 0.13930, 1e-9));
+    // En vacío, 0,13947 LT/bbl.
+    assert_eq!(tank(&a4(false)).unwrap().mass_factor, 0.13947);
+    // En buques no hay CTSh ni techo, y en tierra no hay trimado.
+    let mut bad = a4(true);
+    bad.roof = Roof::Adjustment(1.0);
+    assert!(tank(&bad).is_err());
+    let mut shore = a3(true);
+    shore.trim = 1.0;
+    assert!(tank(&shore).is_err());
 }

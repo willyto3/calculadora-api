@@ -13,8 +13,10 @@
 //! Redondeo (§6 y §14.2 i): los volúmenes se encadenan sin redondear y solo se redondea lo
 //! que se reporta. Los factores CTSh, CTPL y CSW entran a la cadena redondeados a 5
 //! decimales, como en los ejemplos del Anexo A; la temperatura de la pared, al grado entero
-//! (Tabla 1). Los factores de masa por volumen entran con los decimales de la Tabla 6. Los
-//! buques (§9.3) no están: no llevan CTSh y corrigen trimado y escora.
+//! (Tabla 1). Los factores de masa por volumen entran con los decimales de la Tabla 6.
+//!
+//! Buques (§9.3, Ec. 4): GOV = (TOV ± corrección de trimado o escora) − agua libre, sin CTSh
+//! (§9.2.3.7) ni techo; el resto de la secuencia es igual (ejemplo A.4).
 
 use crate::calculator::{self, BaseKind, TempUnit, VcfInput};
 use crate::d1298::Base;
@@ -121,6 +123,13 @@ pub enum Roof {
     /// Corrección (FRC) a partir del peso del techo, en libras con base 60 °F o en kilogramos
     /// con base métrica: la tabla no descontó el techo. Siempre negativa (Anexo C.2).
     Weight(f64),
+    /// Ajuste (FRA) calculado con lo que dice la tabla de aforo (Anexo C.1): la gravedad API
+    /// observada de referencia con que la tabla descontó el techo y los barriles que se restan
+    /// por cada 1,0 °API por encima de ella (y se suman por debajo). Solo con base 60 °F.
+    Reference {
+        api_ref: f64,
+        bbl_per_api: f64,
+    },
 }
 
 /// Toneladas en que se reporta el peso o la masa.
@@ -143,12 +152,17 @@ impl Tons {
     }
 }
 
-/// Datos de un tanque en tierra (Tabla 2).
+/// Datos de un tanque en tierra o de la cisterna de un buque (Tabla 2).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TankInput {
     pub base: TankBase,
+    /// Cisterna de buque (§9.3): sin CTSh ni techo, con corrección de trimado o escora.
+    pub vessel: bool,
     /// Volumen total observado, de la tabla de aforo.
     pub tov: f64,
+    /// Buque: corrección de trimado o escora en volumen, con su signo (0 si se corrigió el
+    /// nivel antes de entrar a la tabla). En tierra, 0.
+    pub trim: f64,
     /// Agua libre, de la tabla de aforo con su nivel.
     pub free_water: f64,
     /// Densidad a la base: °API o densidad relativa a 60 °F, o kg/m³ a 15 o 20 °C.
@@ -188,6 +202,10 @@ pub struct TankResult {
     pub roof: f64,
     /// Densidad en aire con que se calculó la corrección del techo (lb/gal o kg/m³), redondeada.
     pub roof_density: Option<f64>,
+    /// Con el FRA del Anexo C.1: °API observada a la temperatura del tanque, a 0,1.
+    pub roof_api_obs: Option<f64>,
+    /// Buque: TOV corregido por trimado o escora (TOV ± corrección).
+    pub tov_trimmed: f64,
     pub gov: f64,
     /// CTPL redondeado a 5 decimales (MPMS 11.1).
     pub ctpl: f64,
@@ -254,15 +272,20 @@ fn finite(xs: &[f64]) -> Result<()> {
 pub fn tank(input: &TankInput) -> Result<TankResult> {
     finite(&[
         input.tov,
+        input.trim,
         input.free_water,
         input.density,
         input.liquid_t,
         input.sw_percent,
     ])?;
+    let tov_trimmed = input.tov + input.trim;
     if input.tov < 0.0
         || input.free_water < 0.0
-        || input.free_water > input.tov
+        || input.free_water > tov_trimmed
         || !(0.0..100.0).contains(&input.sw_percent)
+        // §9.2.3.7: en buques no hay CTSh ni techo; en tierra no hay trimado.
+        || (input.vessel && (input.shell.is_some() || input.roof != Roof::None))
+        || (!input.vessel && input.trim != 0.0)
     {
         return Err(OutOfRange(RangeError::InvalidReading));
     }
@@ -329,14 +352,30 @@ pub fn tank(input: &TankInput) -> Result<TankResult> {
     })?;
     let ctpl = vcf.ctpl_rounded;
 
-    // Ec. 1 y §9.2.4.
-    let tov_less_fw = input.tov - input.free_water;
+    // Ec. 1 y §9.2.4 (en buques, Ec. 4 con CTSh = 1 y sin techo).
+    let tov_less_fw = tov_trimmed - input.free_water;
     let after_ctsh = tov_less_fw * ctsh;
+    let mut roof_api_obs = None;
     let (roof, roof_density) = match input.roof {
         Roof::None => (0.0, None),
         Roof::Adjustment(v) => {
             finite(&[v])?;
             (v, None)
+        }
+        Roof::Reference {
+            api_ref,
+            bbl_per_api,
+        } => {
+            finite(&[api_ref, bbl_per_api])?;
+            if base != TankBase::F60 || bbl_per_api < 0.0 {
+                return Err(OutOfRange(RangeError::InvalidReading));
+            }
+            // Anexo C.1, paso 1: °API a la temperatura del tanque (ρ60 · CTPL a 0 psig), a 0,1
+            // como la lee la tabla; paso 2: se restan los barriles por cada °API por encima de
+            // la referencia y se suman por debajo.
+            let api_obs = round_half_up(m::kgm3_to_api(vcf.rho_tp), 0.1);
+            roof_api_obs = Some(api_obs);
+            (-(api_obs - api_ref) * bbl_per_api, None)
         }
         Roof::Weight(w) => {
             finite(&[w])?;
@@ -389,6 +428,8 @@ pub fn tank(input: &TankInput) -> Result<TankResult> {
         after_ctsh,
         roof,
         roof_density,
+        roof_api_obs,
+        tov_trimmed,
         gov,
         ctpl,
         vcf,

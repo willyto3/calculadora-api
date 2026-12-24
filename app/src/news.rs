@@ -30,6 +30,16 @@ pub const SHOWN: usize = 5;
 
 pub const ITEMS: &[Item] = &[
     Item {
+        version: "0.8.6",
+        place: Where::Web,
+        screen: Some(Screen::Tank),
+        text: [
+            "Tanque: ahora también la cisterna de un buque, con la corrección de trimado o escora, y el ajuste del techo flotante desde la °API de referencia de la tabla.",
+            "Tank: now also a vessel cargo tank, with the trim or list correction, and the floating roof adjustment from the table's reference API gravity.",
+            "Tanque: agora também o tanque de carga de um navio, com a correção de trim ou banda, e o ajuste do teto flutuante pela °API de referência da tabela.",
+        ],
+    },
+    Item {
         version: "0.8.5",
         place: Where::Both,
         screen: None,
@@ -130,9 +140,10 @@ mod tests {
     fn web_shows_web_news_and_not_android_only() {
         let web = for_app(Lang::Es, false);
         assert_eq!(web.len(), SHOWN);
-        assert_eq!(web[0].0, "0.8.5");
+        let newest = ITEMS.iter().find(|it| it.place != Where::Android).unwrap();
+        assert_eq!(web[0].0, newest.version);
         assert!(web.iter().all(|(v, _)| *v != "0.8.2"));
-        assert!(web.iter().any(|(_, t)| t.contains("se conserva")));
+        assert!(web.iter().any(|(v, _)| *v == "0.8.6"));
     }
 
     #[test]
@@ -142,7 +153,7 @@ mod tests {
             assert!(app.iter().any(|(v, _)| *v == "0.8.2"));
             assert!(
                 app.iter()
-                    .all(|(v, _)| !["0.8.1", "0.8.0", "0.7.0"].contains(v))
+                    .all(|(v, _)| !["0.8.6", "0.8.1", "0.8.0", "0.7.0"].contains(v))
             );
         }
     }

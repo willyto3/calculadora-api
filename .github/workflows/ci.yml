@@ -168,6 +168,16 @@ jobs:
           URL='?pantalla=tanque&base=20C&tov=5000&fw=12.5&d=852&tl=31.3&aislado=si&ton=mt' shot 1366x650-tanque-20c 1366 650 "$desk"
           URL="$tk&pasos=1" shot 412-tanque-pasos 412 6200
           URL="$tk&pasos=1" LENG=en-US shot 1536x730-tanque-pasos-ingles 1536 2600 "$desk"
+          # Buque (§9.3, ejemplo A.4) y FRA desde la °API de referencia (Anexo C.1).
+          bq='?pantalla=tanque&tipo=buque&tov=35118.65&trim=-135.72&fw=42.80&d=27.1&tl=91.1&sw=0.17'
+          fr='?pantalla=tanque&tov=242362.15&d=40.3&tl=84&ctsh=no&techo=ref&apiref=35.0&bblapi=24.59'
+          URL="$bq" shot 1366x650-buque 1366 650 "$desk"
+          URL="$bq" shot 412-buque 412 2600
+          URL="$bq" LENG=en-US shot 412-buque-ingles 412 2600 --force-dark-mode
+          URL="$bq&pasos=1" shot 412-buque-pasos 412 5200
+          URL="$fr" shot 1366x650-fra-referencia 1366 650 "$desk"
+          URL="$fr" shot 412-fra-referencia 412 3000
+          URL="$fr" LENG=pt-BR shot 412-fra-referencia-portugues 412 3000 --force-dark-mode
           shot 412-inicio-seis 412 915
           # Agua y etanol: 11.4.1 §8.1, CTDW §8.4, 11.3.3 Anexo E y 11.3.4 §6.5 (escenario 4).
           ag='?pantalla=agua-etanol&modo=agua&base=60F&t=78&ut=F&p=284&up=psi&baro=13.696&v=100'
