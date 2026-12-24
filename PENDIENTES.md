@@ -5,17 +5,13 @@ que no urge están en [MEJORAS-FUTURAS.md](MEJORAS-FUTURAS.md); lo cerrado, en
 [COMPLETADOS.md](COMPLETADOS.md).
 
 **Decisión pendiente** significa que no se toca hasta que Willy decida. Estado al 24 de diciembre
-de 2026, versión 0.9.2 publicada (PR 32 a 38 unidos). Los pull request abiertos esperan su
-aprobación.
+de 2026, versión 0.10.0 publicada (PR 39 a 42 unidos): botón «Más» y las calculadoras Probador,
+Estadística y Medición marina, solo en la web.
 
 ---
 
 ## Siguiente
 
-- [ ] **Botón «Más» en la barra de pestañas** (0.9.3, decisión de Willy, 24 dic). En su pull
-      request, espera aprobación.
-- [ ] **Pantallas nuevas (0.10.0)**: Probador (12.2.4), Estadística (13.2 y 13.3) y Medición marina
-      (17.9 y 17.4), un pull request cada una. Esperan aprobación.
 - [ ] **Método continuo de 12.2** (cálculo en cada ciclo del computador de flujo): sin ejemplo
       comprobable en la norma; queda sin hacer.
 - [ ] **GLP y LGN** (MPMS 11.2.2, 11.2.4 y 11.2.5), al final de la lista. 11.2.4 necesita su Tabla 2
