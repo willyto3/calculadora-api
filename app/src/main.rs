@@ -1193,7 +1193,8 @@ fn ConvScreen(conv: Signal<conv::ConvForm>, lang: Lang) -> Element {
     }
 }
 
-/// Pantalla 5, Tanque en tierra (MPMS 12.1.1): de la tabla de aforo al peso o la masa neta.
+/// Pantalla 5, Tanque (MPMS 12.1.1): de la tabla de aforo al peso o la masa neta, en tierra o
+/// en la cisterna de un buque (§9.3).
 #[component]
 fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
     let c = tank::texts(lang);
@@ -1226,6 +1227,18 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
             input { r#type: "text", inputmode: "decimal", value: "{value}", oninput: move |e| set(&mut tank.write(), e.value()) }
         }
     };
+    let vessel = f.is_vessel();
+    let (title, hint, cite) = if vessel {
+        (c.title_vessel, c.hint_vessel, c.cite_vessel)
+    } else {
+        (c.title, c.hint, c.cite)
+    };
+    let mut roof_opts: Vec<(&'static str, String)> =
+        vec![("no", c.roof_none.into()), ("fra", c.roof_fra.into())];
+    if base == api_core::mpms12_1_1::TankBase::F60 {
+        roof_opts.push(("ref", c.roof_ref.into()));
+    }
+    roof_opts.push(("frc", c.roof_frc.into()));
     let d_opts: Vec<(&'static str, String)> = tank::density_units(base)
         .iter()
         .map(|k| (*k, tank::density_label(lang, k)))
@@ -1234,8 +1247,11 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
         div { class: "cols",
             div { class: "col",
                 section { class: "card",
-                    h2 { id: "pantalla-titulo", tabindex: "-1", "{c.title}" }
-                    p { class: "hint", "{c.hint}" }
+                    h2 { id: "pantalla-titulo", tabindex: "-1", "{title}" }
+                    p { class: "hint", "{hint}" }
+                    label { "{c.kind}"
+                        {pick(f.kind.clone(), vec![("tierra", c.kind_shore.into()), ("buque", c.kind_vessel.into())], |w, v| w.kind = v)}
+                    }
                     div { class: "row",
                         label { "{c.base}"
                             {pick(f.base.clone(), vec![("60F", "60 °F (bbl)".into()), ("15C", "15 °C (m³)".into()), ("20C", "20 °C (m³)".into())], |w, v| w.base = v)}
@@ -1258,6 +1274,12 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                     label { "{c.tov} ({vu})"
                         {input(f.tov.clone(), |w, v| w.tov = v)}
                     }
+                    if vessel {
+                        label { "{c.trim} ({vu})"
+                            {input(f.trim.clone(), |w, v| w.trim = v)}
+                        }
+                        p { class: "hint", "{c.trim_hint}" }
+                    }
                     label { "{c.fw} ({vu})"
                         {input(f.fw.clone(), |w, v| w.fw = v)}
                     }
@@ -1275,6 +1297,7 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                         {input(f.sw.clone(), |w, v| w.sw = v)}
                     }
                 }
+                if !vessel {
                 section { class: "card",
                     h2 { "{c.shell_head}" }
                     label { "{c.shell_apply}"
@@ -1315,19 +1338,31 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                 }
                 section { class: "card",
                     h2 { "{c.roof_head}" }
-                    {pick(f.roof.clone(), vec![("no", c.roof_none.into()), ("fra", c.roof_fra.into()), ("frc", c.roof_frc.into())], |w, v| w.roof = v)}
-                    if f.roof == "fra" {
+                    {pick(f.roof_key().to_string(), roof_opts, |w, v| w.roof = v)}
+                    if f.roof_key() == "ref" {
+                        div { class: "row",
+                            label { "{c.api_ref}"
+                                {input(f.api_ref.clone(), |w, v| w.api_ref = v)}
+                            }
+                            label { "{c.bbl_api}"
+                                {input(f.bbl_api.clone(), |w, v| w.bbl_api = v)}
+                            }
+                        }
+                        p { class: "hint", "{c.ref_hint}" }
+                    }
+                    if f.roof_key() == "fra" {
                         label { "{c.fra} ({vu})"
                             {input(f.fra.clone(), |w, v| w.fra = v)}
                         }
                         p { class: "hint", "{c.fra_hint}" }
                     }
-                    if f.roof == "frc" {
+                    if f.roof_key() == "frc" {
                         label { "{c.roof_weight} ({wu})"
                             {input(f.roof_w.clone(), |w, v| w.roof_w = v)}
                         }
                         p { class: "hint", "{c.frc_hint}" }
                     }
+                }
                 }
                 section { class: "card",
                     h2 { "{c.mass_head}" }
@@ -1358,7 +1393,7 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                                 if base == api_core::mpms12_1_1::TankBase::C20 {
                                     p { class: "hint", "{c.c20_note}" }
                                 }
-                                p { class: "cite", "{c.cite}" }
+                                p { class: "cite", "{cite}" }
                                 {
                                     let st = tank::tank_steps(lang, &f, r);
                                     let tsv = steps::to_tsv(lang, VERSION, "API MPMS 12.1.1 (2019)", &tank::tank_inputs(lang, &f), &st);

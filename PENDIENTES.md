@@ -4,17 +4,18 @@ Lo que está en curso, lo que espera una decisión de Willy y lo que falta compr
 que no urge están en [MEJORAS-FUTURAS.md](MEJORAS-FUTURAS.md); lo cerrado, en
 [COMPLETADOS.md](COMPLETADOS.md).
 
-**Decisión pendiente** significa que no se toca hasta que Willy decida. Estado al 23 de diciembre
-de 2026, versión 0.7.1 publicada.
+**Decisión pendiente** significa que no se toca hasta que Willy decida. Estado al 24 de diciembre
+de 2026, versión 0.8.5 publicada. Los pull request abiertos esperan su aprobación.
 
 ---
 
 ## Siguiente
 
-- [ ] **Calculadora 6, Agua y etanol** (MPMS 11.4.1, 11.3.3 y 11.3.4, escenario 4). En su pull
-      request (0.8.0), espera aprobación.
-- [ ] **Buque** (MPMS 12.1.1 §9.3, ejemplo A.4: trimado y escora, sin CTSh), después de tanque.
-- [ ] **FRA desde la gravedad API de referencia** (MPMS 12.1.1 Anexo C.1), después de tanque.
+- [ ] **Buque y FRA desde la °API de referencia** (MPMS 12.1.1 §9.3 y Anexo C.1, ejemplos A.4 y
+      C.1). En su pull request (0.8.6), espera aprobación.
+- [ ] **Tiquete de medidor** (MPMS 12.2), calculadora nueva para la web.
+- [ ] **Hidrómetro calibrado a otra temperatura** (ASTM D1298-24 Ec. 10) en Gravedad API, y el
+      reporte de D4052 a 4 cifras significativas en Densidad en línea.
 - [ ] **GLP y LGN** (MPMS 11.2.2, 11.2.4 y 11.2.5), al final de la lista. 11.2.4 necesita su Tabla 2
       entera y 11.2.5 su Tabla 1 entera: no se publican hasta aclarar la licencia con API. 11.2.2 usa
       solo las constantes de sus ecuaciones.
@@ -34,7 +35,9 @@ de 2026, versión 0.7.1 publicada.
 
 ## Falta comprobar
 
-- [ ] **La versión 0.6.1 en un teléfono real**, con la pantalla de inicio, también «Copiar pasos» en el WebView de Android.
-      En la web pública (navegador de escritorio) el botón copia bien.
+- [ ] **La app de Android en un teléfono real** (0.8.5: solo Gravedad API y VCF activas, vista
+      compacta y «Copiar pasos» en el WebView). En el emulador de CI abre, las tarjetas
+      «Próximamente» dejan la app en el inicio y Atrás funciona; en la web pública el botón copia
+      bien.
 - [ ] **El programa de línea de comandos de la skill de normas** no está en este repo: vive como
       parche fuera de él. Decidir si entra, porque sin él otra sesión no puede rehacer la skill.
