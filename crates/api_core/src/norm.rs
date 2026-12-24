@@ -31,6 +31,7 @@ pub enum Norm {
     Mpms12_2,
     Mpms12_2_4,
     Mpms13_2,
+    Mpms13_3,
 }
 
 /// Cómo se redondea una mitad exacta.
@@ -53,7 +54,7 @@ impl Rounding {
 }
 
 impl Norm {
-    pub const ALL: [Norm; 11] = [
+    pub const ALL: [Norm; 12] = [
         Norm::D1298,
         Norm::D4052,
         Norm::Mpms11_1,
@@ -65,6 +66,7 @@ impl Norm {
         Norm::Mpms12_2,
         Norm::Mpms12_2_4,
         Norm::Mpms13_2,
+        Norm::Mpms13_3,
     ];
 
     /// Nombre con la edición, como se cita en la app.
@@ -79,6 +81,7 @@ impl Norm {
             Norm::Mpms11_5 => "API MPMS 11.5 (2009)",
             Norm::Mpms12_1_1 => "API MPMS 12.1.1 (2019)",
             Norm::Mpms12_2 => "API MPMS 12.2 (2021)",
+            Norm::Mpms13_3 => "API MPMS 13.3 (2017)",
             Norm::Mpms13_2 => "API MPMS 13.2 (2018)",
             Norm::Mpms12_2_4 => "API MPMS 12.2.4 (1997, R2022)",
         }
@@ -92,7 +95,8 @@ impl Norm {
             | Norm::Mpms12_1_1
             | Norm::Mpms12_2
             | Norm::Mpms12_2_4
-            | Norm::Mpms13_2 => Rounding::HalfUp,
+            | Norm::Mpms13_2
+            | Norm::Mpms13_3 => Rounding::HalfUp,
             Norm::D1298 | Norm::D4052 | Norm::Mpms11_1 | Norm::Mpms11_3_3 | Norm::Mpms11_3_4 => {
                 Rounding::HalfEven
             }
