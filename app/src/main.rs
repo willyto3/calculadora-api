@@ -7,6 +7,7 @@ mod conv;
 mod fluids;
 mod form;
 mod i18n;
+mod meter;
 mod news;
 mod steps;
 mod store;
@@ -44,6 +45,7 @@ const CONV_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill=
 /// Ícono de Tanque: un tanque vertical con su nivel.
 const TANK_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="7" ry="2.5"/><path d="M5 5v14c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V5"/><path d="M5 13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg>"#;
 const FLUIDS_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6.5L4.6 18.2A1.8 1.8 0 0 0 6.1 21h11.8a1.8 1.8 0 0 0 1.5-2.8L14 9.5V3"/><path d="M7.5 15h9"/></svg>"#;
+const METER_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h3"/><path d="M19 12h3"/><rect x="5" y="7" width="14" height="10" rx="2"/><path d="M9 12h2l1-2 1 4 1-2h1"/></svg>"#;
 const HOME_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>"#;
 const LINE_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4"/><path d="M17 12h4"/><circle cx="12" cy="12" r="5"/><path d="M12 12l2.5-2.5"/></svg>"#;
 /// Íconos del tema: pantalla (según el dispositivo), sol (claro) y luna (oscuro).
@@ -221,6 +223,7 @@ pub fn App() -> Element {
     let mut conv = use_signal(conv::ConvForm::default);
     let mut tank = use_signal(tank::TankForm::default);
     let mut fluids = use_signal(fluids::FluidsForm::default);
+    let mut meter = use_signal(meter::MeterForm::default);
     // Datos que trae la dirección: `?tipo=…&valor=…` llena Gravedad API y
     // `?pantalla=vcf&d15=…&t=…` abre la pantalla VCF con sus datos.
     let mut link_problems = use_signal(Vec::<&'static str>::new);
@@ -235,6 +238,7 @@ pub fn App() -> Element {
             conv: &conv.read(),
             tank: &tank.read(),
             fluids: &fluids.read(),
+            meter: &meter.read(),
         });
         if restored() {
             document::eval(&store::js_write(&json));
@@ -263,6 +267,9 @@ pub fn App() -> Element {
         }
         if let Some(f) = s.fluids {
             fluids.set(f);
+        }
+        if let Some(f) = s.meter {
+            meter.set(f);
         }
         restored.set(true);
         // Los datos de un enlace mandan sobre lo guardado.
@@ -294,6 +301,12 @@ pub fn App() -> Element {
                 fluids.set(f);
                 link_problems.set(problems);
                 open_linked(screen, Screen::Fluids).await;
+            }
+            Ok(Some(Screen::Meter)) => {
+                let (f, problems) = meter::meter_from_query(&q);
+                meter.set(f);
+                link_problems.set(problems);
+                open_linked(screen, Screen::Meter).await;
             }
             Ok(Some(Screen::Vcf)) => {
                 let d = form::vcf_from_query(&q);
@@ -581,6 +594,7 @@ pub fn App() -> Element {
                 Screen::Conv => rsx! { ConvScreen { conv, lang: l } },
                 Screen::Tank => rsx! { TankScreen { tank, lang: l } },
                 Screen::Fluids => rsx! { FluidsScreen { fluids, lang: l } },
+                Screen::Meter => rsx! { MeterScreen { meter, lang: l } },
             }
         }
     }
@@ -1404,6 +1418,188 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                             Err(tank::TankProblem::NotANumber(s)) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
                             Err(tank::TankProblem::BadVolumes) => rsx! { p { class: "error", "{c.bad_volumes}" } },
                             Err(tank::TankProblem::Invalid) => rsx! { p { class: "error", "{c.invalid}" } },
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Pantalla 7, Medidor (MPMS 12.2): tiquete de medición por el método discreto y repetibilidad
+/// de una prueba de medidor.
+#[component]
+fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
+    let c = meter::texts(lang);
+    let f = meter.read().clone();
+    let base = f.base();
+    let vu = meter::vol_unit(base);
+    let tu = meter::temp_unit(base);
+    let pl = meter::p_label(&f.p_unit);
+    let d_unit = f.density_unit();
+    let group = f.group();
+    let result = f.compute();
+    let rep = f.repeatability();
+    let pick = |value: String,
+                opts: Vec<(&'static str, String)>,
+                set: fn(&mut meter::MeterForm, String)| {
+        rsx! {
+            select {
+                value: "{value}",
+                onchange: move |e| set(&mut meter.write(), e.value()),
+                for (k, label) in opts {
+                    option { value: k, selected: k == value, "{label}" }
+                }
+            }
+        }
+    };
+    let input = |value: String, set: fn(&mut meter::MeterForm, String)| {
+        rsx! {
+            input { r#type: "text", inputmode: "decimal", value: "{value}", oninput: move |e| set(&mut meter.write(), e.value()) }
+        }
+    };
+    let d_opts: Vec<(&'static str, String)> = meter::density_units(base)
+        .iter()
+        .map(|k| (*k, meter::density_label(lang, k, base)))
+        .collect();
+    let p_opts = vec![
+        ("psi", "psig".to_string()),
+        ("kpa", "kPa".to_string()),
+        ("bar", "bar".to_string()),
+    ];
+    rsx! {
+        div { class: "cols",
+            div { class: "col",
+                section { class: "card",
+                    h2 { id: "pantalla-titulo", tabindex: "-1", "{c.title}" }
+                    p { class: "hint", "{c.hint}" }
+                    div { class: "row",
+                        label { "{c.base}"
+                            {pick(f.base.clone(), vec![("60F", "60 °F (bbl)".into()), ("15C", "15 °C (m³)".into()), ("20C", "20 °C (m³)".into())], |w, v| w.base = v)}
+                        }
+                        label { "{c.group}"
+                            select {
+                                value: "{f.group}",
+                                onchange: move |e| meter.write().group = e.value(),
+                                for g in [Group::Crude, Group::Product, Group::Lubricant] {
+                                    option {
+                                        value: form::group_key(g),
+                                        selected: g == group,
+                                        "{i18n::group_option(lang, g, None)}"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    h3 { "{c.volume_head}" }
+                    label { "{c.iv_mode}"
+                        {pick(f.iv_mode.clone(), vec![("iv", c.iv_direct.into()), ("lecturas", c.iv_readings.into())], |w, v| w.iv_mode = v)}
+                    }
+                    if f.uses_readings() {
+                        div { class: "row",
+                            label { "{c.mro} ({vu})"
+                                {input(f.mro.clone(), |w, v| w.mro = v)}
+                            }
+                            label { "{c.mrc} ({vu})"
+                                {input(f.mrc.clone(), |w, v| w.mrc = v)}
+                            }
+                        }
+                    } else {
+                        label { "{c.iv} ({vu})"
+                            {input(f.iv.clone(), |w, v| w.iv = v)}
+                        }
+                    }
+                    label { "{c.mf}"
+                        {input(f.mf.clone(), |w, v| w.mf = v)}
+                    }
+                    p { class: "hint", "{c.mf_hint}" }
+                    label { "{c.t} ({tu})"
+                        {input(f.t.clone(), |w, v| w.t = v)}
+                    }
+                    label { "{c.p}"
+                        div { class: "unit",
+                            {input(f.p.clone(), |w, v| w.p = v)}
+                            {pick(f.p_unit.clone(), p_opts, |w, v| w.p_unit = v)}
+                        }
+                    }
+                    p { class: "hint", "{c.avg_hint}" }
+                    h3 { "{c.liquid_head}" }
+                    label { "{c.density}"
+                        div { class: "unit",
+                            {input(f.d.clone(), |w, v| w.d = v)}
+                            {pick(d_unit.to_string(), d_opts, |w, v| w.d_unit = v)}
+                        }
+                    }
+                    if f.observed() {
+                        div { class: "row",
+                            label { "{c.d_t} ({tu})"
+                                {input(f.d_t.clone(), |w, v| w.d_t = v)}
+                            }
+                            label { "{c.d_p} ({pl})"
+                                {input(f.d_p.clone(), |w, v| w.d_p = v)}
+                            }
+                        }
+                        p { class: "hint", "{c.obs_hint}" }
+                    }
+                    label { "{c.sw}"
+                        {input(f.sw.clone(), |w, v| w.sw = v)}
+                    }
+                }
+                section { class: "card",
+                    h2 { "{c.proving_head}" }
+                    p { class: "hint", "{c.proving_hint}" }
+                    label { "{c.runs_kind}"
+                        {pick(f.runs_kind.clone(), vec![("imf", c.runs_imf.into()), ("pulsos", c.runs_pulses.into())], |w, v| w.runs_kind = v)}
+                    }
+                    label { "{c.runs}"
+                        textarea { rows: "3", inputmode: "decimal", value: "{f.runs}", oninput: move |e| meter.write().runs = e.value() }
+                    }
+                    match &rep {
+                        None => rsx! {},
+                        Some(Ok(r)) => rsx! {
+                            div { class: "results tank-out",
+                                ConvRows { lang, rows: meter::repeat_rows(lang, &f, r), head: c.reported }
+                            }
+                            match meter::five_runs_ok(r) {
+                                Some(true) => rsx! { p { class: "hint", "{c.five_ok}" } },
+                                Some(false) => rsx! { p { class: "warn", "{c.five_bad}" } },
+                                None => rsx! { p { class: "hint", "{c.other_runs}" } },
+                            }
+                            p { class: "cite", "{c.cite_proving}" }
+                        },
+                        Some(Err(meter::MeterProblem::Missing(k))) => rsx! { p { class: "hint", "{c.missing}: {meter::missing_name(lang, k)}." } },
+                        Some(Err(meter::MeterProblem::NotANumber(s))) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
+                        Some(Err(_)) => rsx! { p { class: "error", "{c.bad_values}" } },
+                    }
+                }
+            }
+            div { class: "col", aria_live: "polite",
+                section { class: "card results tank-out",
+                    h2 { "{c.results}" }
+                    if f.is_empty() {
+                        p { class: "hint", "{c.empty}" }
+                    } else {
+                        match &result {
+                            Ok(r) => rsx! {
+                                h3 { "{c.factors_head}" }
+                                ConvRows { lang, rows: meter::factor_rows(lang, &f, r), head: c.reported }
+                                ZoneWarnings { lang, group, rho60: r.rho60, t_f: r.vcf.t_f, p_psig: r.vcf.p_psig }
+                                h3 { "{c.volumes_head}" }
+                                ConvRows { lang, rows: meter::volume_rows(lang, &f, r), head: c.reported }
+                                h3 { "{c.density_head}" }
+                                ConvRows { lang, rows: meter::density_rows(lang, &f, r), head: c.reported }
+                                p { class: "hint", "{c.chain_note}" }
+                                p { class: "cite", "{c.cite}" }
+                                {
+                                    let st = meter::meter_steps(lang, &f, r);
+                                    let tsv = steps::to_tsv(lang, VERSION, "API MPMS 12.2 (2021)", &meter::meter_inputs(lang, &f), &st);
+                                    rsx! { StepsPanel { lang, meta: c.steps_meta.to_string(), steps: st, tsv } }
+                                }
+                            },
+                            Err(meter::MeterProblem::Missing(k)) => rsx! { p { class: "hint", "{c.missing}: {meter::missing_name(lang, k)}." } },
+                            Err(meter::MeterProblem::NotANumber(s)) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
+                            Err(meter::MeterProblem::BadValues) => rsx! { p { class: "error", "{c.bad_values}" } },
+                            Err(meter::MeterProblem::Invalid) => rsx! { p { class: "error", "{c.invalid}" } },
                         }
                     }
                 }
@@ -2339,6 +2535,7 @@ fn screen_icon(s: Screen) -> &'static str {
         Screen::Conv => CONV_ICON,
         Screen::Tank => TANK_ICON,
         Screen::Fluids => FLUIDS_ICON,
+        Screen::Meter => METER_ICON,
     }
 }
 
@@ -2352,6 +2549,7 @@ fn screen_name(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Conv => t.nav_conv,
         Screen::Tank => t.nav_tank,
         Screen::Fluids => t.nav_fluids,
+        Screen::Meter => t.nav_meter,
     }
 }
 
@@ -2363,6 +2561,7 @@ fn screen_norm(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Conv => t.header_conv,
         Screen::Tank => "API MPMS 12.1.1",
         Screen::Fluids => t.header_fluids,
+        Screen::Meter => "API MPMS 12.2",
     }
 }
 
@@ -2376,6 +2575,7 @@ fn screen_desc(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Conv => t.home_conv,
         Screen::Tank => t.home_tank,
         Screen::Fluids => t.home_fluids,
+        Screen::Meter => t.home_meter,
     }
 }
 
@@ -3281,6 +3481,9 @@ mod tests {
         let fl = render(Lang::Es, Screen::Fluids);
         assert!(fl.contains("Densidad y CTPL, MPMS 11.4.1, 11.3.3 y 11.3.4"));
         assert!(fl.contains("class=\"phone-bar-name\">Agua y etanol<"));
+        let me = render(Lang::Pt, Screen::Meter);
+        assert!(me.contains("Tíquete e repetibilidade, MPMS 12.2"));
+        assert!(me.contains("class=\"phone-bar-name\">Medidor<"));
     }
 
     /// Agua y etanol: ejemplos de 11.4.1 §8.1, 11.3.3 Anexo E y 11.3.4 §6.5 en tres idiomas.
@@ -3306,6 +3509,7 @@ mod tests {
             "conversiones": garbage(&conv::ConvForm::default()),
             "tanque": garbage(&tank::TankForm::default()),
             "agua-etanol": garbage(&fluids::FluidsForm::default()),
+            "medidor": garbage(&meter::MeterForm::default()),
         })
         .to_string();
         let s = store::load(&json);
@@ -3320,6 +3524,7 @@ mod tests {
             let conv = use_signal(|| s.conv.clone().unwrap());
             let tank = use_signal(|| s.tank.clone().unwrap());
             let fluids = use_signal(|| s.fluids.clone().unwrap());
+            let meter = use_signal(|| s.meter.clone().unwrap());
             let _ = obs.read().compute();
             rsx! {
                 ObservedSection { obs, lang: Lang::Es }
@@ -3328,12 +3533,54 @@ mod tests {
                 ConvScreen { conv, lang: Lang::Es }
                 TankScreen { tank, lang: Lang::Es }
                 FluidsScreen { fluids, lang: Lang::Es }
+                MeterScreen { meter, lang: Lang::Es }
             }
         }
         let mut dom = VirtualDom::new_with_props(All, AllProps { json });
         dom.rebuild_in_place();
         let html = dioxus_ssr::render(&dom);
         assert!(html.contains("Agua y etanol"));
+        assert!(html.contains("Tiquete de medidor"));
+    }
+
+    /// Medidor con el ejemplo D.1 y la Tabla F.2 de MPMS 12.2, en tres idiomas.
+    #[test]
+    fn meter_screen_examples() {
+        #[component]
+        fn In(lang: Lang, q: String) -> Element {
+            let meter = use_signal(|| meter::meter_from_query(&q).0);
+            rsx! { MeterScreen { meter, lang } }
+        }
+        let render = |lang, q: &str| {
+            let mut dom = VirtualDom::new_with_props(
+                In,
+                InProps {
+                    lang,
+                    q: q.to_string(),
+                },
+            );
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        };
+        let f2 = "&corridas=0.99321%200.99330%200.99337%200.99343%200.99319";
+        let es = render(Lang::Es, &format!("{}{f2}", meter::tests::D1));
+        for s in [
+            "Tiquete de medidor",
+            "0,994062",
+            "1,000783",
+            "15793,202",
+            "15761,616",
+            "849,139",
+            "0,024",
+            "0,9933",
+            "MPMS 12.2 Ec. 13 (§10.5) y Tabla 8",
+        ] {
+            assert!(es.contains(s), "falta «{s}» en español");
+        }
+        let en = render(Lang::En, meter::tests::D1);
+        assert!(en.contains("Meter ticket") && en.contains("31.586"));
+        let pt = render(Lang::Pt, "");
+        assert!(pt.contains("Escreva o volume indicado, a densidade e a temperatura."));
     }
 
     #[test]

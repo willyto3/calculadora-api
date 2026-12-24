@@ -13,7 +13,8 @@ de 2026, versión 0.8.5 publicada. Los pull request abiertos esperan su aprobaci
 
 - [ ] **Buque y FRA desde la °API de referencia** (MPMS 12.1.1 §9.3 y Anexo C.1, ejemplos A.4 y
       C.1). En su pull request (0.8.6), espera aprobación.
-- [ ] **Tiquete de medidor** (MPMS 12.2), calculadora nueva para la web.
+- [ ] **Calculadora 7, Medidor** (MPMS 12.2: tiquete y repetibilidad, ejemplos D.1, B.1, F.1 y
+      F.2). En su pull request (0.9.0), después del de buque; espera aprobación.
 - [ ] **Hidrómetro calibrado a otra temperatura** (ASTM D1298-24 Ec. 10) en Gravedad API, y el
       reporte de D4052 a 4 cifras significativas en Densidad en línea.
 - [ ] **GLP y LGN** (MPMS 11.2.2, 11.2.4 y 11.2.5), al final de la lista. 11.2.4 necesita su Tabla 2

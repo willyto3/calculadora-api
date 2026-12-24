@@ -39,7 +39,7 @@ Fuera de los límites de MPMS 11.1 (−50 a 150 °C, 0 a 1500 psig, rangos de de
 
 ### Datos guardados y carga
 
-- Lo escrito en las seis calculadoras se guarda en `sessionStorage` (`app/src/store.rs`) y vuelve
+- Lo escrito en las siete calculadoras se guarda en `sessionStorage` (`app/src/store.rs`) y vuelve
   al recargar la página. Dura lo que dure la pestaña o la app abierta y no sale del equipo. Un
   dato guardado dañado o de otra versión se descarta y esa calculadora vuelve a sus valores
   iniciales; los datos de un enlace mandan sobre lo guardado.
@@ -135,10 +135,10 @@ equipo (`prefers-color-scheme`); en Android eso requiere el tema DayNight de
 
 ## Calculadoras activas en Android
 
-Al inicio la app de Android trae solo Gravedad API y Volumen (VCF); las otras cuatro se ven
+Al inicio la app de Android trae solo Gravedad API y Volumen (VCF); las otras cinco se ven
 como «Próximamente» (tarjeta y pestaña inactivas, anunciadas como desactivadas al lector de
 pantalla) y no se abren por ningún camino: ni al recargar, ni con el botón Atrás, ni con un
-enlace. La web tiene las seis. Para activar una en Android se agrega a `form::ANDROID_ACTIVE`.
+enlace. La web tiene las siete. Para activar una en Android se agrega a `form::ANDROID_ACTIVE`.
 
 ## Ícono de Android
 
@@ -348,6 +348,21 @@ Erratas que la calculadora corrige:
 - 11.3.4 Ec. 6 da el volumen en exceso en porcentaje; los Anexos B y C lo usan como fracción.
 - 11.3.4 Ec. 7 imprime 0,563134 y 1,92284×10⁻³; la Tabla C.6 solo se reproduce con los de
   11.3.3 (0,562134 y 1,92283×10⁻³), que son los que se usan.
+
+**Medidor** (`?pantalla=medidor`): tiquete de medición con API MPMS 12.2 (2021), método discreto.
+Del volumen indicado (escrito o lecturas de apertura y cierre, Ec. 10) con el MF a GV, ISV, GSV
+(Ec. 13), NSV (Ec. 17) y SWV (Ec. 18). Bases: 60 °F (bbl, °API o DR), 15 °C o 20 °C (m³,
+kg/m³); la densidad puede ser la de la base u observada (kg/m³ a su temperatura y presión,
+llevada a la base con MPMS 11.1 Tipo 2 o 2M). CTL y CPL de MPMS 11.1 por separado a 6
+decimales, MF a 4, CSW a 5 y %S&W a 3 (Tabla 7); volúmenes a 0,01 bbl o 0,001 m³ (Tabla 8), cada
+uno redondeado antes del siguiente. RHObWA sin redondear y densidad de precio a 0,1 (§8). Debajo,
+la repetibilidad de una prueba por rango fijo (§12.3) con los IMF o los pulsos de cada corrida y
+el MF promedio de los IMF (Ec. 20). El método continuo no está. Enlace: `base`, `iv` o `mro` y
+`mrc`, `mf`, `d`, `ud` (`api`, `dr`, `d15`, `d20`, `obs`), `td`, `pd`, `grupo`, `t`, `p`, `up`
+(`psi`, `kpa`, `bar`), `sw`, `corridas` y `tipo` (`imf`, `pulsos`). Pruebas
+(`crates/api_core/tests/mpms12_2_examples.rs`): el tiquete D.1 (titulado crudo, pero sus números
+salen con las tablas de productos y sin la corrección del vidrio, como anota la ficha), GSV
+discretos de la Tabla B.1 y la repetibilidad de las Tablas F.1 y F.2.
 - 11.3.4 §5.3 imprime ρ15 = 779,358, el mismo valor que a 20 °C; con la Ec. 10 da 783,868.
 - 11.3.3 Anexo E imprime una vez el CPL como 1,00518 (es 1,005518) y «100000» por 10 000 gal.
 

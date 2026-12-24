@@ -178,7 +178,17 @@ jobs:
           URL="$fr" shot 1366x650-fra-referencia 1366 650 "$desk"
           URL="$fr" shot 412-fra-referencia 412 3000
           URL="$fr" LENG=pt-BR shot 412-fra-referencia-portugues 412 3000 --force-dark-mode
-          shot 412-inicio-seis 412 915
+          # Medidor (MPMS 12.2): tiquete D.1 y repetibilidad de la Tabla F.2.
+          md='?pantalla=medidor&base=15C&iv=15892.594&mf=0.9989&d=844.15&ud=obs&td=22.05&grupo=producto&t=22.125&p=1034.21&up=kpa&sw=0.2&corridas=0.99321%200.99330%200.99337%200.99343%200.99319'
+          URL="$md" shot 1366x650-medidor 1366 650 "$desk"
+          URL="$md" shot 1920-medidor 1920 1080 "$desk"
+          URL="$md" shot 412-medidor 412 2800
+          URL="$md" shot 320-medidor 320 3200
+          URL="$md" LENG=en-US shot 412-medidor-ingles 412 2800 --force-dark-mode
+          URL="$md" LENG=pt-BR shot 1536x730-medidor-portugues 1536 730 "$desk"
+          URL="$md&pasos=1" shot 412-medidor-pasos 412 4600
+          URL='?pantalla=medidor&base=60F&mro=125000&mrc=135000.5&mf=1.0012&d=32&t=85&p=150&sw=0.15&tipo=pulsos&corridas=12234%2012232%2012237%2012237%2012233' shot 412-medidor-lecturas 412 2800
+          shot 412-inicio-siete 412 1100
           # Agua y etanol: 11.4.1 §8.1, CTDW §8.4, 11.3.3 Anexo E y 11.3.4 §6.5 (escenario 4).
           ag='?pantalla=agua-etanol&modo=agua&base=60F&t=78&ut=F&p=284&up=psi&baro=13.696&v=100'
           et='?pantalla=agua-etanol&modo=etanol&base=60F&t=85&ut=F&p=1500&up=psi&v=10000'

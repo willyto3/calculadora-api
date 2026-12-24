@@ -73,7 +73,7 @@ async function device(width, height, phone) {
       : [{ name: 'pointer', value: 'fine' }, { name: 'hover', value: 'hover' }],
   });
 }
-const ORDER = ['api', 'vcf', 'linea', 'conversiones', 'tanque', 'agua-etanol'];
+const ORDER = ['api', 'vcf', 'linea', 'conversiones', 'tanque', 'agua-etanol', 'medidor'];
 const titleVisible = `(() => { const h = document.getElementById('pantalla-titulo'); return !!(h && h.offsetParent); })()`;
 async function open(query, lang = 'es', zoom = 100) {
   await send('Page.navigate', { url });
@@ -150,7 +150,7 @@ const fitExpr = `(() => {
 })()`;
 
 async function selectsFit() {
-  const screens = ['api', 'vcf', 'linea', 'conversiones', 'tanque', 'agua-etanol'];
+  const screens = ['api', 'vcf', 'linea', 'conversiones', 'tanque', 'agua-etanol', 'medidor'];
   let fails = 0;
   for (const [w, h, phone, zoom] of [[320, 760, true, 100], [390, 759, true, 100], [390, 759, true, 130], [412, 915, true, 100], [768, 1024, true, 100], [1024, 768, false, 100], [1366, 650, false, 100], [1920, 1080, false, 100]]) {
     await device(w, h, phone);
