@@ -31,6 +31,16 @@ pub const SHOWN: usize = 5;
 pub const ITEMS: &[Item] = &[
     Item {
         version: "0.9.2",
+        place: Where::Web,
+        screen: Some(Screen::Meter),
+        text: [
+            "Medidor: prueba del medidor con probador (interno, de desplazador cautivo, de doble pared o de tanque) o con medidor maestro, factor compuesto (CMF), medidor compensado y densidad de hidrómetro en el tiquete.",
+            "Meter: meter proving with a prover (internal detectors, captive displacer, double wall or tank) or a master meter, composite meter factor (CMF), compensated meters and hydrometer density on the ticket.",
+            "Medidor: prova do medidor com provador (interno, de deslocador cativo, de parede dupla ou de tanque) ou com medidor mestre, fator composto (CMF), medidor compensado e densidade de densímetro no tíquete.",
+        ],
+    },
+    Item {
+        version: "0.9.2",
         place: Where::Both,
         screen: None,
         text: [

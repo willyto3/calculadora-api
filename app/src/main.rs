@@ -1469,6 +1469,25 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
     let group = f.group();
     let result = f.compute();
     let rep = f.repeatability();
+    let prove = f.prove_run();
+    let (tp_label, pp_label) = if f.prover == "maestro" {
+        (c.tmm, c.pmm)
+    } else {
+        (c.tp, c.pp)
+    };
+    let metric = base != api_core::d1298::Base::F60;
+    let (gl_def, e_def) = meter::steel_defaults(&f.material, metric, api_core::PressureUnit::Psig);
+    let gl_hint = gl_def
+        .map(|g| i18n::n(lang, format!("{:.2}", g * 1e6)))
+        .unwrap_or_default();
+    let e_hint = e_def
+        .map(|e| {
+            let e = meter::steel_defaults(&f.material, metric, meter::pressure_unit(&f.p_unit))
+                .1
+                .unwrap_or(e);
+            i18n::n(lang, format!("{e:.0}"))
+        })
+        .unwrap_or_default();
     let pick = |value: String,
                 opts: Vec<(&'static str, String)>,
                 set: fn(&mut meter::MeterForm, String)| {
@@ -1538,10 +1557,21 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                             {input(f.iv.clone(), |w, v| w.iv = v)}
                         }
                     }
-                    label { "{c.mf}"
-                        {input(f.mf.clone(), |w, v| w.mf = v)}
+                    div { class: "row",
+                        label { "{c.factor}"
+                            {pick(f.factor.clone(), vec![("mf", c.factor_mf.into()), ("cmf", c.factor_cmf.into())], |w, v| w.factor = v)}
+                        }
+                        label { "{c.mf}"
+                            {input(f.mf.clone(), |w, v| w.mf = v)}
+                        }
                     }
                     p { class: "hint", "{c.mf_hint}" }
+                    label { "{c.comp}"
+                        {pick(f.comp.clone(), vec![("no", c.comp_no.into()), ("t", c.comp_t.into()), ("p", c.comp_p.into()), ("tp", c.comp_tp.into())], |w, v| w.comp = v)}
+                    }
+                    if f.factor == "cmf" || f.comp != "no" {
+                        p { class: "hint", "{c.comp_hint}" }
+                    }
                     label { "{c.t} ({tu})"
                         {input(f.t.clone(), |w, v| w.t = v)}
                     }
@@ -1559,7 +1589,12 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                             {pick(d_unit.to_string(), d_opts, |w, v| w.d_unit = v)}
                         }
                     }
-                    if f.observed() {
+                    if f.hydrometer() {
+                        label { "{c.d_t} ({tu})"
+                            {input(f.d_t.clone(), |w, v| w.d_t = v)}
+                        }
+                        p { class: "hint", "{c.hid_hint}" }
+                    } else if f.observed() {
                         div { class: "row",
                             label { "{c.d_t} ({tu})"
                                 {input(f.d_t.clone(), |w, v| w.d_t = v)}
@@ -1576,6 +1611,111 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                 }
                 section { class: "card",
                     h2 { "{c.proving_head}" }
+                    label { "{c.prove_mode}"
+                        {pick(f.prove.clone(), vec![("rep", c.prove_rep.into()), ("run", c.prove_run.into())], |w, v| w.prove = v)}
+                    }
+                    if f.prove == "run" {
+                        p { class: "hint", "{c.prove_run_hint}" }
+                        label { "{c.prover}"
+                            {pick(f.prover.clone(), vec![("interno", c.prover_int.into()), ("cautivo", c.prover_cap.into()), ("doble", c.prover_dbl.into()), ("maestro", c.prover_mm.into())], |w, v| w.prover = v)}
+                        }
+                        if f.prover == "maestro" {
+                            p { class: "hint", "{c.mm_hint}" }
+                            div { class: "row",
+                                label { "{c.nmm}"
+                                    {input(f.nmm.clone(), |w, v| w.nmm = v)}
+                                }
+                                label { "{c.nkfmm}"
+                                    {input(f.nkfmm.clone(), |w, v| w.nkfmm = v)}
+                                }
+                            }
+                            label { "{c.mmf_label}"
+                                {input(f.mmf.clone(), |w, v| w.mmf = v)}
+                            }
+                            label { "{c.nkf}"
+                                {input(f.nkf.clone(), |w, v| w.nkf = v)}
+                            }
+                        } else {
+                            div { class: "row",
+                                label { "{c.bpv} ({vu})"
+                                    {input(f.bpv.clone(), |w, v| w.bpv = v)}
+                                }
+                                label { "{c.nkf}"
+                                    {input(f.nkf.clone(), |w, v| w.nkf = v)}
+                                }
+                            }
+                        }
+                        label { "{c.pulses}"
+                            {input(f.pulses.clone(), |w, v| w.pulses = v)}
+                        }
+                        div { class: "row",
+                            label { "{tp_label} ({tu})"
+                                {input(f.tp.clone(), |w, v| w.tp = v)}
+                            }
+                            label { "{pp_label} ({pl})"
+                                {input(f.pp.clone(), |w, v| w.pp = v)}
+                            }
+                        }
+                        div { class: "row",
+                            label { "{c.tm} ({tu})"
+                                {input(f.tm.clone(), |w, v| w.tm = v)}
+                            }
+                            label { "{c.pm} ({pl})"
+                                {input(f.pm.clone(), |w, v| w.pm = v)}
+                            }
+                        }
+                        label { "{c.dp} (kg/m³)"
+                            {input(f.dp.clone(), |w, v| w.dp = v)}
+                        }
+                        if f.prover == "cautivo" {
+                            div { class: "row",
+                                label { "{c.td_rod} ({tu})"
+                                    {input(f.td_rod.clone(), |w, v| w.td_rod = v)}
+                                }
+                                label { "{c.gld}"
+                                    {input(f.gld.clone(), |w, v| w.gld = v)}
+                                }
+                            }
+                        }
+                        if f.prover != "maestro" {
+                        label { "{c.material}"
+                            {pick(f.material.clone(), vec![("carbono", c.mat_carbon.into()), ("inox304", c.mat_304.into()), ("inox316", c.mat_316.into()), ("17-4ph", c.mat_174.into()), ("otro", c.mat_other.into())], |w, v| w.material = v)}
+                        }
+                        div { class: "row",
+                            label { "{c.gl}"
+                                input { r#type: "text", inputmode: "decimal", placeholder: "{gl_hint}", value: "{f.gl}", oninput: move |e| meter.write().gl = e.value() }
+                            }
+                            if f.prover != "doble" {
+                                label { "{c.e_mod} ({pl})"
+                                    input { r#type: "text", inputmode: "decimal", placeholder: "{e_hint}", value: "{f.e}", oninput: move |e| meter.write().e = e.value() }
+                                }
+                            }
+                        }
+                        if f.prover != "doble" {
+                            div { class: "row",
+                                label { "{c.od}"
+                                    {input(f.od.clone(), |w, v| w.od = v)}
+                                }
+                                label { "{c.wt}"
+                                    {input(f.wt.clone(), |w, v| w.wt = v)}
+                                }
+                            }
+                        }
+                        }
+                        match &prove {
+                            None => rsx! {},
+                            Some(Ok(r)) => rsx! {
+                                div { class: "results tank-out",
+                                    ConvRows { lang, rows: meter::prove_rows(lang, r), head: c.reported }
+                                }
+                                p { class: "cite", "{c.cite_prove}" }
+                            },
+                            Some(Err(meter::MeterProblem::Missing(k))) => rsx! { p { class: "hint", "{c.missing}: {meter::missing_name(lang, k)}." } },
+                            Some(Err(meter::MeterProblem::NotANumber(s))) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
+                            Some(Err(meter::MeterProblem::BadValues)) => rsx! { p { class: "error", "{c.bad_values}" } },
+                            Some(Err(meter::MeterProblem::Invalid(e))) => rsx! { p { class: "error", "{invalid_text(lang, c.invalid, e)}" } },
+                        }
+                    } else {
                     p { class: "hint", "{c.proving_hint}" }
                     label { "{c.runs_kind}"
                         {pick(f.runs_kind.clone(), vec![("imf", c.runs_imf.into()), ("pulsos", c.runs_pulses.into())], |w, v| w.runs_kind = v)}
@@ -1599,6 +1739,7 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                         Some(Err(meter::MeterProblem::Missing(k))) => rsx! { p { class: "hint", "{c.missing}: {meter::missing_name(lang, k)}." } },
                         Some(Err(meter::MeterProblem::NotANumber(s))) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
                         Some(Err(_)) => rsx! { p { class: "error", "{c.bad_values}" } },
+                    }
                     }
                 }
             }
