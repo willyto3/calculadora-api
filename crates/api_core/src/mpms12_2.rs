@@ -15,8 +15,19 @@
 //!
 //! El método continuo (cálculo en cada ciclo del computador de flujo) no está: su resultado
 //! difiere del discreto dentro de la tolerancia de §4.3.
+//!
+//! Con factor compuesto (CMF, §9.6.4) el CPL del tiquete es 1; con un medidor compensado por
+//! temperatura o presión, el CTL o el CPL que ya trae el pulso se ponen en 1 (§9.2.5).
+//!
+//! Prueba del medidor (§9.5, §10.5 y §12): por corrida, GSVp = BPV · CTSp · CPSp · CTLp · CPLp
+//! (Ec. 14 a 16) e ISVm = IVm · CTLm · CPLm (Ec. 11), con IVm = pulsos / NKF (Ec. 9); IMF =
+//! GSVp / ISVm (Ec. 19). Con el método de datos promedio se hace lo mismo con los promedios de
+//! las corridas y da el MF directo (Ec. 23). Factores a 6 decimales, volúmenes de prueba a 7
+//! cifras significativas, IMF a 6 decimales y MF a 4 (Tablas 7 y 8).
 
-use crate::calculator::{self, BaseKind, LineInput, TempUnit, VcfInput};
+use crate::calculator::{
+    self, BaseKind, LineInput, ObservedInput, ReadingKind, TempUnit, VcfInput,
+};
 use crate::d1298::{Base, ReadingUnit};
 use crate::mpms11_1::{self, Group, OutOfRange, PressureUnit, RangeError, Result};
 use crate::norm::{Cite, Cited, Norm};
@@ -32,10 +43,23 @@ pub enum TicketDensity {
     /// Densidad a la base (RHObWA) ya calculada: °API o densidad relativa con 60 °F, kg/m³ a
     /// 15 o 20 °C con base métrica.
     Base { kind: BaseKind, value: f64 },
-    /// Densidad observada en kg/m³ (densímetro, o hidrómetro ya corregido por el vidrio) a su
-    /// temperatura y presión manométrica, en las unidades del tiquete. Se lleva a la base con
-    /// MPMS 11.1 Tipo 2 o 2M (§9.2.1).
+    /// Densidad observada en kg/m³ (densímetro, ya con su factor DMF, o hidrómetro ya corregido
+    /// por el vidrio) a su temperatura y presión manométrica, en las unidades del tiquete. Se
+    /// lleva a la base con MPMS 11.1 Tipo 2 o 2M (§9.2.1).
     Observed { value: f64, t: f64, p: f64 },
+    /// Lectura de hidrómetro de vidrio a su temperatura (°API con 60 °F; kg/m³ con base
+    /// métrica): pasa por ASTM D1298 §10, con el HYC, a la base (§9.2.1).
+    Hydrometer { value: f64, t: f64 },
+}
+
+/// Factor del medidor del tiquete.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FactorKind {
+    /// Factor del medidor (MF).
+    #[default]
+    Mf,
+    /// Factor compuesto (CMF = MF · CPL de operación, §9.6.4): el CPL del tiquete es 1.
+    Cmf,
 }
 
 /// Datos de un tiquete de medición.
@@ -54,6 +78,12 @@ pub struct TicketInput {
     pub p: f64,
     pub p_unit: PressureUnit,
     pub sw_percent: f64,
+    /// MF o CMF.
+    pub factor: FactorKind,
+    /// Medidor compensado por temperatura: el CTL del tiquete es 1 (§9.2.5).
+    pub temp_compensated: bool,
+    /// Medidor compensado por presión: el CPL del tiquete es 1 (§9.2.5).
+    pub press_compensated: bool,
 }
 
 /// Resultado del tiquete. Los factores y volúmenes van redondeados como en la Tabla 7 y la
@@ -126,6 +156,32 @@ pub fn ticket(input: &TicketInput) -> Result<TicketResult> {
             };
             (r.rho60, base)
         }
+        TicketDensity::Hydrometer { value, t } => {
+            let kind = match input.base {
+                Base::F60 => ReadingKind::Api,
+                Base::C15 => ReadingKind::Density15,
+                Base::C20 => ReadingKind::Density20,
+            };
+            let r = calculator::observed_to_base(&ObservedInput {
+                kind,
+                value,
+                t,
+                t_final: None,
+                t_unit,
+                group: input.group,
+                meniscus: 0.0,
+                cert_correction: 0.0,
+                thermometer_correction: 0.0,
+                glass_hydrometer: true,
+                scale_ref: None,
+            })?;
+            let base = match input.base {
+                Base::F60 => r.rho60,
+                Base::C15 => r.rho15,
+                Base::C20 => r.rho20,
+            };
+            (r.rho60, base)
+        }
         TicketDensity::Observed { value, t, p } => {
             let r = calculator::line_to_base(&LineInput {
                 value,
@@ -151,8 +207,16 @@ pub fn ticket(input: &TicketInput) -> Result<TicketResult> {
         p_unit: input.p_unit,
         base: input.base,
     })?;
-    let ctl = round_half_up(vcf.ctl, 1e-6);
-    let cpl = round_half_up(vcf.cpl, 1e-6);
+    let ctl = if input.temp_compensated {
+        1.0
+    } else {
+        round_half_up(vcf.ctl, 1e-6)
+    };
+    let cpl = if input.press_compensated || input.factor == FactorKind::Cmf {
+        1.0
+    } else {
+        round_half_up(vcf.cpl, 1e-6)
+    };
     let mf = round_half_up(input.mf, 1e-4);
     let csw_raw = csw(input.sw_percent);
     let csw = round_half_up(csw_raw, 1e-5);
@@ -219,6 +283,188 @@ pub fn repeatability(values: &[f64]) -> Result<Repeatability> {
 /// decimales (Tabla 7).
 pub fn meter_factor_from_imf(imf: &[f64]) -> Result<f64> {
     Ok(round_half_up(repeatability(imf)?.mean, 1e-4))
+}
+
+/// Acero del probador (§9.5; valores por defecto en las Tablas 5 y 6).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ProverSteel {
+    /// Coeficiente lineal del tubo, por grado de la base (1/°F con 60 °F, 1/°C con métrica).
+    pub gl_p: f64,
+    /// Desplazador cautivo con detectores externos: coeficiente lineal de la varilla de los
+    /// detectores (Ec. 5). `None`: detectores internos o probador de tanque (Ec. 4).
+    pub gl_d: Option<f64>,
+    /// Diámetro exterior y espesor de pared, en las mismas unidades (Ec. 6 y 7).
+    pub od: f64,
+    pub wt: f64,
+    /// Módulo de elasticidad, en la unidad de presión de la prueba.
+    pub e: f64,
+    /// Probador de doble pared o tanque atmosférico: CPSp = 1.
+    pub no_pressure: bool,
+}
+
+/// Una corrida de la prueba (o los promedios, con el método de datos promedio).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ProverRun {
+    /// Volumen base del probador (o BPVa = SRu − SRl del tanque, Ec. 16).
+    pub bpv: f64,
+    /// Pulsos del medidor en la corrida.
+    pub pulses: f64,
+    /// Temperatura y presión manométrica en el probador y en el medidor.
+    pub tp: f64,
+    pub pp: f64,
+    pub tm: f64,
+    pub pm: f64,
+    /// Temperatura de la varilla de los detectores (Ec. 5).
+    pub td: Option<f64>,
+    /// Densidad a 60 °F, kg/m³.
+    pub rho60: f64,
+}
+
+/// Medidor maestro usado como patrón (§12.2.3): GSVmm = (pulsos / NKFmm) · MMF · CTLmm · CPLmm,
+/// con la temperatura y presión del maestro en `ProverRun::tp` y `pp`; el acero no entra.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MasterMeter {
+    pub pulses: f64,
+    pub nkf: f64,
+    pub mmf: f64,
+}
+
+/// Datos de una prueba de medidor.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ProveInput {
+    pub base: Base,
+    pub group: Group,
+    pub p_unit: PressureUnit,
+    /// Factor K nominal (pulsos por unidad de volumen indicado).
+    pub nkf: f64,
+    pub steel: ProverSteel,
+    pub run: ProverRun,
+    /// Con medidor maestro, en lugar del probador.
+    pub master: Option<MasterMeter>,
+}
+
+/// Resultado de una corrida, con los redondeos de las Tablas 7 y 8.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProveResult {
+    pub ctsp: f64,
+    pub cpsp: f64,
+    pub ctlp: f64,
+    pub cplp: f64,
+    pub gsvp: f64,
+    pub ivm: f64,
+    pub ctlm: f64,
+    pub cplm: f64,
+    pub isvm: f64,
+    /// GSVp / ISVm a 6 decimales (IMF de la corrida, Ec. 19).
+    pub imf: f64,
+    /// GSVp / ISVm a 4 decimales: el MF con el método de datos promedio (Ec. 23).
+    pub mf: f64,
+}
+
+/// Siete cifras significativas, la mitad hacia arriba (volúmenes de prueba, Tabla 8).
+pub fn sig7(x: f64) -> f64 {
+    if x == 0.0 || !x.is_finite() {
+        return x;
+    }
+    let mag = x.abs().log10().floor() as i32;
+    round_half_up(x, 10f64.powi(mag - 6))
+}
+
+/// CTSp (Ec. 4 o 5) sin redondear.
+pub fn cts(steel: &ProverSteel, tp: f64, td: Option<f64>, tb: f64) -> f64 {
+    let wall = 1.0 + steel.gl_p * (tp - tb);
+    match (steel.gl_d, td) {
+        (Some(gld), Some(td)) => wall * wall * (1.0 + gld * (td - tb)),
+        _ => wall.powi(3),
+    }
+}
+
+/// CPSp (Ec. 6 y 7) sin redondear, con ID = OD − 2·WT y la presión base 0 manométrica.
+pub fn cps(steel: &ProverSteel, pp: f64) -> f64 {
+    if steel.no_pressure {
+        return 1.0;
+    }
+    let id = steel.od - 2.0 * steel.wt;
+    1.0 + id * pp / (steel.e * steel.wt)
+}
+
+/// Una corrida de la prueba (§10.5 y §12.2).
+pub fn prove_run(input: &ProveInput) -> Result<ProveResult> {
+    let s = &input.steel;
+    let r = &input.run;
+    let all = [
+        input.nkf, s.gl_p, s.od, s.wt, s.e, r.bpv, r.pulses, r.tp, r.pp, r.tm, r.pm, r.rho60,
+    ];
+    if all.iter().any(|x| !x.is_finite()) {
+        return Err(OutOfRange(RangeError::MissingValue));
+    }
+    let prover = input.master.is_none();
+    if input.nkf <= 0.0
+        || r.pulses <= 0.0
+        || (prover && (r.bpv <= 0.0 || (!s.no_pressure && (s.e <= 0.0 || s.wt <= 0.0))))
+    {
+        return Err(OutOfRange(RangeError::InvalidReading));
+    }
+    let t_unit = match input.base {
+        Base::F60 => TempUnit::F,
+        _ => TempUnit::C,
+    };
+    let tb = match input.base {
+        Base::F60 => 60.0,
+        Base::C15 => 15.0,
+        Base::C20 => 20.0,
+    };
+    let liquid = |t: f64, p: f64| {
+        calculator::volume_correction(&VcfInput {
+            rho60: r.rho60,
+            group: input.group,
+            t,
+            t_unit,
+            p,
+            p_unit: input.p_unit,
+            base: input.base,
+        })
+    };
+    let f6 = |x: f64| round_half_up(x, 1e-6);
+    let lp = liquid(r.tp, r.pp)?;
+    let lm = liquid(r.tm, r.pm)?;
+    let (ctlp, cplp) = (f6(lp.ctl), f6(lp.cpl));
+    let (ctlm, cplm) = (f6(lm.ctl), f6(lm.cpl));
+    let (ctsp, cpsp, gsvp) = match input.master {
+        Some(mm) => {
+            if !(mm.pulses > 0.0 && mm.nkf > 0.0 && mm.mmf > 0.0) {
+                return Err(OutOfRange(RangeError::InvalidReading));
+            }
+            let ivmm = sig7(mm.pulses / mm.nkf);
+            let mmf = round_half_up(mm.mmf, 1e-4);
+            (1.0, 1.0, sig7(ivmm * mmf * ctlp * cplp))
+        }
+        None => {
+            let ctsp = f6(cts(s, r.tp, r.td, tb));
+            let cpsp = f6(cps(s, r.pp));
+            (ctsp, cpsp, sig7(r.bpv * ctsp * cpsp * ctlp * cplp))
+        }
+    };
+    let ivm = sig7(r.pulses / input.nkf);
+    let isvm = sig7(ivm * ctlm * cplm);
+    Ok(ProveResult {
+        ctsp,
+        cpsp,
+        ctlp,
+        cplp,
+        gsvp,
+        ivm,
+        ctlm,
+        cplm,
+        isvm,
+        imf: f6(gsvp / isvm),
+        mf: round_half_up(gsvp / isvm, 1e-4),
+    })
+}
+
+/// Factor compuesto CMF = MF · CPL a la presión normal de operación (§9.6.4), a 4 decimales.
+pub fn composite_factor(mf: f64, cpl_normal: f64) -> f64 {
+    round_half_up(round_half_up(mf, 1e-4) * cpl_normal, 1e-4)
 }
 
 impl Cited for TicketResult {

@@ -14,9 +14,11 @@ aprobación.
 
 - [ ] **Núcleo: redondeo por norma, citas y errores con su sección** (0.9.2). En su pull
       request, espera aprobación.
-- [ ] **Medidor: ejemplos D.2 a D.4 y E.1 a E.4 de 12.2** (densímetro con DMF, CMF, medidor
-      compensado y prueba con probador: CTS, CPS e IMF). Los valores se leyeron de las figuras
-      del PDF; van en pull requests propios.
+- [ ] **Medidor: prueba del medidor, CMF, medidor compensado e hidrómetro** (0.9.3, sobre el
+      núcleo). Pasan D.2, D.3, D.4, E.1, E.2 y E.4; la E.3 solo en parte, porque la figura no es
+      coherente en el medidor. En su pull request, espera aprobación.
+- [ ] **Método continuo de 12.2** (cálculo en cada ciclo del computador de flujo): sin ejemplo
+      comprobable en la norma; queda sin hacer.
 - [ ] **Módulos de MEJORAS-FUTURAS.md con ejemplos en la biblioteca** (12.2.4, 13.2, 13.3, 17.9
       y 17.4), un pull request por módulo.
 - [ ] **Barra de pestañas para más de siete calculadoras** · **decisión pendiente**: propuesta en

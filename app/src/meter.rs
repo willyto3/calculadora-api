@@ -42,6 +42,38 @@ pub struct MeterForm {
     pub runs: String,
     /// `imf` (factores intermedios) o `pulsos` (método de datos promedio).
     pub runs_kind: String,
+    /// `mf` o `cmf` (factor compuesto: CPL del tiquete = 1).
+    pub factor: String,
+    /// Medidor compensado: `no`, `t` (temperatura), `p` (presión) o `tp`.
+    pub comp: String,
+    /// Prueba del medidor: `rep` (repetibilidad de corridas) o `run` (una corrida del probador
+    /// o los promedios, con el método de datos promedio).
+    pub prove: String,
+    pub bpv: String,
+    pub nkf: String,
+    pub pulses: String,
+    pub tp: String,
+    pub pp: String,
+    pub tm: String,
+    pub pm: String,
+    /// Temperatura de la varilla de los detectores (desplazador cautivo).
+    pub td_rod: String,
+    /// Densidad del líquido en la prueba, kg/m³ a la base (RHOb, como en la norma).
+    pub dp: String,
+    /// `carbono`, `inox304`, `inox316`, `17-4ph` u `otro` (Tablas 5 y 6).
+    pub material: String,
+    pub gl: String,
+    pub gld: String,
+    pub e: String,
+    pub od: String,
+    pub wt: String,
+    /// `interno` (Ec. 4), `cautivo` (desplazador cautivo con detectores externos, Ec. 5) o
+    /// `doble` (doble pared o tanque atmosférico: CPSp = 1) o `maestro` (medidor maestro).
+    pub prover: String,
+    /// Medidor maestro: pulsos, factor K nominal y su factor (MMF).
+    pub nmm: String,
+    pub nkfmm: String,
+    pub mmf: String,
 }
 
 impl Default for MeterForm {
@@ -64,6 +96,28 @@ impl Default for MeterForm {
             sw: String::new(),
             runs: String::new(),
             runs_kind: "imf".into(),
+            factor: "mf".into(),
+            comp: "no".into(),
+            prove: "rep".into(),
+            bpv: String::new(),
+            nkf: String::new(),
+            pulses: String::new(),
+            tp: String::new(),
+            pp: String::new(),
+            tm: String::new(),
+            pm: String::new(),
+            td_rod: String::new(),
+            dp: String::new(),
+            material: "carbono".into(),
+            gl: String::new(),
+            gld: String::new(),
+            e: String::new(),
+            od: String::new(),
+            wt: String::new(),
+            prover: "interno".into(),
+            nmm: String::new(),
+            nkfmm: String::new(),
+            mmf: String::new(),
         }
     }
 }
@@ -91,9 +145,9 @@ pub fn base_from_key(k: &str) -> Base {
 /// Unidades de densidad que acepta cada base: la base misma u observada.
 pub fn density_units(base: Base) -> &'static [&'static str] {
     match base {
-        Base::F60 => &["api", "dr", "obs"],
-        Base::C15 => &["d15", "obs"],
-        Base::C20 => &["d20", "obs"],
+        Base::F60 => &["api", "dr", "obs", "hid"],
+        Base::C15 => &["d15", "obs", "hid"],
+        Base::C20 => &["d20", "obs", "hid"],
     }
 }
 
@@ -111,7 +165,11 @@ pub fn temp_unit(base: Base) -> &'static str {
     }
 }
 
-pub fn p_unit_from_key(k: &str) -> PressureUnit {
+pub fn pressure_unit(k: &str) -> PressureUnit {
+    p_unit_from_key(k)
+}
+
+fn p_unit_from_key(k: &str) -> PressureUnit {
     match k {
         "kpa" => PressureUnit::Kpa,
         "bar" => PressureUnit::Bar,
@@ -157,8 +215,13 @@ impl MeterForm {
         self.iv_mode == "lecturas"
     }
 
+    /// Densidad observada o de hidrómetro: lleva su temperatura.
     pub fn observed(&self) -> bool {
-        self.density_unit() == "obs"
+        matches!(self.density_unit(), "obs" | "hid")
+    }
+
+    pub fn hydrometer(&self) -> bool {
+        self.density_unit() == "hid"
     }
 
     /// Los datos obligatorios del tiquete están vacíos.
@@ -198,6 +261,10 @@ impl MeterForm {
                 t: num(&self.d_t, "d_t", true)?.unwrap_or(0.0),
                 p: num(&self.d_p, "d_p", false)?.unwrap_or(0.0),
             },
+            "hid" => TicketDensity::Hydrometer {
+                value: d,
+                t: num(&self.d_t, "d_t", true)?.unwrap_or(0.0),
+            },
             k => TicketDensity::Base {
                 kind: match k {
                     "dr" => BaseKind::Rd60,
@@ -221,8 +288,104 @@ impl MeterForm {
             p,
             p_unit: p_unit_from_key(&self.p_unit),
             sw_percent: sw,
+            factor: if self.factor == "cmf" {
+                m12::FactorKind::Cmf
+            } else {
+                m12::FactorKind::Mf
+            },
+            temp_compensated: matches!(self.comp.as_str(), "t" | "tp"),
+            press_compensated: matches!(self.comp.as_str(), "p" | "tp"),
         })
         .map_err(MeterProblem::Invalid)
+    }
+
+    /// Una corrida del probador (o los promedios). `None` mientras falten el BPV y los pulsos.
+    pub fn prove_run(&self) -> Option<Result<m12::ProveResult, MeterProblem>> {
+        if self.prove != "run"
+            || (self.bpv.trim().is_empty()
+                && self.pulses.trim().is_empty()
+                && self.nmm.trim().is_empty())
+        {
+            return None;
+        }
+        Some(self.prove_inner())
+    }
+
+    fn prove_inner(&self) -> Result<m12::ProveResult, MeterProblem> {
+        let base = self.base();
+        let metric = base != Base::F60;
+        let pu = p_unit_from_key(&self.p_unit);
+        let master = self.prover == "maestro";
+        let steel_needed = !master && self.prover != "doble";
+        let (gl_def, e_def) = steel_defaults(&self.material, metric, pu);
+        let gl = match num(&self.gl, "gl", gl_def.is_none() && !master)? {
+            Some(x) => x * 1e-6,
+            None => gl_def.unwrap_or(0.0),
+        };
+        let e = match num(&self.e, "e", e_def.is_none() && steel_needed)? {
+            Some(x) => x,
+            None => e_def.unwrap_or(0.0),
+        };
+        let captive = self.prover == "cautivo";
+        let d = num(&self.dp, "dp", true)?.unwrap_or(0.0);
+        let rho60 = match base {
+            Base::F60 => d,
+            Base::C15 => {
+                api_core::calculator::rho60_from_base(BaseKind::D15, d, self.group())
+                    .map_err(MeterProblem::Invalid)?
+                    .rho60
+            }
+            Base::C20 => {
+                api_core::calculator::rho60_from_base(BaseKind::D20, d, self.group())
+                    .map_err(MeterProblem::Invalid)?
+                    .rho60
+            }
+        };
+        let input = m12::ProveInput {
+            base,
+            group: self.group(),
+            p_unit: pu,
+            nkf: num(&self.nkf, "nkf", true)?.unwrap_or(0.0),
+            steel: m12::ProverSteel {
+                gl_p: gl,
+                gl_d: if captive {
+                    num(&self.gld, "gld", true)?.map(|x| x * 1e-6)
+                } else {
+                    None
+                },
+                od: num(&self.od, "od", steel_needed)?.unwrap_or(0.0),
+                wt: num(&self.wt, "wt", steel_needed)?.unwrap_or(1.0),
+                e,
+                no_pressure: !steel_needed,
+            },
+            master: if master {
+                Some(m12::MasterMeter {
+                    pulses: num(&self.nmm, "nmm", true)?.unwrap_or(0.0),
+                    nkf: num(&self.nkfmm, "nkfmm", true)?.unwrap_or(0.0),
+                    mmf: num(&self.mmf, "mmf", true)?.unwrap_or(0.0),
+                })
+            } else {
+                None
+            },
+            run: m12::ProverRun {
+                bpv: num(&self.bpv, "bpv", !master)?.unwrap_or(0.0),
+                pulses: num(&self.pulses, "pulses", true)?.unwrap_or(0.0),
+                tp: num(&self.tp, "tp", true)?.unwrap_or(0.0),
+                pp: num(&self.pp, "pp", false)?.unwrap_or(0.0),
+                tm: num(&self.tm, "tm", true)?.unwrap_or(0.0),
+                pm: num(&self.pm, "pm", false)?.unwrap_or(0.0),
+                td: if captive {
+                    Some(num(&self.td_rod, "td_rod", true)?.unwrap_or(0.0))
+                } else {
+                    None
+                },
+                rho60,
+            },
+        };
+        m12::prove_run(&input).map_err(|e| match e.0 {
+            api_core::RangeError::InvalidReading => MeterProblem::BadValues,
+            _ => MeterProblem::Invalid(e),
+        })
     }
 
     /// Repetibilidad de las corridas escritas (`None` sin corridas).
@@ -249,6 +412,54 @@ fn num(s: &str, key: &'static str, required: bool) -> Result<Option<f64>, MeterP
     parse_num(s)
         .map(Some)
         .ok_or_else(|| MeterProblem::NotANumber(s.trim().to_string()))
+}
+
+/// Coeficiente lineal y módulo de elasticidad por defecto del acero del probador (MPMS 12.2
+/// Tablas 5 y 6), en la unidad de temperatura de la base y la de presión de la prueba. `otro`:
+/// sin valor, hay que escribirlos.
+pub fn steel_defaults(
+    material: &str,
+    metric: bool,
+    pu: PressureUnit,
+) -> (Option<f64>, Option<f64>) {
+    let (gf, gc, e_psi) = match material {
+        "carbono" => (6.20e-6, 11.16e-6, 30_000_000.0),
+        "inox304" => (9.60e-6, 17.28e-6, 28_000_000.0),
+        "inox316" => (8.90e-6, 16.02e-6, 28_000_000.0),
+        "17-4ph" => (6.00e-6, 10.88e-6, 29_000_000.0),
+        _ => return (None, None),
+    };
+    // 1 psi = 6,894757 kPa = 0,06894757 bar.
+    let e = match pu {
+        PressureUnit::Psig => e_psi,
+        PressureUnit::Kpa => e_psi * 6.894757,
+        PressureUnit::Bar => e_psi * 0.06894757,
+    };
+    (Some(if metric { gc } else { gf }), Some(e))
+}
+
+/// Resultado de una corrida del probador.
+pub fn prove_rows(lang: Lang, r: &m12::ProveResult) -> Vec<Row> {
+    let c = texts(lang);
+    let f6 = |name: &str, x: f64| fixed(lang, name, x, 6, x, 6);
+    let v7 = |name: &str, x: f64| Row {
+        unit: name.to_string(),
+        rounded: n(lang, api_core::mpms11_5::significant(x, 7)),
+        raw: n(lang, api_core::mpms11_5::significant(x, 7)),
+    };
+    vec![
+        f6("CTSp", r.ctsp),
+        f6("CPSp", r.cpsp),
+        f6("CTLp", r.ctlp),
+        f6("CPLp", r.cplp),
+        v7("GSVp", r.gsvp),
+        v7("IVm", r.ivm),
+        f6("CTLm", r.ctlm),
+        f6("CPLm", r.cplm),
+        v7("ISVm", r.isvm),
+        f6(c.imf, r.imf),
+        fixed(lang, c.mf_run, r.mf, 4, r.gsvp / r.isvm, 7),
+    ]
 }
 
 fn fixed(lang: Lang, unit: &str, x: f64, dec: usize, raw: f64, raw_dec: usize) -> Row {
@@ -537,6 +748,7 @@ pub fn density_label(lang: Lang, k: &str, base: Base) -> String {
         "d15" => "kg/m³ @ 15 °C".into(),
         "d20" => "kg/m³ @ 20 °C".into(),
         "obs" => format!("{} (kg/m³)", texts(lang).d_obs_option),
+        "hid" => texts(lang).d_hid_option.to_string(),
         _ => {
             let _ = base;
             "°API @ 60 °F".into()
@@ -607,6 +819,55 @@ pub struct MeterTexts {
     pub st_csw: &'static str,
     pub st_nsv: &'static str,
     pub st_swv: &'static str,
+    pub factor: &'static str,
+    pub factor_mf: &'static str,
+    pub factor_cmf: &'static str,
+    pub comp: &'static str,
+    pub comp_no: &'static str,
+    pub comp_t: &'static str,
+    pub comp_p: &'static str,
+    pub comp_tp: &'static str,
+    pub comp_hint: &'static str,
+    pub d_hid_option: &'static str,
+    pub hid_hint: &'static str,
+    pub prove_mode: &'static str,
+    pub prove_rep: &'static str,
+    pub prove_run: &'static str,
+    pub prove_run_hint: &'static str,
+    pub bpv: &'static str,
+    pub nkf: &'static str,
+    pub pulses: &'static str,
+    pub tp: &'static str,
+    pub pp: &'static str,
+    pub tm: &'static str,
+    pub pm: &'static str,
+    pub td_rod: &'static str,
+    pub dp: &'static str,
+    pub material: &'static str,
+    pub mat_carbon: &'static str,
+    pub mat_304: &'static str,
+    pub mat_316: &'static str,
+    pub mat_174: &'static str,
+    pub mat_other: &'static str,
+    pub gl: &'static str,
+    pub gld: &'static str,
+    pub e_mod: &'static str,
+    pub od: &'static str,
+    pub wt: &'static str,
+    pub prover: &'static str,
+    pub prover_int: &'static str,
+    pub prover_cap: &'static str,
+    pub prover_dbl: &'static str,
+    pub imf: &'static str,
+    pub mf_run: &'static str,
+    pub cite_prove: &'static str,
+    pub prover_mm: &'static str,
+    pub nmm: &'static str,
+    pub nkfmm: &'static str,
+    pub mmf_label: &'static str,
+    pub tmm: &'static str,
+    pub pmm: &'static str,
+    pub mm_hint: &'static str,
 }
 
 pub fn texts(lang: Lang) -> &'static MeterTexts {
@@ -626,6 +887,21 @@ pub fn missing_name(lang: Lang, key: &str) -> &'static str {
         "d" => c.density,
         "d_t" => c.d_t,
         "runs" => c.runs,
+        "bpv" => c.bpv,
+        "nkf" => c.nkf,
+        "pulses" => c.pulses,
+        "tp" => c.tp,
+        "tm" => c.tm,
+        "dp" => c.dp,
+        "gl" => c.gl,
+        "gld" => c.gld,
+        "e" => c.e_mod,
+        "od" => c.od,
+        "wt" => c.wt,
+        "td_rod" => c.td_rod,
+        "nmm" => c.nmm,
+        "nkfmm" => c.nkfmm,
+        "mmf" => c.mmf_label,
         _ => c.t,
     }
 }
@@ -692,6 +968,55 @@ static ES: MeterTexts = MeterTexts {
     st_csw: "Corrección por sedimentos y agua (CSW)",
     st_nsv: "Volumen neto estándar (NSV)",
     st_swv: "Volumen de sedimentos y agua (SWV)",
+    factor: "Tipo de factor",
+    factor_mf: "MF, factor del medidor",
+    factor_cmf: "CMF, factor compuesto",
+    comp: "Medidor compensado",
+    comp_no: "No",
+    comp_t: "Por temperatura",
+    comp_p: "Por presión",
+    comp_tp: "Por temperatura y presión",
+    comp_hint: "Con CMF, el CPL del tiquete es 1 (§9.6.4). Si el pulso ya trae el CTL o el CPL, ese factor va en 1 (§9.2.5).",
+    d_hid_option: "Hidrómetro",
+    hid_hint: "Lectura del hidrómetro de vidrio (°API con 60 °F; kg/m³ con base métrica) y su temperatura: pasa por ASTM D1298 §10, con la corrección del vidrio.",
+    prove_mode: "Qué se calcula",
+    prove_rep: "Repetibilidad de las corridas",
+    prove_run: "Corrida del probador",
+    prove_run_hint: "Una corrida, o los promedios de las corridas con el método de datos promedio (Ec. 23). Con el método del factor intermedio, el MF es el promedio de los IMF de cada corrida.",
+    bpv: "Volumen base del probador (BPV)",
+    nkf: "Factor K nominal (pulsos por unidad)",
+    pulses: "Pulsos del medidor",
+    tp: "Temperatura en el probador",
+    pp: "Presión en el probador (opcional)",
+    tm: "Temperatura en el medidor",
+    pm: "Presión en el medidor (opcional)",
+    td_rod: "Temperatura de la varilla de los detectores",
+    dp: "Densidad del líquido a la base (RHOb)",
+    material: "Acero del probador",
+    mat_carbon: "Acero al carbono",
+    mat_304: "Inoxidable 304",
+    mat_316: "Inoxidable 316",
+    mat_174: "17-4PH",
+    mat_other: "Otro",
+    gl: "Coeficiente lineal GLp, ×10⁻⁶ (opcional)",
+    gld: "Coeficiente de la varilla GLd, ×10⁻⁶",
+    e_mod: "Módulo de elasticidad E (opcional)",
+    od: "Diámetro exterior (OD)",
+    wt: "Espesor de pared (WT)",
+    prover: "Tipo de probador",
+    prover_int: "Detectores internos (Ec. 4)",
+    prover_cap: "Desplazador cautivo, detectores externos (Ec. 5)",
+    prover_dbl: "Doble pared o tanque (CPSp = 1)",
+    imf: "IMF de la corrida",
+    mf_run: "MF, datos promedio",
+    cite_prove: "API MPMS 12.2 (2021) §9.5, §10.5 y §12.2, Ec. 4 a 9, 11, 14, 19 y 23; valores por defecto del acero de las Tablas 5 y 6.",
+    prover_mm: "Medidor maestro",
+    nmm: "Pulsos del medidor maestro",
+    nkfmm: "Factor K nominal del maestro",
+    mmf_label: "Factor del maestro (MMF)",
+    tmm: "Temperatura en el maestro",
+    pmm: "Presión en el maestro (opcional)",
+    mm_hint: "Con medidor maestro, GSVmm = pulsos / NKF · MMF · CTLmm · CPLmm; el acero del probador no entra.",
 };
 
 static EN: MeterTexts = MeterTexts {
@@ -756,6 +1081,55 @@ static EN: MeterTexts = MeterTexts {
     st_csw: "Sediment and water correction (CSW)",
     st_nsv: "Net standard volume (NSV)",
     st_swv: "Sediment and water volume (SWV)",
+    factor: "Factor type",
+    factor_mf: "MF, meter factor",
+    factor_cmf: "CMF, composite meter factor",
+    comp: "Compensated meter",
+    comp_no: "No",
+    comp_t: "For temperature",
+    comp_p: "For pressure",
+    comp_tp: "For temperature and pressure",
+    comp_hint: "With a CMF, the ticket CPL is 1 (§9.6.4). If the pulse already carries the CTL or CPL, that factor is 1 (§9.2.5).",
+    d_hid_option: "Hydrometer",
+    hid_hint: "Glass hydrometer reading (°API with 60 °F; kg/m³ with a metric base) and its temperature: it goes through ASTM D1298 section 10, with the glass correction.",
+    prove_mode: "What is calculated",
+    prove_rep: "Repeatability of the runs",
+    prove_run: "Prover run",
+    prove_run_hint: "One run, or the run averages with the average data method (Eq. 23). With the intermediate factor method, the MF is the average of each run's IMF.",
+    bpv: "Base prover volume (BPV)",
+    nkf: "Nominal K factor (pulses per unit)",
+    pulses: "Meter pulses",
+    tp: "Prover temperature",
+    pp: "Prover pressure (optional)",
+    tm: "Meter temperature",
+    pm: "Meter pressure (optional)",
+    td_rod: "Detector rod temperature",
+    dp: "Liquid density at base (RHOb)",
+    material: "Prover steel",
+    mat_carbon: "Carbon steel",
+    mat_304: "Stainless 304",
+    mat_316: "Stainless 316",
+    mat_174: "17-4PH",
+    mat_other: "Other",
+    gl: "Linear coefficient GLp, ×10⁻⁶ (optional)",
+    gld: "Rod coefficient GLd, ×10⁻⁶",
+    e_mod: "Modulus of elasticity E (optional)",
+    od: "Outside diameter (OD)",
+    wt: "Wall thickness (WT)",
+    prover: "Prover type",
+    prover_int: "Internal detectors (Eq. 4)",
+    prover_cap: "Captive displacer, external detectors (Eq. 5)",
+    prover_dbl: "Double wall or tank (CPSp = 1)",
+    imf: "Run IMF",
+    mf_run: "MF, average data",
+    cite_prove: "API MPMS 12.2 (2021) sections 9.5, 10.5 and 12.2, Eq. 4 to 9, 11, 14, 19 and 23; default steel values from Tables 5 and 6.",
+    prover_mm: "Master meter",
+    nmm: "Master meter pulses",
+    nkfmm: "Master meter nominal K factor",
+    mmf_label: "Master meter factor (MMF)",
+    tmm: "Master meter temperature",
+    pmm: "Master meter pressure (optional)",
+    mm_hint: "With a master meter, GSVmm = pulses / NKF · MMF · CTLmm · CPLmm; no prover steel enters.",
 };
 
 static PT: MeterTexts = MeterTexts {
@@ -820,15 +1194,69 @@ static PT: MeterTexts = MeterTexts {
     st_csw: "Correção de sedimentos e água (CSW)",
     st_nsv: "Volume líquido padrão (NSV)",
     st_swv: "Volume de sedimentos e água (SWV)",
+    factor: "Tipo de fator",
+    factor_mf: "MF, fator do medidor",
+    factor_cmf: "CMF, fator composto",
+    comp: "Medidor compensado",
+    comp_no: "Não",
+    comp_t: "Por temperatura",
+    comp_p: "Por pressão",
+    comp_tp: "Por temperatura e pressão",
+    comp_hint: "Com CMF, o CPL do tíquete é 1 (§9.6.4). Se o pulso já traz o CTL ou o CPL, esse fator é 1 (§9.2.5).",
+    d_hid_option: "Densímetro de vidro",
+    hid_hint: "Leitura do densímetro de vidro (°API com 60 °F; kg/m³ com base métrica) e sua temperatura: passa pela ASTM D1298 §10, com a correção do vidro.",
+    prove_mode: "O que se calcula",
+    prove_rep: "Repetibilidade das corridas",
+    prove_run: "Corrida do provador",
+    prove_run_hint: "Uma corrida, ou as médias das corridas com o método de dados médios (Eq. 23). Com o método do fator intermediário, o MF é a média dos IMF de cada corrida.",
+    bpv: "Volume base do provador (BPV)",
+    nkf: "Fator K nominal (pulsos por unidade)",
+    pulses: "Pulsos do medidor",
+    tp: "Temperatura no provador",
+    pp: "Pressão no provador (opcional)",
+    tm: "Temperatura no medidor",
+    pm: "Pressão no medidor (opcional)",
+    td_rod: "Temperatura da haste dos detectores",
+    dp: "Densidade do líquido na base (RHOb)",
+    material: "Aço do provador",
+    mat_carbon: "Aço carbono",
+    mat_304: "Inoxidável 304",
+    mat_316: "Inoxidável 316",
+    mat_174: "17-4PH",
+    mat_other: "Outro",
+    gl: "Coeficiente linear GLp, ×10⁻⁶ (opcional)",
+    gld: "Coeficiente da haste GLd, ×10⁻⁶",
+    e_mod: "Módulo de elasticidade E (opcional)",
+    od: "Diâmetro externo (OD)",
+    wt: "Espessura da parede (WT)",
+    prover: "Tipo de provador",
+    prover_int: "Detectores internos (Eq. 4)",
+    prover_cap: "Deslocador cativo, detectores externos (Eq. 5)",
+    prover_dbl: "Parede dupla ou tanque (CPSp = 1)",
+    imf: "IMF da corrida",
+    mf_run: "MF, dados médios",
+    cite_prove: "API MPMS 12.2 (2021) §9.5, §10.5 e §12.2, Eq. 4 a 9, 11, 14, 19 e 23; valores padrão do aço das Tabelas 5 e 6.",
+    prover_mm: "Medidor mestre",
+    nmm: "Pulsos do medidor mestre",
+    nkfmm: "Fator K nominal do mestre",
+    mmf_label: "Fator do mestre (MMF)",
+    tmm: "Temperatura no mestre",
+    pmm: "Pressão no mestre (opcional)",
+    mm_hint: "Com medidor mestre, GSVmm = pulsos / NKF · MMF · CTLmm · CPLmm; o aço do provador não entra.",
 };
 
 /// Parámetros del enlace (`?pantalla=medidor&…`): `base` (`60F`, `15C`, `20C`), `iv` o `mro` y
 /// `mrc` (lecturas), `mf`, `d`, `ud` (`api`, `dr`, `d15`, `d20`, `obs`), `td` y `pd` (de la
 /// densidad observada), `grupo`, `t`, `p`, `up` (`psi`, `kpa`, `bar`), `sw`, `corridas` y
-/// `tipo` (`imf`, `pulsos`). Un valor que no sirve se ignora y se reporta por su nombre.
-pub const METER_LINK_PARAMS: [&str; 16] = [
+/// `tipo` (`imf`, `pulsos`); `factor` (`mf`, `cmf`), `comp` (`no`, `t`, `p`, `tp`); la prueba con
+/// `prueba` (`rep`, `run`), `probador` (`interno`, `cautivo`, `doble`), `bpv`, `nkf`, `pulsos`,
+/// `tp`, `pp`, `tm`, `pm`, `tdr`, `dp`, `mat` (`carbono`, `inox304`, `inox316`, `17-4ph`, `otro`),
+/// `gl` y `gld` (×10⁻⁶), `e`, `od` y `wt`; con `probador=maestro`, `nmm`, `nkfmm` y `mmf`. Un valor que no sirve se ignora y se reporta por su
+/// nombre.
+pub const METER_LINK_PARAMS: [&str; 38] = [
     "base", "iv", "mro", "mrc", "mf", "d", "ud", "td", "pd", "grupo", "t", "p", "up", "sw",
-    "corridas", "tipo",
+    "corridas", "tipo", "factor", "comp", "prueba", "bpv", "nkf", "pulsos", "tp", "pp", "tm", "pm",
+    "tdr", "dp", "mat", "gl", "gld", "e", "od", "wt", "probador", "nmm", "nkfmm", "mmf",
 ];
 
 pub fn meter_from_query(query: &str) -> (MeterForm, Vec<&'static str>) {
@@ -849,7 +1277,12 @@ pub fn meter_from_query(query: &str) -> (MeterForm, Vec<&'static str>) {
             .unwrap_or_default();
         let choice: Option<&[&str]> = match name {
             "base" => Some(&["60F", "15C", "20C"]),
-            "ud" => Some(&["api", "dr", "d15", "d20", "obs"]),
+            "ud" => Some(&["api", "dr", "d15", "d20", "obs", "hid"]),
+            "factor" => Some(&["mf", "cmf"]),
+            "comp" => Some(&["no", "t", "p", "tp"]),
+            "prueba" => Some(&["rep", "run"]),
+            "mat" => Some(&["carbono", "inox304", "inox316", "17-4ph", "otro"]),
+            "probador" => Some(&["interno", "cautivo", "doble", "maestro"]),
             "grupo" => Some(&["crudo", "producto", "lubricante"]),
             "up" => Some(&["psi", "kpa", "bar"]),
             "tipo" => Some(&["imf", "pulsos"]),
@@ -869,6 +1302,11 @@ pub fn meter_from_query(query: &str) -> (MeterForm, Vec<&'static str>) {
                         "ud" => f.d_unit = u,
                         "grupo" => f.group = u,
                         "up" => f.p_unit = u,
+                        "factor" => f.factor = u,
+                        "comp" => f.comp = u,
+                        "prueba" => f.prove = u,
+                        "mat" => f.material = u,
+                        "probador" => f.prover = u,
                         _ => f.runs_kind = u,
                     }
                 }
@@ -899,6 +1337,23 @@ pub fn meter_from_query(query: &str) -> (MeterForm, Vec<&'static str>) {
                         "td" => f.d_t = v,
                         "pd" => f.d_p = v,
                         "t" => f.t = v,
+                        "bpv" => f.bpv = v,
+                        "nkf" => f.nkf = v,
+                        "pulsos" => f.pulses = v,
+                        "tp" => f.tp = v,
+                        "pp" => f.pp = v,
+                        "tm" => f.tm = v,
+                        "pm" => f.pm = v,
+                        "tdr" => f.td_rod = v,
+                        "dp" => f.dp = v,
+                        "gl" => f.gl = v,
+                        "gld" => f.gld = v,
+                        "e" => f.e = v,
+                        "od" => f.od = v,
+                        "wt" => f.wt = v,
+                        "nmm" => f.nmm = v,
+                        "nkfmm" => f.nkfmm = v,
+                        "mmf" => f.mmf = v,
                         "p" => f.p = v,
                         _ => f.sw = v,
                     }
@@ -993,6 +1448,53 @@ pub mod tests {
         };
         let txt = i18n::error_text(Lang::En, &crate::form::FormError::Range(e));
         assert!(txt.contains("§11.1"), "{txt}");
+    }
+
+    #[test]
+    fn hydrometer_and_composite_factor_d3() {
+        let (f, p) = meter_from_query(
+            "?iv=100000&factor=cmf&mf=1.0012&ud=hid&d=47.2&td=76&grupo=producto&t=77.52",
+        );
+        assert!(p.is_empty(), "{p:?}");
+        let r = f.compute().unwrap();
+        assert_eq!((r.ctl, r.cpl), (0.990875, 1.0));
+        assert_eq!(r.gsv, 99_206.41);
+        // D.4: compensado por temperatura.
+        let (f, _) = meter_from_query(
+            "?iv=95970&factor=cmf&mf=1.0009&comp=t&ud=hid&d=37.5&td=87&grupo=producto&t=60",
+        );
+        assert_eq!(f.compute().unwrap().gsv, 96_056.37);
+    }
+
+    #[test]
+    fn prover_run_e1_and_e2() {
+        let (f, p) = meter_from_query(
+            "?grupo=crudo&prueba=run&bpv=11.90482&nkf=1000&pulsos=11850.80&tp=78.61&pp=39.4\
+             &tm=78.77&pm=44.5&dp=810.852&mat=carbono&od=20&wt=0.5",
+        );
+        assert!(p.is_empty(), "{p:?}");
+        let r = f.prove_run().unwrap().unwrap();
+        assert_eq!((r.gsvp, r.isvm, r.mf), (11.79701, 11.73822, 1.0050));
+        let rows = prove_rows(Lang::Es, &r);
+        assert_eq!(rows[4].rounded, "11,79701");
+        // E.2, corrida 1: desplazador cautivo de inoxidable 316.
+        let (f, p) = meter_from_query(
+            "?grupo=producto&prueba=run&probador=cautivo&bpv=0.7109500&nkf=525&pulsos=374.650\
+             &tp=85.41&pp=81.0&tm=85.42&pm=84.2&tdr=75.11&gld=0.8&dp=741.614&mat=inox316&od=20&wt=1.5",
+        );
+        assert!(p.is_empty(), "{p:?}");
+        let r = f.prove_run().unwrap().unwrap();
+        assert_eq!((r.ctsp, r.cpsp, r.imf), (1.000464, 1.000033, 0.996735));
+        // E.4, corrida 1: medidor maestro.
+        let (f, p) = meter_from_query(
+            "?grupo=crudo&prueba=run&probador=maestro&nmm=22852&nkfmm=2000&mmf=1.0001&nkf=1000\
+             &pulsos=11433&tp=85.82&pp=100.6&tm=85.77&pm=120.3&dp=873.171",
+        );
+        assert!(p.is_empty(), "{p:?}");
+        let r = f.prove_run().unwrap().unwrap();
+        assert_eq!((r.gsvp, r.isvm, r.imf), (11.30043, 11.30760, 0.999366));
+        // Sin datos de la corrida no hay resultado; con el modo de repetibilidad tampoco.
+        assert!(MeterForm::default().prove_run().is_none());
     }
 
     #[test]

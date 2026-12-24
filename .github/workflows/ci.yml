@@ -185,6 +185,10 @@ jobs:
           URL="$md" shot 412-medidor 412 2800
           URL="$md" shot 320-medidor 320 3200
           URL="$md" LENG=en-US shot 412-medidor-ingles 412 2800 --force-dark-mode
+          # Prueba del medidor E.2, corrida 1 (desplazador cautivo, MPMS 12.2 Figura E.2).
+          mp='?pantalla=medidor&grupo=producto&prueba=run&probador=cautivo&bpv=0.7109500&nkf=525&pulsos=374.650&tp=85.41&pp=81.0&tm=85.42&pm=84.2&tdr=75.11&gld=0.8&dp=741.614&mat=inox316&od=20&wt=1.5'
+          URL="$mp" shot 1366x650-medidor-prueba 1366 650 "$desk"
+          URL="$mp" shot 412-medidor-prueba 412 3200
           URL="$md" LENG=pt-BR shot 1536x730-medidor-portugues 1536 730 "$desk"
           URL="$md&pasos=1" shot 412-medidor-pasos 412 4600
           URL='?pantalla=medidor&base=60F&mro=125000&mrc=135000.5&mf=1.0012&d=32&t=85&p=150&sw=0.15&tipo=pulsos&corridas=12234%2012232%2012237%2012237%2012233' shot 412-medidor-lecturas 412 2800
