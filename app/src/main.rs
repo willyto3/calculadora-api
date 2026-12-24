@@ -1436,12 +1436,22 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                             Err(tank::TankProblem::Missing(k)) => rsx! { p { class: "hint", "{c.missing}: {tank::missing_name(lang, k)}." } },
                             Err(tank::TankProblem::NotANumber(s)) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
                             Err(tank::TankProblem::BadVolumes) => rsx! { p { class: "error", "{c.bad_volumes}" } },
-                            Err(tank::TankProblem::Invalid) => rsx! { p { class: "error", "{c.invalid}" } },
+                            Err(tank::TankProblem::Invalid(e)) => rsx! { p { class: "error", "{invalid_text(lang, c.invalid, e)}" } },
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/// Error de un cálculo que la norma no define: con un límite de MPMS 11.1, el texto con su
+/// valor y su sección; si no (lectura o dato que no vale), el aviso general de la pantalla.
+fn invalid_text(lang: Lang, general: &str, e: &api_core::OutOfRange) -> String {
+    if e.cite().is_some() {
+        i18n::error_text(lang, &form::FormError::Range(e.clone()))
+    } else {
+        general.to_string()
     }
 }
 
@@ -1618,7 +1628,7 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                             Err(meter::MeterProblem::Missing(k)) => rsx! { p { class: "hint", "{c.missing}: {meter::missing_name(lang, k)}." } },
                             Err(meter::MeterProblem::NotANumber(s)) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
                             Err(meter::MeterProblem::BadValues) => rsx! { p { class: "error", "{c.bad_values}" } },
-                            Err(meter::MeterProblem::Invalid) => rsx! { p { class: "error", "{c.invalid}" } },
+                            Err(meter::MeterProblem::Invalid(e)) => rsx! { p { class: "error", "{invalid_text(lang, c.invalid, e)}" } },
                         }
                     }
                 }

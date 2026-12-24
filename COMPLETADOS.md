@@ -12,6 +12,7 @@ request o en el commit. Fechas de los commits (UTC).
 
 | Fecha | Qué quedó | Versión | Referencia |
 |---|---|---|---|
+| 24 dic | Núcleo con la norma de cada cálculo en un solo lugar: regla de redondeo por norma, cita (norma y sección) de cada resultado y de cada límite; Tanque y Medidor dicen qué límite de MPMS 11.1 se pasó y su sección | 0.9.2 | PR 32 |
 | 24 dic | Gravedad API: hidrómetro con la escala referida a otra temperatura (ASTM D1298 §10.5, Ec. 10). Densidad en línea: reporte de ASTM D4052 §14 con cuatro cifras significativas | 0.9.1 | PR 31 |
 | 24 dic | Calculadora 7, Medidor: tiquete de medición con MPMS 12.2 (método discreto, Tablas 7 y 8) y repetibilidad de la prueba por rango fijo (§12.3); pasan el tiquete D.1, la Tabla B.1 y las Tablas F.1 y F.2 | 0.9.0 | PR 30 |
 | 24 dic | Tanque: cisterna de buque (MPMS 12.1.1 §9.3, Ec. 4: trimado o escora, sin CTSh ni techo) y ajuste del techo flotante desde la °API de referencia de la tabla (Anexo C.1); pasan los ejemplos A.4 y C.1 | 0.8.6 | PR 29 |

@@ -21,7 +21,13 @@
 use crate::calculator::{self, BaseKind, TempUnit, VcfInput};
 use crate::d1298::Base;
 use crate::mpms11_1::{self as m, Group, OutOfRange, PressureUnit, RangeError, Result};
-use crate::mpms11_5::{self as q, DensityBasis, round_half_up};
+use crate::mpms11_5::{self as q, DensityBasis};
+use crate::norm::{Cite, Cited, Norm};
+
+/// Redondeo de MPMS 12.1.1 (§6.2): la mitad sube.
+fn round_half_up(x: f64, inc: f64) -> f64 {
+    Norm::Mpms12_1_1.round(x, inc)
+}
 
 /// Base de los volúmenes: barriles a 60 °F, o metros cúbicos a 15 o 20 °C.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -206,6 +212,8 @@ pub struct TankResult {
     pub roof_api_obs: Option<f64>,
     /// Buque: TOV corregido por trimado o escora (TOV ± corrección).
     pub tov_trimmed: f64,
+    /// Cisterna de buque (§9.3).
+    pub vessel: bool,
     pub gov: f64,
     /// CTPL redondeado a 5 decimales (MPMS 11.1).
     pub ctpl: f64,
@@ -430,6 +438,7 @@ pub fn tank(input: &TankInput) -> Result<TankResult> {
         roof_density,
         roof_api_obs,
         tov_trimmed,
+        vessel: input.vessel,
         gov,
         ctpl,
         vcf,
@@ -454,4 +463,14 @@ pub fn report_volume(base: TankBase, v: f64) -> f64 {
 
 pub fn report_tons(t: f64) -> f64 {
     round_half_up(t, 0.001)
+}
+
+impl Cited for TankResult {
+    fn cite(&self) -> Cite {
+        Norm::Mpms12_1_1.at(if self.vessel {
+            "§9.3 (Ec. 4) y §14.2"
+        } else {
+            "§9.2 (Ec. 1) y §14.2"
+        })
+    }
 }

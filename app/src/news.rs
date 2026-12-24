@@ -30,6 +30,16 @@ pub const SHOWN: usize = 5;
 
 pub const ITEMS: &[Item] = &[
     Item {
+        version: "0.9.2",
+        place: Where::Both,
+        screen: None,
+        text: [
+            "Cuando un dato sale del rango de la norma, el aviso dice qué límite se pasó y en qué sección está.",
+            "When a value is outside the standard's range, the message says which limit was exceeded and in which section.",
+            "Quando um dado sai da faixa da norma, o aviso diz qual limite foi ultrapassado e em que seção está.",
+        ],
+    },
+    Item {
         version: "0.9.1",
         place: Where::Both,
         screen: Some(Screen::Api),
@@ -181,7 +191,7 @@ mod tests {
     fn android_never_announces_an_inactive_calculator() {
         for lang in [Lang::Es, Lang::En, Lang::Pt] {
             let app = for_app(lang, true);
-            assert!(app.iter().any(|(v, _)| *v == "0.8.2"));
+            assert_eq!(app.len(), SHOWN);
             assert!(
                 app.iter()
                     .all(|(v, _)| !["0.9.0", "0.8.6", "0.8.1", "0.8.0", "0.7.0"].contains(v))

@@ -73,8 +73,9 @@ impl Default for MeterForm {
 pub enum MeterProblem {
     Missing(&'static str),
     NotANumber(String),
-    /// La norma no define el caso (densidad fuera del grupo, temperatura fuera de rango…).
-    Invalid,
+    /// La norma no define el caso (densidad fuera del grupo, temperatura fuera de rango…), con
+    /// el límite que se pasó y su sección.
+    Invalid(api_core::OutOfRange),
     /// Volumen negativo, cierre menor que la apertura, MF de 0 o menos, S&W de 100 % o más.
     BadValues,
 }
@@ -221,7 +222,7 @@ impl MeterForm {
             p_unit: p_unit_from_key(&self.p_unit),
             sw_percent: sw,
         })
-        .map_err(|_| MeterProblem::Invalid)
+        .map_err(MeterProblem::Invalid)
     }
 
     /// Repetibilidad de las corridas escritas (`None` sin corridas).
@@ -975,6 +976,23 @@ pub mod tests {
         assert_eq!(rows.len(), 4);
         let (f, _) = meter_from_query("?corridas=1.0");
         assert_eq!(f.repeatability(), Some(Err(MeterProblem::Missing("runs"))));
+    }
+
+    #[test]
+    fn out_of_range_names_its_section() {
+        let (f, _) = meter_from_query("?iv=100&d=30&t=400");
+        let Err(MeterProblem::Invalid(e)) = f.compute() else {
+            panic!("debía salir de rango");
+        };
+        let txt = i18n::error_text(Lang::Es, &crate::form::FormError::Range(e));
+        assert!(txt.contains("§11.1.6.1 paso 1"), "{txt}");
+        // Densidad fuera del grupo: la sección la agrega el núcleo.
+        let (f, _) = meter_from_query("?base=15C&ud=d15&iv=100&d=400&t=20");
+        let Err(MeterProblem::Invalid(e)) = f.compute() else {
+            panic!("debía salir de rango");
+        };
+        let txt = i18n::error_text(Lang::En, &crate::form::FormError::Range(e));
+        assert!(txt.contains("§11.1"), "{txt}");
     }
 
     #[test]

@@ -623,3 +623,38 @@ pub mod report {
         round_increment(x, 0.00001)
     }
 }
+
+impl crate::norm::Cited for Vcf {
+    fn cite(&self) -> crate::norm::Cite {
+        // Con base métrica, ctl_base viene del paso 2 de §11.1.7.1 (Tipo 1M).
+        crate::norm::Norm::Mpms11_1.at(if self.ctl_base.is_some() {
+            "§11.1.7.1"
+        } else {
+            "§11.1.6.1"
+        })
+    }
+}
+
+impl crate::norm::Cited for LineResult {
+    fn cite(&self) -> crate::norm::Cite {
+        let s = match (self.base.celsius().is_some(), self.meter.is_some()) {
+            (false, false) => "§11.1.6.2",
+            (true, false) => "§11.1.7.2",
+            (false, true) => "§11.1.6.3",
+            (true, true) => "§11.1.7.3",
+        };
+        crate::norm::Norm::Mpms11_1.at(s)
+    }
+}
+
+impl crate::norm::Cited for BaseDensities {
+    fn cite(&self) -> crate::norm::Cite {
+        if self.d1298.is_some() {
+            crate::norm::Norm::D1298.at("§10")
+        } else if self.base == Base::F60 {
+            crate::norm::Norm::Mpms11_1.at("§11.1.6.2")
+        } else {
+            crate::norm::Norm::Mpms11_1.at("§11.1.7.2")
+        }
+    }
+}

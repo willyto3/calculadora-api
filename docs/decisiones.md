@@ -31,6 +31,7 @@ la decidió él en la conversación.
 
 | Fecha | Decisión | Motivo | Referencia |
 |---|---|---|---|
+| 2026-12-24 | `api_core::norm` reúne el nombre y la edición de cada norma, su regla de redondeo (mitad al par en 11.1; mitad hacia arriba en 11.4.1, 11.5, 12.1.1 y 12.2; 11.3.3 y 11.3.4 como 11.1, supuesto porque no lo dicen) y la cita de cada resultado (`Cited`) y de cada límite de rango (`RangeError::cite`). Los redondeos de 12.1.1 y 12.2 pasan por ahí y dan los mismos números: todas las pruebas con ejemplos siguen igual. Tanque y Medidor muestran ahora el límite de MPMS 11.1 que se pasó, con su valor y su sección, en lugar del aviso general | Pedido: redondeo por norma, error con norma y sección, cita en cada resultado | Decisión mía dentro de «continuas después con lo que más puedas» (Willy, 24 dic); se puede cambiar |
 | 2026-12-24 | La Ec. 10 de D1298 (§10.5) entra como «Referencia de la escala del hidrómetro» en las correcciones de Gravedad API, solo con lecturas en kg/m³, aplicada a la lectura ya corregida por menisco y certificado y antes del HYC. Se usa como está impresa (el término cuadrático restando dentro del corchete, como anota la traducción). La norma no trae ejemplo numérico: se prueba la ecuación y el orden | §10.5 dice «corregir la lectura de su escala»; el HYC es de la escala de la base | Decisión mía dentro de «avanza lo más que puedas» (Willy, 24 dic); se puede cambiar |
 | 2026-12-24 | El reporte de D4052 (§14) en Densidad en línea va en un bloque plegado, solo sin presión ni medidor: densidad medida y a la base y DR con 4 cifras significativas, mitad hacia arriba, y °API a 0,1. No cambia el resultado principal (0,1 kg/m³, que da lo mismo entre 100 y 999,9 kg/m³) | D4052 es de laboratorio, a presión atmosférica | Decisión mía; se puede cambiar |
 | 2026-12-24 | Medidor (MPMS 12.2) como calculadora 7, solo en la web (en Android, «Próximamente»): tiquete por el método discreto, con IV escrito o lecturas, densidad de la base u observada (sin corrección del vidrio: la de un hidrómetro se corrige antes en Gravedad API), y la repetibilidad por rango fijo. Quedan fuera el método continuo, el CMF, los medidores compensados, el CTS y CPS del probador y el cálculo de IMF por corrida | Lo que se puede comprobar con ejemplos de la norma en texto (D.1, B.1, F.1 y F.2); D.2 a D.4 y E.1 a E.4 son figuras | Decisión mía dentro de «avanza lo más que puedas» (Willy, 24 dic); se puede cambiar |
@@ -70,6 +71,13 @@ la decidió él en la conversación.
 
 ## Por decidir
 
+- **Pestañas con más de siete calculadoras.** Con siete ya llenan los 1056 px del ancho útil
+  (en español sobran unos 10 px). Propuesta: dejar fijas las tres más usadas (Gravedad API, VCF y
+  Densidad en línea) más la abierta, y llevar el resto a un botón «Más ▾» al final de la fila,
+  que abre una lista con el nombre y la norma de cada una (como las tarjetas del inicio). No suma
+  alto, aguanta cualquier número de calculadoras y en el teléfono no cambia nada (allí está el
+  inicio). Alternativa: agrupar por capítulo (Densidad y VCF · Cantidades · Otros fluidos) con un
+  menú por grupo.
 - **Qué agregar a Densidad en línea:** botón para enviar el resultado al VCF, comprobación de dos
   determinaciones (D4052: dentro de 0,0002 g/mL) o nada.
 - **Licencia de las normas antes de publicar en Play:** ninguna norma revisada trae excepción para
