@@ -182,8 +182,10 @@ async function newsShots() {
   }
 }
 
-// Pestañas de pantalla ancha: las siete calculadoras deben verse completas en una fila (sin
-// deslizar) a 1366 px y más, en los tres idiomas, y cada pestaña en una sola línea.
+// Pestañas de pantalla ancha: las fijas y la abierta deben verse completas en una fila (sin
+// deslizar) desde 1024 px, en los tres idiomas, y cada pestaña en una sola línea. El menú «Más»
+// se abre, queda dentro de la ventana, lista las demás y se cierra con Escape devolviendo el
+// foco al botón.
 async function tabsFit() {
   let fails = 0;
   for (const [w, h] of [[1024, 768], [1366, 650], [1536, 730], [1920, 1080]]) {
@@ -195,16 +197,39 @@ async function tabsFit() {
           const n = document.querySelector('.modules');
           const tabs = [...n.querySelectorAll('.mod-tab')];
           const hs = tabs.map((t) => t.getBoundingClientRect().height);
-          return { scroll: n.scrollWidth, client: n.clientWidth, tabs: tabs.length, maxH: Math.max(...hs), minH: Math.min(...hs) };
+          const right = Math.max(...tabs.map((t) => t.getBoundingClientRect().right));
+          return { right: Math.round(right), client: Math.round(n.getBoundingClientRect().right), tabs: tabs.length, maxH: Math.max(...hs), minH: Math.min(...hs) };
         })()`);
-        const ok = m.scroll <= m.client && m.maxH === m.minH;
-        if (!ok && w >= 1366) fails++;
-        log(`Pestañas ${w} px ${lang} ${s}: ${m.tabs} pestañas, ancho ${m.scroll} de ${m.client}${ok ? ', caben' : ', NO caben'}`);
+        let ok = m.right <= m.client && m.maxH === m.minH;
+        let menu = '';
+        if (s === 'medidor' || lang === 'es') {
+          await ev(`(() => { document.getElementById('mas-btn')?.click(); return true; })()`);
+          await sleep(300);
+          const k = await ev(`(() => {
+            const menu = document.getElementById('mas-menu');
+            if (!menu) return null;
+            const r = menu.getBoundingClientRect();
+            return { items: menu.querySelectorAll('.more-item').length, inside: r.right <= innerWidth && r.bottom <= innerHeight };
+          })()`);
+          if (!k || !k.inside) ok = false;
+          menu = k ? `, menú con ${k.items}${k.inside ? '' : ' FUERA de la ventana'}` : ', el menú NO abre';
+          await shot(`mas-${w}-${lang}-${s}`);
+          // Escape cierra y el foco vuelve al botón.
+          const esc = await ev(`(() => {
+            document.querySelector('#mas-menu .more-item')?.focus();
+            document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            return new Promise((r) => setTimeout(() => r({ closed: !document.getElementById('mas-menu'), focus: document.activeElement?.id }), 300));
+          })()`);
+          if (!esc.closed || esc.focus !== 'mas-btn') ok = false;
+          menu += esc.closed ? (esc.focus === 'mas-btn' ? ', Escape cierra' : ', Escape cierra sin devolver el foco') : ', Escape NO cierra';
+        }
+        if (!ok) fails++;
+        log(`Pestañas ${w} px ${lang} ${s}: ${m.tabs} pestañas, borde ${m.right} de ${m.client}${ok ? ', caben' : ', NO caben'}${menu}`);
         if (s === 'medidor' || lang === 'es') await shot(`pestanas-${w}-${lang}-${s}`);
       }
     }
   }
-  log(fails ? `Pestañas que no caben a 1366 px o más: ${fails}` : 'Pestañas: las siete caben a 1366 px y más en los tres idiomas');
+  log(fails ? `Pestañas o menú «Más» con fallas: ${fails}` : 'Pestañas: caben desde 1024 px en los tres idiomas y el menú «Más» abre y cierra con Escape');
 }
 
 let failed = false;

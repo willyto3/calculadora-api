@@ -12,8 +12,8 @@ aprobación.
 
 ## Siguiente
 
-- [ ] **Botón «Más» en la barra de pestañas** (decisión de Willy, 24 dic): fijas Gravedad API,
-      VCF, Densidad en línea y la que esté abierta; el resto en la lista.
+- [ ] **Botón «Más» en la barra de pestañas** (0.9.3, decisión de Willy, 24 dic). En su pull
+      request, espera aprobación.
 - [ ] **Pantallas de 12.2.4, 13.2, 13.3, 17.9 y 17.4**: el cálculo ya está en el núcleo con sus
       ejemplos; las pantallas van después del botón «Más».
 - [ ] **Método continuo de 12.2** (cálculo en cada ciclo del computador de flujo): sin ejemplo

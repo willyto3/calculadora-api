@@ -67,7 +67,9 @@ async function check(width, height) {
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: narrow });
   await send('Page.navigate', { url });
   await waitFor(narrow ? homeVisible : `!!document.querySelector('.mod-tab.on')`, `${width} px: la app abre`);
-  await waitFor(click(narrow ? '.home-card' : '.mod-tab', 'Tanque'), `${width} px: abrir Tanque`);
+  // En pantalla ancha, Tanque está en el menú «Más»: se abre y se elige ahí.
+  if (!narrow) await ev(`(() => { document.getElementById('mas-btn')?.click(); return true; })()`);
+  await waitFor(click(narrow ? '.home-card' : '.mod-tab, .more-item', 'Tanque'), `${width} px: abrir Tanque`);
   await waitFor(`${title}.startsWith('Tanque')`, `${width} px: Tanque abierto`);
   // Escribe un dato para ver si sobrevive a la recarga.
   await ev(`(() => { const i = document.querySelector('.card input[type=text]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, '1234'); i.dispatchEvent(new Event('input', { bubbles: true })); })()`);

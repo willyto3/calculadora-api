@@ -2769,10 +2769,12 @@ fn screen_desc(t: &i18n::Tr, s: Screen) -> &'static str {
     }
 }
 
-/// Barra de navegación entre calculadoras en pantalla ancha: una pestaña por calculadora, en
-/// una fila que se desliza de lado cuando no caben. Queda fija arriba al bajar. En el
-/// teléfono no se muestra: allí se elige en el inicio. La pestaña de Gravedad API lleva al
-/// inicio, que en pantalla ancha es esa misma calculadora.
+/// Barra de navegación entre calculadoras en pantalla ancha: siempre se ven Gravedad API, VCF y
+/// Densidad en línea, más la calculadora abierta; las demás están en el menú «Más» (decisión de
+/// Willy, 24 dic). Queda fija arriba al bajar. En el teléfono no se muestra: allí se elige en el
+/// inicio. La pestaña de Gravedad API lleva al inicio, que en pantalla ancha es esa calculadora.
+/// El menú se abre con el botón, se recorre con Tab y se cierra con Escape (el foco vuelve al
+/// botón), al elegir o al hacer clic fuera.
 #[component]
 fn NavBar(screen: Signal<Screen>, lang: Lang) -> Element {
     let t = lang.tr();
@@ -2780,31 +2782,84 @@ fn NavBar(screen: Signal<Screen>, lang: Lang) -> Element {
         Screen::Home => Screen::Api,
         s => s,
     };
-    rsx! {
-        nav { class: "modules", aria_label: "{t.nav_aria}",
-            for s in Screen::ALL {
-                if s.active_on(android()) {
-                    button {
-                        r#type: "button",
-                        class: if s == current { "mod-tab on" } else { "mod-tab" },
-                        aria_current: if s == current { "page" } else { "false" },
-                        onclick: move |_| {
-                            if s != current {
-                                go_to(screen, if s == Screen::Api { Screen::Home } else { s });
-                            }
-                        },
-                        span { class: "mod-icon", aria_hidden: "true", dangerous_inner_html: screen_icon(s) }
+    let mut open = use_signal(|| false);
+    let (shown, more) = Screen::tabs(current);
+    let tab = move |s: Screen, in_menu: bool| {
+        let class = match (in_menu, s == current) {
+            (true, _) => "more-item",
+            (false, true) => "mod-tab on",
+            (false, false) => "mod-tab",
+        };
+        if s.active_on(android()) {
+            rsx! {
+                button {
+                    r#type: "button",
+                    class,
+                    aria_current: if s == current { "page" } else { "false" },
+                    onclick: move |_| {
+                        open.set(false);
+                        if s != current {
+                            go_to(screen, if s == Screen::Api { Screen::Home } else { s });
+                        }
+                    },
+                    span { class: "mod-icon", aria_hidden: "true", dangerous_inner_html: screen_icon(s) }
+                    if in_menu {
+                        span { class: "more-text",
+                            span { "{screen_name(t, s)}" }
+                            span { class: "more-desc", "{screen_desc(t, s)}" }
+                        }
+                    } else {
                         span { "{screen_name(t, s)}" }
                     }
-                } else {
-                    // Aún no activa (Android): se ve, se anuncia como desactivada y no abre nada.
+                }
+            }
+        } else {
+            // Aún no activa (Android): se ve, se anuncia como desactivada y no abre nada.
+            rsx! {
+                button {
+                    r#type: "button",
+                    class: "{class} soon",
+                    aria_disabled: "true",
+                    span { class: "mod-icon", aria_hidden: "true", dangerous_inner_html: screen_icon(s) }
+                    span { "{screen_name(t, s)}" }
+                    span { class: "soon-badge", "{t.soon}" }
+                }
+            }
+        }
+    };
+    rsx! {
+        nav {
+            class: "modules",
+            aria_label: "{t.nav_aria}",
+            onkeydown: move |e| {
+                if open() && e.key() == Key::Escape {
+                    open.set(false);
+                    document::eval("document.getElementById('mas-btn')?.focus()");
+                }
+            },
+            for s in shown {
+                {tab(s, false)}
+            }
+            if !more.is_empty() {
+                div { class: "more-wrap",
                     button {
+                        id: "mas-btn",
                         r#type: "button",
-                        class: "mod-tab soon",
-                        aria_disabled: "true",
-                        span { class: "mod-icon", aria_hidden: "true", dangerous_inner_html: screen_icon(s) }
-                        span { "{screen_name(t, s)}" }
-                        span { class: "soon-badge", "{t.soon}" }
+                        class: if open() { "mod-tab more-btn open" } else { "mod-tab more-btn" },
+                        aria_haspopup: "true",
+                        aria_expanded: if open() { "true" } else { "false" },
+                        aria_controls: "mas-menu",
+                        onclick: move |_| open.toggle(),
+                        span { "{t.nav_more}" }
+                        span { class: "more-caret", aria_hidden: "true", "▾" }
+                    }
+                    if open() {
+                        div { class: "more-shade", onclick: move |_| open.set(false) }
+                        div { id: "mas-menu", class: "more-menu",
+                            for s in more {
+                                {tab(s, true)}
+                            }
+                        }
                     }
                 }
             }
