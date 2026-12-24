@@ -20,7 +20,9 @@ aprobación.
 - [ ] **Método continuo de 12.2** (cálculo en cada ciclo del computador de flujo): sin ejemplo
       comprobable en la norma; queda sin hacer.
 - [ ] **Módulos de MEJORAS-FUTURAS.md con ejemplos en la biblioteca** (12.2.4, 13.2, 13.3, 17.9
-      y 17.4), un pull request por módulo.
+      y 17.4): en el núcleo, con sus ejemplos, un pull request por módulo. Esperan aprobación.
+- [ ] **Pantallas de 12.2.4, 13.2, 13.3, 17.9 y 17.4** · **decisión pendiente**: se hacen cuando se
+      decida cómo crece la barra de pestañas.
 - [ ] **Barra de pestañas para más de siete calculadoras** · **decisión pendiente**: propuesta en
       docs/decisiones.md («Por decidir»).
 - [ ] **GLP y LGN** (MPMS 11.2.2, 11.2.4 y 11.2.5), al final de la lista. 11.2.4 necesita su Tabla 2
