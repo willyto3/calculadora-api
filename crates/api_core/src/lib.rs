@@ -9,7 +9,8 @@
 //!   a la base ([`d1298`]).
 //!
 //! - API MPMS 11.5 (2009): densidad, masa y volumen a 60 °F y 15 °C ([`mpms11_5`]).
-//! - API MPMS 12.1.1 (2019): cantidades estáticas en tanques en tierra ([`mpms12_1_1`]).
+//! - API MPMS 12.1.1 (2019): cantidades estáticas en tanques en tierra y buques ([`mpms12_1_1`]).
+//! - API MPMS 12.2 (2021): tiquete de medidor y repetibilidad de pruebas ([`mpms12_2`]).
 //! - API MPMS 11.4.1 (2018): densidad del agua, CTL, CPL, CTPL y CTDW ([`mpms11_4_1`]).
 //! - API MPMS 11.3.3 (2019): etanol combustible desnaturalizado ([`mpms11_3_3`]).
 //! - API MPMS 11.3.4 (2019): mezclas de gasolina y etanol, escenario 4 ([`mpms11_3_4`]).
@@ -27,6 +28,7 @@ pub mod mpms11_3_4;
 pub mod mpms11_4_1;
 pub mod mpms11_5;
 pub mod mpms12_1_1;
+pub mod mpms12_2;
 pub mod zones;
 
 pub use mpms11_1::{Group, OutOfRange, PressureUnit, RangeError};

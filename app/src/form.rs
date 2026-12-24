@@ -214,6 +214,8 @@ pub enum Screen {
     Tank,
     /// Agua (MPMS 11.4.1), etanol combustible (11.3.3) y mezclas gasolina-etanol (11.3.4).
     Fluids,
+    /// Tiquete de medidor y repetibilidad de la prueba (MPMS 12.2).
+    Meter,
 }
 
 /// Calculadoras activas en la app de Android. Para activar otra, basta con agregarla aquí; las
@@ -228,13 +230,14 @@ impl Screen {
     }
 
     /// Las calculadoras, en el orden de las pestañas y de las tarjetas del inicio.
-    pub const ALL: [Screen; 6] = [
+    pub const ALL: [Screen; 7] = [
         Screen::Api,
         Screen::Vcf,
         Screen::Line,
         Screen::Conv,
         Screen::Tank,
         Screen::Fluids,
+        Screen::Meter,
     ];
 
     pub fn key(self) -> &'static str {
@@ -246,6 +249,7 @@ impl Screen {
             Screen::Conv => "conversiones",
             Screen::Tank => "tanque",
             Screen::Fluids => "agua-etanol",
+            Screen::Meter => "medidor",
         }
     }
 

@@ -73,7 +73,7 @@ async function device(width, height, phone) {
       : [{ name: 'pointer', value: 'fine' }, { name: 'hover', value: 'hover' }],
   });
 }
-const ORDER = ['api', 'vcf', 'linea', 'conversiones', 'tanque', 'agua-etanol'];
+const ORDER = ['api', 'vcf', 'linea', 'conversiones', 'tanque', 'agua-etanol', 'medidor'];
 const titleVisible = `(() => { const h = document.getElementById('pantalla-titulo'); return !!(h && h.offsetParent); })()`;
 async function open(query, lang = 'es', zoom = 100) {
   await send('Page.navigate', { url });
@@ -150,7 +150,7 @@ const fitExpr = `(() => {
 })()`;
 
 async function selectsFit() {
-  const screens = ['api', 'vcf', 'linea', 'conversiones', 'tanque', 'agua-etanol'];
+  const screens = ['api', 'vcf', 'linea', 'conversiones', 'tanque', 'agua-etanol', 'medidor'];
   let fails = 0;
   for (const [w, h, phone, zoom] of [[320, 760, true, 100], [390, 759, true, 100], [390, 759, true, 130], [412, 915, true, 100], [768, 1024, true, 100], [1024, 768, false, 100], [1366, 650, false, 100], [1920, 1080, false, 100]]) {
     await device(w, h, phone);
@@ -182,6 +182,31 @@ async function newsShots() {
   }
 }
 
+// Pestañas de pantalla ancha: las siete calculadoras deben verse completas en una fila (sin
+// deslizar) a 1366 px y más, en los tres idiomas, y cada pestaña en una sola línea.
+async function tabsFit() {
+  let fails = 0;
+  for (const [w, h] of [[1024, 768], [1366, 650], [1536, 730], [1920, 1080]]) {
+    await device(w, h, false);
+    for (const lang of ['es', 'en', 'pt']) {
+      for (const s of ['api', 'medidor']) {
+        await open(`?pantalla=${s}`, lang);
+        const m = await ev(`(() => {
+          const n = document.querySelector('.modules');
+          const tabs = [...n.querySelectorAll('.mod-tab')];
+          const hs = tabs.map((t) => t.getBoundingClientRect().height);
+          return { scroll: n.scrollWidth, client: n.clientWidth, tabs: tabs.length, maxH: Math.max(...hs), minH: Math.min(...hs) };
+        })()`);
+        const ok = m.scroll <= m.client && m.maxH === m.minH;
+        if (!ok && w >= 1366) fails++;
+        log(`Pestañas ${w} px ${lang} ${s}: ${m.tabs} pestañas, ancho ${m.scroll} de ${m.client}${ok ? ', caben' : ', NO caben'}`);
+        if (s === 'medidor' || lang === 'es') await shot(`pestanas-${w}-${lang}-${s}`);
+      }
+    }
+  }
+  log(fails ? `Pestañas que no caben a 1366 px o más: ${fails}` : 'Pestañas: las siete caben a 1366 px y más en los tres idiomas');
+}
+
 let failed = false;
 try {
   if (baseline) {
@@ -192,6 +217,7 @@ try {
   }
   await phoneScreens();
   await newsShots().catch((e) => log(`novedades: ${e.message}`));
+  await tabsFit().catch((e) => log(`pestañas: ${e.message}`));
   await selectsFit();
 } catch (e) {
   console.error(e.message);

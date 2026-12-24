@@ -1,4 +1,4 @@
-//! Lo escrito en las seis calculadoras se guarda en `sessionStorage` del navegador, para que
+//! Lo escrito en las siete calculadoras se guarda en `sessionStorage` del navegador, para que
 //! sobreviva a una recarga de la página. Dura lo que dure la pestaña (o la app abierta en
 //! Android): al cerrarla, se borra. No sale del equipo.
 //!
@@ -10,6 +10,7 @@
 use crate::conv::ConvForm;
 use crate::fluids::FluidsForm;
 use crate::form::{LineForm, ObservedForm, VcfForm};
+use crate::meter::MeterForm;
 use crate::tank::TankForm;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
@@ -27,9 +28,10 @@ pub struct Saved {
     pub conv: Option<ConvForm>,
     pub tank: Option<TankForm>,
     pub fluids: Option<FluidsForm>,
+    pub meter: Option<MeterForm>,
 }
 
-/// Vista de los seis formularios para guardarlos.
+/// Vista de los siete formularios para guardarlos.
 pub struct Forms<'a> {
     pub api: &'a ObservedForm,
     pub vcf: &'a VcfForm,
@@ -37,6 +39,7 @@ pub struct Forms<'a> {
     pub conv: &'a ConvForm,
     pub tank: &'a TankForm,
     pub fluids: &'a FluidsForm,
+    pub meter: &'a MeterForm,
 }
 
 fn field<T: DeserializeOwned>(m: &Map<String, Value>, k: &str) -> Option<T> {
@@ -55,10 +58,11 @@ pub fn load(json: &str) -> Saved {
         conv: field(&m, "conversiones"),
         tank: field(&m, "tanque"),
         fluids: field(&m, "agua-etanol"),
+        meter: field(&m, "medidor"),
     }
 }
 
-/// Texto JSON con los seis formularios.
+/// Texto JSON con los siete formularios.
 pub fn dump(f: &Forms) -> String {
     let mut m = Map::new();
     let mut put = |k: &str, v: serde_json::Result<Value>| {
@@ -72,6 +76,7 @@ pub fn dump(f: &Forms) -> String {
     put("conversiones", serde_json::to_value(f.conv));
     put("tanque", serde_json::to_value(f.tank));
     put("agua-etanol", serde_json::to_value(f.fluids));
+    put("medidor", serde_json::to_value(f.meter));
     Value::Object(m).to_string()
 }
 
@@ -128,6 +133,7 @@ mod tests {
     #[test]
     fn round_trip_keeps_every_form() {
         let (api, vcf, line, conv, tank, fluids) = sample();
+        let meter = crate::meter::meter_from_query("?iv=100&d=30&t=70&mf=1.0012").0;
         let json = dump(&Forms {
             api: &api,
             vcf: &vcf,
@@ -135,6 +141,7 @@ mod tests {
             conv: &conv,
             tank: &tank,
             fluids: &fluids,
+            meter: &meter,
         });
         let s = load(&json);
         assert_eq!(s.api.as_ref(), Some(&api));
@@ -143,6 +150,7 @@ mod tests {
         assert_eq!(s.conv.as_ref(), Some(&conv));
         assert_eq!(s.tank.as_ref(), Some(&tank));
         assert_eq!(s.fluids.as_ref(), Some(&fluids));
+        assert_eq!(s.meter.as_ref(), Some(&meter));
     }
 
     #[test]

@@ -12,6 +12,7 @@ request o en el commit. Fechas de los commits (UTC).
 
 | Fecha | Qué quedó | Versión | Referencia |
 |---|---|---|---|
+| 24 dic | Calculadora 7, Medidor: tiquete de medición con MPMS 12.2 (método discreto, Tablas 7 y 8) y repetibilidad de la prueba por rango fijo (§12.3); pasan el tiquete D.1, la Tabla B.1 y las Tablas F.1 y F.2 | 0.9.0 | PR 30 |
 | 24 dic | Tanque: cisterna de buque (MPMS 12.1.1 §9.3, Ec. 4: trimado o escora, sin CTSh ni techo) y ajuste del techo flotante desde la °API de referencia de la tabla (Anexo C.1); pasan los ejemplos A.4 y C.1 | 0.8.6 | PR 29 |
 | 23 dic | «Novedades» en la Ayuda: lo nuevo de cada versión para quien usa la app, en los tres idiomas; en Android sin las calculadoras inactivas | 0.8.5 | PR 28 |
 | 23 dic | Gravedad API: el botón «Calcular VCF con este resultado» baja entre el subgrupo y «Otras densidades» | 0.8.4 | PR 27 |

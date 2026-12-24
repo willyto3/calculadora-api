@@ -30,6 +30,16 @@ pub const SHOWN: usize = 5;
 
 pub const ITEMS: &[Item] = &[
     Item {
+        version: "0.9.0",
+        place: Where::Web,
+        screen: Some(Screen::Meter),
+        text: [
+            "Nueva calculadora Medidor: el tiquete de un medidor con MPMS 12.2 y la repetibilidad de la prueba.",
+            "New Meter calculator: a meter ticket with MPMS 12.2 and the proving repeatability.",
+            "Nova calculadora Medidor: o tíquete de um medidor com a MPMS 12.2 e a repetibilidade da prova.",
+        ],
+    },
+    Item {
         version: "0.8.6",
         place: Where::Web,
         screen: Some(Screen::Tank),
@@ -143,7 +153,7 @@ mod tests {
         let newest = ITEMS.iter().find(|it| it.place != Where::Android).unwrap();
         assert_eq!(web[0].0, newest.version);
         assert!(web.iter().all(|(v, _)| *v != "0.8.2"));
-        assert!(web.iter().any(|(v, _)| *v == "0.8.6"));
+        assert!(web.iter().any(|(v, _)| *v == "0.9.0"));
     }
 
     #[test]
@@ -153,7 +163,7 @@ mod tests {
             assert!(app.iter().any(|(v, _)| *v == "0.8.2"));
             assert!(
                 app.iter()
-                    .all(|(v, _)| !["0.8.6", "0.8.1", "0.8.0", "0.7.0"].contains(v))
+                    .all(|(v, _)| !["0.9.0", "0.8.6", "0.8.1", "0.8.0", "0.7.0"].contains(v))
             );
         }
     }

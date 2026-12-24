@@ -8,7 +8,7 @@ title = "Calculadora API · Black Dog Solutions"
 [bundle]
 identifier = "com.blackdogsolutions.calculadoraapi"
 publisher = "Black Dog Solutions"
-short_description = "Gravedad API, VCF, conversiones, tanques, agua y etanol (ASTM D1298 y API MPMS)"
+short_description = "Gravedad API, VCF, conversiones, tanques, agua, etanol y medidores (ASTM D1298 y API MPMS)"
 
 [android]
 min_sdk = 24
