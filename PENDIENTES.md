@@ -5,26 +5,19 @@ que no urge están en [MEJORAS-FUTURAS.md](MEJORAS-FUTURAS.md); lo cerrado, en
 [COMPLETADOS.md](COMPLETADOS.md).
 
 **Decisión pendiente** significa que no se toca hasta que Willy decida. Estado al 24 de diciembre
-de 2026, versión 0.9.1 publicada (PR 29, 30 y 31 unidos). Los pull request abiertos esperan su
+de 2026, versión 0.9.2 publicada (PR 32 a 38 unidos). Los pull request abiertos esperan su
 aprobación.
 
 ---
 
 ## Siguiente
 
-- [ ] **Núcleo: redondeo por norma, citas y errores con su sección** (0.9.2). En su pull
-      request, espera aprobación.
-- [ ] **Medidor: prueba del medidor, CMF, medidor compensado e hidrómetro** (0.9.3, sobre el
-      núcleo). Pasan D.2, D.3, D.4, E.1, E.2 y E.4; la E.3 solo en parte, porque la figura no es
-      coherente en el medidor. En su pull request, espera aprobación.
+- [ ] **Botón «Más» en la barra de pestañas** (decisión de Willy, 24 dic): fijas Gravedad API,
+      VCF, Densidad en línea y la que esté abierta; el resto en la lista.
+- [ ] **Pantallas de 12.2.4, 13.2, 13.3, 17.9 y 17.4**: el cálculo ya está en el núcleo con sus
+      ejemplos; las pantallas van después del botón «Más».
 - [ ] **Método continuo de 12.2** (cálculo en cada ciclo del computador de flujo): sin ejemplo
       comprobable en la norma; queda sin hacer.
-- [ ] **Módulos de MEJORAS-FUTURAS.md con ejemplos en la biblioteca** (12.2.4, 13.2, 13.3, 17.9
-      y 17.4): en el núcleo, con sus ejemplos, un pull request por módulo. Esperan aprobación.
-- [ ] **Pantallas de 12.2.4, 13.2, 13.3, 17.9 y 17.4** · **decisión pendiente**: se hacen cuando se
-      decida cómo crece la barra de pestañas.
-- [ ] **Barra de pestañas para más de siete calculadoras** · **decisión pendiente**: propuesta en
-      docs/decisiones.md («Por decidir»).
 - [ ] **GLP y LGN** (MPMS 11.2.2, 11.2.4 y 11.2.5), al final de la lista. 11.2.4 necesita su Tabla 2
       entera y 11.2.5 su Tabla 1 entera: no se publican hasta aclarar la licencia con API. 11.2.2 usa
       solo las constantes de sus ecuaciones.
