@@ -2868,7 +2868,7 @@ fn screen_norm(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Fluids => t.header_fluids,
         Screen::Meter => "API MPMS 12.2",
         Screen::Prover => "API MPMS 12.2.4",
-        Screen::Stats => "API MPMS 13.2 y 13.3",
+        Screen::Stats => "API MPMS 13.2 · 13.3",
     }
 }
 
