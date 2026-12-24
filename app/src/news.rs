@@ -32,6 +32,16 @@ pub const ITEMS: &[Item] = &[
     Item {
         version: "0.10.0",
         place: Where::Web,
+        screen: Some(Screen::Marine),
+        text: [
+            "Calculadora nueva, Medición marina: factor de experiencia del buque por el método primario y el de Dixon (MPMS 17.9) y cuña de OBQ y ROB (MPMS 17.4).",
+            "New calculator, Marine: vessel experience factor by the primary and Dixon methods (MPMS 17.9) and the OBQ/ROB wedge (MPMS 17.4).",
+            "Calculadora nova, Medição marítima: fator de experiência do navio pelo método primário e pelo de Dixon (MPMS 17.9) e cunha de OBQ e ROB (MPMS 17.4).",
+        ],
+    },
+    Item {
+        version: "0.10.0",
+        place: Where::Web,
         screen: Some(Screen::Stats),
         text: [
             "Calculadora nueva, Estadística: límites de control de los factores de medidor (MPMS 13.2) e incertidumbre estándar, combinada y expandida (MPMS 13.3).",

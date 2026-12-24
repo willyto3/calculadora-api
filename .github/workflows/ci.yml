@@ -197,6 +197,12 @@ jobs:
           URL="$es" shot 412-estadistica 412 1800
           eb='?pantalla=estadistica&modo=combinada&componentes=1%200.0128%0A1%200.0014%0A1%200.0077%0A-1%200.0042%0A1%200.0092%0A1%200.0287%0A1%200.0638%201%0A-1%200.0638%201%0A1%200.0111%202%0A-1%200.0111%202'
           URL="$eb" LENG=en-US shot 1366x650-estadistica-b1-ingles 1366 650 "$desk" --force-dark-mode
+          # Medición marina: VEF del Anexo A (17.9) y cuña A.3.1 (17.4).
+          mv='?pantalla=marina&modo=primario&viajes=684312%20684300%0A603640%20602180%0A666522%20668232%0A600130%20600501%0A714018%20715061%0A670829%20673712%0A673243%20673945%0A586275%20586654%0A597724%20598473%0A679929%20680845%0A650037%20650953%0A627632%20627944%0A550006%20550335%0A645973%20648815%0A457701%20458477'
+          URL="$mv" shot 1366x650-marina 1366 650 "$desk"
+          URL="$mv" shot 412-marina 412 2000
+          mc='?pantalla=marina&modo=cuna&u=4.90&d=20.18&trim=5.30&lbp=220&s=0.19&l=35.35&tv=379.68'
+          URL="$mc" LENG=en-US shot 1366x650-marina-cuna-ingles 1366 650 "$desk" --force-dark-mode
           # Prueba del medidor E.2, corrida 1 (desplazador cautivo, MPMS 12.2 Figura E.2).
           mp='?pantalla=medidor&grupo=producto&prueba=run&probador=cautivo&bpv=0.7109500&nkf=525&pulsos=374.650&tp=85.41&pp=81.0&tm=85.42&pm=84.2&tdr=75.11&gld=0.8&dp=741.614&mat=inox316&od=20&wt=1.5'
           URL="$mp" shot 1366x650-medidor-prueba 1366 650 "$desk"
