@@ -35,6 +35,7 @@ pub mod mpms12_2;
 pub mod mpms12_2_4;
 pub mod mpms13_2;
 pub mod mpms13_3;
+pub mod mpms17_4;
 pub mod mpms17_9;
 pub mod norm;
 pub mod zones;

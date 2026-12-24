@@ -12,6 +12,7 @@ request o en el commit. Fechas de los commits (UTC).
 
 | Fecha | Qué quedó | Versión | Referencia |
 |---|---|---|---|
+| 24 dic | Núcleo: fórmula de cuña para OBQ y ROB (API MPMS 17.4, Anexo C) y la simplificada (C.3). Pasan A.3.1 (132,12 bbl en cadena; la norma imprime 131,98 con redondeos intermedios) y C.3. Sin pantalla todavía | 0.9.2 | PR 38 |
 | 24 dic | Núcleo: factor de experiencia del buque (API MPMS 17.9) por el método primario (banda de ±0,30 %) y el alterno (Dixon al 90 %). Pasan los Anexos A, B y F. Sin pantalla todavía | 0.9.2 | PR 37 |
 | 24 dic | Núcleo: incertidumbre de medición (API MPMS 13.3): estándar normal, rectangular, triangular, Tipo A y por rango, combinada con grupos correlacionados y expandida. Pasan los ejemplos 1 a 3 de §5.5.5.4 y el Anexo B.1. Sin pantalla todavía | 0.9.2 | PR 36 |
 | 24 dic | Núcleo: límites de control de los factores de medidor (API MPMS 13.2, Anexo C) por desviación estándar, por rango de las corridas y con gráfico XmR. Pasa el factor de Student del Anexo C; las Tablas C.4 a C.6 se comprobaron con los datos de la Tabla 3 fuera del repositorio. Sin pantalla todavía | 0.9.2 | PR 35 |

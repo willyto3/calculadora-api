@@ -19,10 +19,13 @@ En el orden acordado (ver `docs/decisiones.md`):
 
 Después, según el plan de una sola app, cálculos de cantidades y medición:
 
-- **MPMS 12.1.1** (tanque y buque) y **12.2** (tiquete de medidor y probador): usan 11.1 y 11.5.
-- **MPMS 12.2.4** (volumen base de probador), **13.2** y **13.3** (factores de medidor e
-  incertidumbre), **17.9** y **17.4** (medición marina).
-- **MPMS 11.3.3/11.3.4, 18.2, 23.1, 16.2 y 2.2A**, de uso más específico.
+- Hechos: **MPMS 12.1.1** (Tanque), **12.2** (Medidor, con la prueba) y **11.3.3/11.3.4** (Agua
+  y etanol).
+- **Pantallas de MPMS 12.2.4** (volumen base de probador), **13.2** y **13.3** (control de
+  factores e incertidumbre), **17.9** y **17.4** (medición marina): el cálculo ya está en el
+  núcleo con sus ejemplos (0.9.2); falta la pantalla, que espera la decisión de la barra
+  de pestañas.
+- **MPMS 18.2, 23.1, 16.2 y 2.2A**, de uso más específico.
 - **MPMS 19.1** (pérdidas) al final: necesita las tablas de propiedades de 19.4.
 - **ASTM D3230 e ISO 13528** · **decisión pendiente**: no son normas API; decidir si entran.
 
