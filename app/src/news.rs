@@ -205,7 +205,11 @@ mod tests {
         // Lo de solo Android (como la 0.8.2) no sale en la web, y van de la más nueva a la más
         // vieja.
         assert!(web.iter().all(|(v, _)| *v != "0.8.2"));
-        let num = |v: &str| v.split('.').map(|x| x.parse::<u32>().unwrap()).collect::<Vec<_>>();
+        let num = |v: &str| {
+            v.split('.')
+                .map(|x| x.parse::<u32>().unwrap())
+                .collect::<Vec<_>>()
+        };
         assert!(web.windows(2).all(|w| num(w[0].0) >= num(w[1].0)));
     }
 
