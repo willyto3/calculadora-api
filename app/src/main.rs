@@ -1811,7 +1811,6 @@ fn ModuleScreen(
     };
     let key = screen.key();
     let f = mods.read().get(key).cloned().unwrap_or_else(|| spec.form());
-    let c = conv::texts(lang);
     let empty = spec.is_empty(&f);
     let result = (spec.compute)(&f, lang);
     let fields = spec.visible(&f);
@@ -1857,7 +1856,7 @@ fn ModuleScreen(
             }
             div { class: "col", aria_live: "polite",
                 section { class: "card results tank-out",
-                    h2 { "{lang.tr().results_title}" }
+                    h2 { "{modules::pick(lang, &RESULT)}" }
                     if empty {
                         p { class: "hint", "{modules::pick(lang, &EMPTY)}" }
                     } else {
@@ -1865,12 +1864,12 @@ fn ModuleScreen(
                             Ok(blocks) => rsx! {
                                 for b in blocks.iter() {
                                     h3 { "{b.title}" }
-                                    ConvRows { lang, rows: b.rows.clone(), head: Some(c.rounded) }
+                                    ConvRows { lang, rows: b.rows.clone(), head: Some(modules::pick(lang, &REPORTED)) }
                                     for note in b.notes.iter() {
                                         p { class: "hint", "{note}" }
                                     }
                                 }
-                                p { class: "cite", "{(spec.cite)(&f, lang)}" }
+                                p { class: "cite", "{modules::localize_cite(lang, &(spec.cite)(&f, lang))}" }
                             },
                             Err(modules::Problem::Missing(k)) => rsx! { p { class: "hint", "{modules::pick(lang, &MISSING)}: {spec.label(lang, k)}." } },
                             Err(modules::Problem::NotANumber(s)) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
@@ -1889,6 +1888,8 @@ const EMPTY: modules::T3 = [
     "Escreva os dados para ver o resultado.",
 ];
 const MISSING: modules::T3 = ["Falta", "Missing", "Falta"];
+const RESULT: modules::T3 = ["Resultado", "Result", "Resultado"];
+const REPORTED: modules::T3 = ["Reportado", "Reported", "Reportado"];
 
 /// Pantalla 6, Agua y etanol (MPMS 11.4.1, 11.3.3 y 11.3.4): tres modos en una pantalla.
 #[component]
@@ -2871,8 +2872,12 @@ fn screen_norm(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Fluids => t.header_fluids,
         Screen::Meter => "API MPMS 12.2",
         Screen::Prover => "API MPMS 12.2.4",
+<<<<<<< HEAD
         Screen::Marine => "API MPMS 17.9 y 17.4",
         Screen::Stats => "API MPMS 13.2 y 13.3",
+=======
+        Screen::Stats => "API MPMS 13.2 · 13.3",
+>>>>>>> feat/pantalla-estadistica
     }
 }
 
