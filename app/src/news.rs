@@ -32,6 +32,16 @@ pub const ITEMS: &[Item] = &[
     Item {
         version: "0.10.0",
         place: Where::Web,
+        screen: Some(Screen::Stats),
+        text: [
+            "Calculadora nueva, Estadística: límites de control de los factores de medidor (MPMS 13.2) e incertidumbre estándar, combinada y expandida (MPMS 13.3).",
+            "New calculator, Statistics: control limits for meter factors (MPMS 13.2) and standard, combined and expanded uncertainty (MPMS 13.3).",
+            "Calculadora nova, Estatística: limites de controle dos fatores do medidor (MPMS 13.2) e incerteza padrão, combinada e expandida (MPMS 13.3).",
+        ],
+    },
+    Item {
+        version: "0.10.0",
+        place: Where::Web,
         screen: Some(Screen::Prover),
         text: [
             "Calculadora nueva, Probador: volumen base de un probador por extracción de agua (MPMS 12.2.4), con cada llenado, la pasada, la repetibilidad y el BPV.",

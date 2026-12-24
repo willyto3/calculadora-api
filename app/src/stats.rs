@@ -1,0 +1,544 @@
+//! Pantalla Estadística: límites de control de los factores de medidor (API MPMS 13.2, Anexo C)
+//! e incertidumbre de medición (API MPMS 13.3), con un modo por cálculo.
+
+use crate::form::Screen;
+use crate::i18n::Lang;
+use crate::modules::{
+    Block, Field, Kind, ModForm, Problem, Spec, block, lines, need, num, numbers, pick, plain, row,
+};
+use api_core::mpms11_5::round_half_up as r;
+use api_core::mpms13_2 as c2;
+use api_core::mpms13_3 as c3;
+
+const RANGE: &[&str] = &["rango"];
+const TRIALS: &[&str] = &["corridas"];
+const TYPE_A: &[&str] = &["tipoa"];
+const BY_RANGE: &[&str] = &["porrango"];
+const COMB: &[&str] = &["combinada"];
+
+const fn f(
+    key: &'static str,
+    label: [&'static str; 3],
+    kind: Kind,
+    optional: bool,
+    hint: Option<[&'static str; 3]>,
+    modes: &'static [&'static str],
+) -> Field {
+    Field {
+        key,
+        label,
+        kind,
+        optional,
+        hint,
+        modes,
+    }
+}
+
+static FIELDS: [Field; 10] = [
+    f(
+        "modo",
+        ["Qué se calcula", "What is calculated", "O que se calcula"],
+        Kind::Choice(&[
+            (
+                "xmr",
+                [
+                    "Límites de control: gráfico XmR (13.2)",
+                    "Control limits: XmR chart (13.2)",
+                    "Limites de controle: gráfico XmR (13.2)",
+                ],
+            ),
+            (
+                "rango",
+                [
+                    "Límites de control: rango de las corridas (13.2)",
+                    "Control limits: range of the runs (13.2)",
+                    "Limites de controle: faixa das corridas (13.2)",
+                ],
+            ),
+            (
+                "corridas",
+                [
+                    "Límites de control: factores de prueba (13.2)",
+                    "Control limits: trial factors (13.2)",
+                    "Limites de controle: fatores de prova (13.2)",
+                ],
+            ),
+            (
+                "tipoa",
+                [
+                    "Incertidumbre Tipo A de valores repetidos (13.3)",
+                    "Type A uncertainty of repeated values (13.3)",
+                    "Incerteza Tipo A de valores repetidos (13.3)",
+                ],
+            ),
+            (
+                "porrango",
+                [
+                    "Incertidumbre con el rango de n valores (13.3)",
+                    "Uncertainty from the range of n values (13.3)",
+                    "Incerteza pela faixa de n valores (13.3)",
+                ],
+            ),
+            (
+                "combinada",
+                [
+                    "Incertidumbre combinada y expandida (13.3)",
+                    "Combined and expanded uncertainty (13.3)",
+                    "Incerteza combinada e expandida (13.3)",
+                ],
+            ),
+        ]),
+        false,
+        None,
+        &[],
+    ),
+    f(
+        "mf",
+        [
+            "Factores de medidor (MF), en orden",
+            "Meter factors (MF), in order",
+            "Fatores do medidor (MF), em ordem",
+        ],
+        Kind::Area,
+        false,
+        Some([
+            "Separados por espacios o renglones, del más viejo al más nuevo.",
+            "Separated by spaces or lines, oldest first.",
+            "Separados por espaços ou linhas, do mais antigo ao mais novo.",
+        ]),
+        &["xmr", "rango"],
+    ),
+    f(
+        "rr",
+        [
+            "Rango de las corridas de cada MF (%)",
+            "Run range of each MF (%)",
+            "Faixa das corridas de cada MF (%)",
+        ],
+        Kind::Area,
+        false,
+        Some([
+            "Uno por MF, en el mismo orden.",
+            "One per MF, in the same order.",
+            "Um por MF, na mesma ordem.",
+        ]),
+        RANGE,
+    ),
+    f(
+        "n",
+        [
+            "Corridas por MF (n)",
+            "Runs per MF (n)",
+            "Corridas por MF (n)",
+        ],
+        Kind::Num,
+        false,
+        None,
+        RANGE,
+    ),
+    f(
+        "pruebas",
+        [
+            "Factores de prueba: un MF por renglón",
+            "Trial factors: one MF per line",
+            "Fatores de prova: um MF por linha",
+        ],
+        Kind::Area,
+        false,
+        Some([
+            "Cada renglón con los factores de sus corridas; todos con las mismas corridas.",
+            "Each line with the factors of its runs; all with the same number of runs.",
+            "Cada linha com os fatores das suas corridas; todas com as mesmas corridas.",
+        ]),
+        TRIALS,
+    ),
+    f(
+        "valores",
+        ["Valores repetidos", "Repeated values", "Valores repetidos"],
+        Kind::Area,
+        false,
+        None,
+        TYPE_A,
+    ),
+    f(
+        "w",
+        [
+            "Rango de los valores (w)",
+            "Range of the values (w)",
+            "Faixa dos valores (w)",
+        ],
+        Kind::Num,
+        false,
+        None,
+        BY_RANGE,
+    ),
+    f(
+        "nv",
+        [
+            "Número de valores (n, 2 a 25)",
+            "Number of values (n, 2 to 25)",
+            "Número de valores (n, 2 a 25)",
+        ],
+        Kind::Num,
+        false,
+        None,
+        BY_RANGE,
+    ),
+    f(
+        "componentes",
+        [
+            "Componentes: c, u y grupo por renglón",
+            "Components: c, u and group per line",
+            "Componentes: c, u e grupo por linha",
+        ],
+        Kind::Area,
+        false,
+        Some([
+            "Coeficiente de sensibilidad, incertidumbre estándar y, si está correlacionada, un número de grupo (correlación +1 dentro del grupo). Todas relativas o todas absolutas.",
+            "Sensitivity coefficient, standard uncertainty and, if correlated, a group number (correlation +1 within the group). All relative or all absolute.",
+            "Coeficiente de sensibilidade, incerteza padrão e, se correlacionada, um número de grupo (correlação +1 dentro do grupo). Todas relativas ou todas absolutas.",
+        ]),
+        COMB,
+    ),
+    f(
+        "k",
+        [
+            "Factor de cobertura k (opcional, 2)",
+            "Coverage factor k (optional, 2)",
+            "Fator de abrangência k (opcional, 2)",
+        ],
+        Kind::Num,
+        true,
+        None,
+        COMB,
+    ),
+];
+
+fn bad(lang: Lang, t: [&'static str; 3]) -> Problem {
+    Problem::Bad(pick(lang, &t).to_string())
+}
+
+const TWO: [&str; 3] = [
+    "Hacen falta al menos dos valores, todos con el mismo número de corridas.",
+    "At least two values are needed, all with the same number of runs.",
+    "São precisos pelo menos dois valores, todos com o mesmo número de corridas.",
+];
+
+fn limits_rows(lang: Lang, l: &c2::Limits) -> Vec<crate::conv::Row> {
+    let mut v = vec![
+        row(
+            lang,
+            pick(lang, &["Promedio de los MF", "Average MF", "Média dos MF"]),
+            r(l.avg, 1e-5),
+            5,
+            l.avg,
+            7,
+        ),
+        row(
+            lang,
+            pick(lang, &["Límite superior", "Upper limit", "Limite superior"]),
+            r(l.upper, 1e-5),
+            5,
+            l.upper,
+            7,
+        ),
+        row(
+            lang,
+            pick(lang, &["Límite inferior", "Lower limit", "Limite inferior"]),
+            r(l.lower, 1e-5),
+            5,
+            l.lower,
+            7,
+        ),
+    ];
+    if let (Some(m), Some(u)) = (l.avg_mr, l.upper_mr) {
+        v.push(row(
+            lang,
+            pick(
+                lang,
+                &[
+                    "Rango móvil promedio",
+                    "Average moving range",
+                    "Amplitude móvel média",
+                ],
+            ),
+            r(m, 1e-6),
+            6,
+            m,
+            8,
+        ));
+        v.push(row(
+            lang,
+            pick(
+                lang,
+                &[
+                    "Límite superior del rango",
+                    "Upper range limit",
+                    "Limite superior da amplitude",
+                ],
+            ),
+            r(u, 1e-5),
+            5,
+            u,
+            8,
+        ));
+    } else {
+        v.push(row(lang, "t / √n", r(l.k, 1e-5), 5, l.k, 7));
+    }
+    v
+}
+
+fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
+    let title = [
+        "Límites de control",
+        "Control limits",
+        "Limites de controle",
+    ];
+    match f.get("modo") {
+        "rango" => {
+            let mfs = numbers(f.get("mf"))?;
+            let rr = numbers(f.get("rr"))?;
+            let n = need(f, "n")? as usize;
+            let l = c2::limits_from_range(&mfs, &rr, n).ok_or_else(|| {
+                bad(
+                    lang,
+                    [
+                        "Hacen falta al menos dos MF, un rango por cada uno y n entre 2 y 10.",
+                        "At least two MF, one range for each and n between 2 and 10 are needed.",
+                        "São precisos pelo menos dois MF, uma faixa para cada um e n entre 2 e 10.",
+                    ],
+                )
+            })?;
+            Ok(vec![block(lang, &title, limits_rows(lang, &l))])
+        }
+        "corridas" => {
+            let t = lines(f.get("pruebas"))?;
+            let l = c2::limits_from_trials(&t).ok_or_else(|| bad(lang, TWO))?;
+            Ok(vec![block(lang, &title, limits_rows(lang, &l))])
+        }
+        "tipoa" => {
+            let v = numbers(f.get("valores"))?;
+            let a = c3::type_a(&v).ok_or_else(|| bad(lang, TWO))?;
+            let u = c3::round(a.u, 1e-7);
+            Ok(vec![block(
+                lang,
+                &[
+                    "Incertidumbre Tipo A",
+                    "Type A uncertainty",
+                    "Incerteza Tipo A",
+                ],
+                vec![
+                    row(
+                        lang,
+                        pick(lang, &["Promedio", "Mean", "Média"]),
+                        r(a.mean, 1e-5),
+                        5,
+                        a.mean,
+                        8,
+                    ),
+                    row(
+                        lang,
+                        pick(
+                            lang,
+                            &[
+                                "Desviación estándar, s",
+                                "Standard deviation, s",
+                                "Desvio padrão, s",
+                            ],
+                        ),
+                        r(a.s, 1e-6),
+                        6,
+                        a.s,
+                        9,
+                    ),
+                    row(lang, "u = s / √n", u, 7, a.u, 10),
+                    row(
+                        lang,
+                        "u (%)",
+                        r(u * 100.0 / r(a.mean, 1e-5), 1e-5),
+                        5,
+                        a.u_rel * 100.0,
+                        8,
+                    ),
+                ],
+            )])
+        }
+        "porrango" => {
+            let w = need(f, "w")?;
+            let n = need(f, "nv")? as usize;
+            let (s, u) = c3::from_range(w, n).ok_or_else(|| {
+                bad(
+                    lang,
+                    [
+                        "n debe estar entre 2 y 25.",
+                        "n must be between 2 and 25.",
+                        "n deve estar entre 2 e 25.",
+                    ],
+                )
+            })?;
+            Ok(vec![block(
+                lang,
+                &[
+                    "Incertidumbre con el rango",
+                    "Uncertainty from the range",
+                    "Incerteza pela faixa",
+                ],
+                vec![
+                    row(lang, "s = w / D(n)", r(s, 1e-6), 6, s, 9),
+                    row(lang, "u = s / √n", r(u, 1e-7), 7, u, 10),
+                ],
+            )])
+        }
+        "combinada" => {
+            let rows = lines(f.get("componentes"))?;
+            if rows.is_empty() || rows.iter().any(|l| l.len() < 2 || l.len() > 3) {
+                return Err(bad(
+                    lang,
+                    [
+                        "Cada componente lleva c y u, y si está correlacionada, su grupo.",
+                        "Each component takes c and u, and its group if correlated.",
+                        "Cada componente leva c e u, e o seu grupo se for correlacionada.",
+                    ],
+                ));
+            }
+            let mut unc = Vec::new();
+            let mut groups: std::collections::BTreeMap<i64, Vec<c3::Correlated>> =
+                Default::default();
+            for l in &rows {
+                match l.get(2).copied().filter(|g| *g != 0.0) {
+                    None => unc.push(c3::Component { c: l[0], u: l[1] }),
+                    Some(g) => groups.entry(g as i64).or_default().push(c3::Correlated {
+                        r: 1.0,
+                        c: l[0],
+                        u: l[1],
+                    }),
+                }
+            }
+            let groups: Vec<Vec<c3::Correlated>> = groups.into_values().collect();
+            let uc = c3::combine(&unc, &groups);
+            let k = num(f, "k", false)?.unwrap_or(2.0);
+            let big = c3::expanded(uc, k);
+            Ok(vec![block(
+                lang,
+                &[
+                    "Incertidumbre combinada",
+                    "Combined uncertainty",
+                    "Incerteza combinada",
+                ],
+                vec![
+                    plain(
+                        pick(lang, &["Componentes", "Components", "Componentes"]),
+                        rows.len().to_string(),
+                    ),
+                    row(lang, "u_c", c3::round(uc, 1e-6), 6, uc, 10),
+                    row(
+                        lang,
+                        &format!("U (k = {})", crate::i18n::n(lang, format!("{k}"))),
+                        c3::round(big, 1e-4),
+                        4,
+                        big,
+                        10,
+                    ),
+                ],
+            )])
+        }
+        _ => {
+            let mfs = numbers(f.get("mf"))?;
+            let l = c2::limits_xmr(&mfs).ok_or_else(|| bad(lang, TWO))?;
+            Ok(vec![block(
+                lang,
+                &[
+                    "Límites de control (XmR)",
+                    "Control limits (XmR)",
+                    "Limites de controle (XmR)",
+                ],
+                limits_rows(lang, &l),
+            )])
+        }
+    }
+}
+
+fn cite(f: &ModForm, _lang: Lang) -> String {
+    match f.get("modo") {
+        "rango" => "API MPMS 13.2 (2018) §8.4 y Anexo C.1.2".to_string(),
+        "corridas" => "API MPMS 13.2 (2018) §8.4 y Anexo C.1.1".to_string(),
+        "tipoa" => "API MPMS 13.3 (2017) §5.5.5, Ec. 4".to_string(),
+        "porrango" => "API MPMS 13.3 (2017) Anexo E".to_string(),
+        "combinada" => "API MPMS 13.3 (2017) §4.17, §5.8 y §5.9, Ec. 7, 7a y 7b".to_string(),
+        _ => "API MPMS 13.2 (2018) §8.4 y Anexo C.1.3".to_string(),
+    }
+}
+
+pub static SPEC: Spec = Spec {
+    screen: Screen::Stats,
+    title: [
+        "Factores e incertidumbre",
+        "Factors and uncertainty",
+        "Fatores e incerteza",
+    ],
+    intro: [
+        "Límites de control de los factores de medidor y la incertidumbre de una medición. La norma 13.2 no obliga ningún límite: son una herramienta para fijar los propios.",
+        "Control limits for meter factors and the uncertainty of a measurement. Standard 13.2 mandates no limit: they are a tool to set your own.",
+        "Limites de controle dos fatores do medidor e a incerteza de uma medição. A norma 13.2 não obriga nenhum limite: são uma ferramenta para fixar os próprios.",
+    ],
+    fields: &FIELDS,
+    compute,
+    cite,
+    defaults: &[("modo", "tipoa")],
+};
+
+/// API MPMS 13.3 §5.5.5.4, ejemplo 1: cinco factores de prueba.
+#[cfg(test)]
+pub const EJ1: &str =
+    "?pantalla=estadistica&modo=tipoa&valores=0.9745%200.9741%200.9746%200.9744%200.9746";
+/// Anexo B.1: MF de un probador bidireccional (u relativas, en %).
+#[cfg(test)]
+pub const B1: &str = "?pantalla=estadistica&modo=combinada&componentes=1%200.0128%0A1%200.0014%0A1%200.0077%0A-1%200.0042%0A1%200.0092%0A1%200.0287%0A1%200.0638%201%0A-1%200.0638%201%0A1%200.0111%202%0A-1%200.0111%202";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn get(b: &[Block], u: &str) -> String {
+        b.iter()
+            .flat_map(|b| b.rows.iter())
+            .find(|r| r.unit == u)
+            .unwrap()
+            .rounded
+            .clone()
+    }
+
+    #[test]
+    fn example_1_type_a() {
+        let (f, p) = SPEC.parse_query(EJ1);
+        assert!(p.is_empty(), "{p:?}");
+        let b = compute(&f, Lang::Es).unwrap();
+        assert_eq!(get(&b, "Promedio"), "0,97444");
+        assert_eq!(get(&b, "Desviación estándar, s"), "0,000207");
+        assert_eq!(get(&b, "u = s / √n"), "0,0000927");
+        assert_eq!(get(&b, "u (%)"), "0,00951");
+    }
+
+    #[test]
+    fn example_2_range_and_annex_b1() {
+        let (f, _) = SPEC.parse_query("?modo=porrango&w=0.0005&nv=5");
+        let b = compute(&f, Lang::En).unwrap();
+        assert_eq!(get(&b, "s = w / D(n)"), "0.000215");
+        assert_eq!(get(&b, "u = s / √n"), "0.0000961");
+        // B.1: en %, u = 0,0339 y U = 0,07 (la tabla imprime U con dos decimales).
+        let (f, p) = SPEC.parse_query(B1);
+        assert!(p.is_empty(), "{p:?}");
+        let b = compute(&f, Lang::En).unwrap();
+        assert!(get(&b, "u_c").starts_with("0.0339"));
+        let big: f64 = get(&b, "U (k = 2)").parse().unwrap();
+        assert_eq!(r(big, 0.01), 0.07);
+    }
+
+    #[test]
+    fn xmr_by_hand() {
+        let (f, _) = SPEC.parse_query("?modo=xmr&mf=1.0000%201.0002%201.0001");
+        let b = compute(&f, Lang::En).unwrap();
+        assert_eq!(get(&b, "Average MF"), "1.00010");
+        assert_eq!(get(&b, "Average moving range"), "0.000150");
+    }
+}

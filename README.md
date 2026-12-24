@@ -28,6 +28,8 @@ volumen, API MPMS 12.1.1 para tanques y API MPMS 11.4.1, 11.3.3 y 11.3.4 para ag
 | Etanol combustible desnaturalizado: CTL, CPL y CTPL | API MPMS 11.3.3 (2019) §4 y Anexo E |
 | Mezclas de gasolina y etanol: α y volumen en exceso, CTPL, escenario 4 | API MPMS 11.3.4 (2019) §5 y §6.5 |
 | Volumen base de probador por extracción de agua: llenados, CPS y CPL del agua, rango y BPV | API MPMS 12.2.4 (1997, R2022) §7 a §13 |
+| Límites de control de factores de medidor: desviación estándar, rango de las corridas y XmR | API MPMS 13.2 (2018) §8.4 y Anexo C |
+| Incertidumbre estándar, Tipo A, por rango, combinada con correlación y expandida | API MPMS 13.3 (2017) §4.17, §5.5 a §5.9 y Anexo E |
 
 Grupos: crudo (tablas A), productos refinados (tablas B, subgrupo por densidad), lubricantes
 (tablas D). El núcleo también acepta α60 dado (aplicaciones especiales, tablas C), aunque la
@@ -381,6 +383,8 @@ prueba (`llenados`, un renglón por medida con BMV, SR, Ttm y CTDW), `gcm`, `tp`
 CPLp y WDzb. Modo `bpv`: los volúmenes aceptados (`volumenes`; `tipo=bi` suma ida y vuelta) dan
 el rango (§9.4), si está dentro de 0,020 % y el BPV en in³, galones y barriles. El CTDW es dato
 (MPMS 11.2.3). Pruebas: ejemplos 1 y 2 de §13 en el núcleo y en la pantalla.
+
+**Estadística** (`?pantalla=estadistica`): límites de control de los factores de medidor con API MPMS 13.2 (2018), Anexo C, e incertidumbre con API MPMS 13.3 (2017). Modos: `xmr` (gráfico XmR con los MF en orden, `mf`), `rango` (MF y rango de sus corridas, `mf`, `rr` y `n`), `corridas` (factores de prueba, un MF por renglón, `pruebas`), `tipoa` (valores repetidos, `valores`), `porrango` (rango `w` de `nv` valores, Anexo E) y `combinada` (`componentes`: c, u y grupo de correlación por renglón; `k`, 2 si falta). Pruebas: §5.5.5.4 ejemplos 1 a 3 y Anexo B.1 de 13.3 en la pantalla; el factor de Student de 13.2 en el núcleo; los límites de las Tablas C.4 a C.6 se comprobaron fuera del repositorio, porque salen de la Tabla 3 entera de la norma.
 - 11.3.4 §5.3 imprime ρ15 = 779,358, el mismo valor que a 20 °C; con la Ec. 10 da 783,868.
 - 11.3.3 Anexo E imprime una vez el CPL como 1,00518 (es 1,005518) y «100000» por 10 000 gal.
 
