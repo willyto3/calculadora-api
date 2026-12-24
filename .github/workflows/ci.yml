@@ -191,6 +191,12 @@ jobs:
           URL="$pv" shot 412-probador 412 2600
           pb='?pantalla=probador&modo=bpv&tipo=bi&volumenes=21179.6724%2021207.2762%2021182.1331%2021208.6287%2021182.1628%2021207.7040'
           URL="$pb" LENG=en-US shot 1366x650-probador-bpv-ingles 1366 650 "$desk" --force-dark-mode
+          # Estadística: Tipo A del ejemplo 1 (13.3 §5.5.5.4) y combinada del Anexo B.1.
+          es='?pantalla=estadistica&modo=tipoa&valores=0.9745%200.9741%200.9746%200.9744%200.9746'
+          URL="$es" shot 1366x650-estadistica 1366 650 "$desk"
+          URL="$es" shot 412-estadistica 412 1800
+          eb='?pantalla=estadistica&modo=combinada&componentes=1%200.0128%0A1%200.0014%0A1%200.0077%0A-1%200.0042%0A1%200.0092%0A1%200.0287%0A1%200.0638%201%0A-1%200.0638%201%0A1%200.0111%202%0A-1%200.0111%202'
+          URL="$eb" LENG=en-US shot 1366x650-estadistica-b1-ingles 1366 650 "$desk" --force-dark-mode
           # Prueba del medidor E.2, corrida 1 (desplazador cautivo, MPMS 12.2 Figura E.2).
           mp='?pantalla=medidor&grupo=producto&prueba=run&probador=cautivo&bpv=0.7109500&nkf=525&pulsos=374.650&tp=85.41&pp=81.0&tm=85.42&pm=84.2&tdr=75.11&gld=0.8&dp=741.614&mat=inox316&od=20&wt=1.5'
           URL="$mp" shot 1366x650-medidor-prueba 1366 650 "$desk"
