@@ -73,7 +73,7 @@ async function device(width, height, phone) {
       : [{ name: 'pointer', value: 'fine' }, { name: 'hover', value: 'hover' }],
   });
 }
-const ORDER = ['api', 'vcf', 'linea', 'conversiones', 'tanque', 'agua-etanol', 'medidor'];
+const ORDER = ['api', 'vcf', 'linea', 'conversiones', 'tanque', 'agua-etanol', 'medidor', 'probador'];
 const titleVisible = `(() => { const h = document.getElementById('pantalla-titulo'); return !!(h && h.offsetParent); })()`;
 async function open(query, lang = 'es', zoom = 100) {
   await send('Page.navigate', { url });
