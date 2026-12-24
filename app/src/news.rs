@@ -30,6 +30,26 @@ pub const SHOWN: usize = 5;
 
 pub const ITEMS: &[Item] = &[
     Item {
+        version: "0.9.1",
+        place: Where::Both,
+        screen: Some(Screen::Api),
+        text: [
+            "Gravedad API: en Correcciones, la referencia de la escala del hidrómetro cuando no es la de la base (ASTM D1298, Ec. 10).",
+            "API gravity: under Corrections, the hydrometer scale reference when it is not the base one (ASTM D1298, Eq. 10).",
+            "Gravidade API: em Correções, a referência da escala do densímetro quando não é a da base (ASTM D1298, Eq. 10).",
+        ],
+    },
+    Item {
+        version: "0.9.1",
+        place: Where::Web,
+        screen: Some(Screen::Line),
+        text: [
+            "Densidad en línea: el reporte de ASTM D4052 con cuatro cifras significativas.",
+            "Line density: the ASTM D4052 report with four significant figures.",
+            "Densidade em linha: o relatório da ASTM D4052 com quatro algarismos significativos.",
+        ],
+    },
+    Item {
         version: "0.9.0",
         place: Where::Web,
         screen: Some(Screen::Meter),
@@ -154,6 +174,7 @@ mod tests {
         assert_eq!(web[0].0, newest.version);
         assert!(web.iter().all(|(v, _)| *v != "0.8.2"));
         assert!(web.iter().any(|(v, _)| *v == "0.9.0"));
+        assert!(web.iter().filter(|(v, _)| *v == "0.9.1").count() == 2);
     }
 
     #[test]

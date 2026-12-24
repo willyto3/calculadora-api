@@ -98,6 +98,9 @@ pub struct ObservedInput {
     /// `true` si la lectura es de hidrómetro de vidrio: aplica el HYC de D1298 §10.
     /// `false` para una densidad observada de otra fuente (sin HYC, solo MPMS 11.1).
     pub glass_hydrometer: bool,
+    /// Temperatura de referencia de la escala del hidrómetro, °C, si no es la de la base
+    /// (D1298 §10.5, Ec. 10). Solo con hidrómetro de vidrio en kg/m³.
+    pub scale_ref: Option<f64>,
 }
 
 /// Resultado a condiciones base. Valores sin redondear: redondear solo al mostrar.
@@ -182,10 +185,15 @@ pub fn observed_to_base(input: &ObservedInput) -> Result<BaseDensities> {
             meniscus: input.meniscus,
             cert_correction: input.cert_correction,
             group: input.group,
+            scale_ref: input.scale_ref,
         })?;
         let (r, v, sg, c) = (s.rho60, s.vcf_rounded, s.subgroup, s.converged);
         (Some(s), r, v, sg, c)
     } else {
+        if input.scale_ref.is_some() {
+            // Ec. 10 es de la escala de un hidrómetro de vidrio.
+            return Err(OutOfRange(RangeError::InvalidReading));
+        }
         let lect = input.value + input.meniscus + input.cert_correction;
         let rho_obs = match unit {
             ReadingUnit::Api => d1298::api_to_kgm3(lect),

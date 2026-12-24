@@ -127,6 +127,9 @@ pub struct ObservedForm {
     /// Corrección del certificado del termómetro (unidad de la temperatura).
     pub therm: String,
     pub glass: bool,
+    /// Temperatura de referencia de la escala del hidrómetro (°C), si no es la de la base
+    /// (D1298 §10.5, Ec. 10). Solo para lecturas en kg/m³.
+    pub scale: String,
 }
 
 impl Default for ObservedForm {
@@ -143,6 +146,7 @@ impl Default for ObservedForm {
             cert: String::new(),
             therm: String::new(),
             glass: true,
+            scale: String::new(),
         }
     }
 }
@@ -159,7 +163,13 @@ impl ObservedForm {
             self.t2.clear();
             self.meniscus.clear();
             self.cert.clear();
+            self.scale.clear();
         }
+    }
+
+    /// La lectura es de densidad en kg/m³ (escala de 15 o 20 °C): admite la Ec. 10.
+    pub fn takes_scale(&self) -> bool {
+        matches!(self.kind.as_str(), "d15" | "d20")
     }
 
     /// `true` mientras falte la lectura o la temperatura: no es un error, solo faltan datos.
@@ -189,6 +199,14 @@ impl ObservedForm {
             cert_correction: parse_opt(&self.cert)?,
             thermometer_correction: parse_opt(&self.therm)?,
             glass_hydrometer: self.glass,
+            scale_ref: if self.takes_scale() && !self.scale.trim().is_empty() {
+                Some(
+                    parse_num(&self.scale)
+                        .ok_or_else(|| FormError::NotANumber(self.scale.trim().to_string()))?,
+                )
+            } else {
+                None
+            },
         };
         Ok(calculator::observed_to_base(&input)?)
     }
@@ -640,6 +658,20 @@ pub fn fmt_kgm3(x: f64) -> String {
     format!("{:.1}", report::kgm3(x))
 }
 
+/// Cuatro cifras significativas, mitad hacia arriba: el reporte de densidad y densidad relativa
+/// de ASTM D4052 §14 (865,207 → 865,2; 1002,46 → 1002; 0,865678 → 0,8657).
+pub fn fmt_sig4(x: f64) -> String {
+    if x == 0.0 || !x.is_finite() {
+        return format!("{x}");
+    }
+    let mag = x.abs().log10().floor() as i32;
+    let y = api_core::mpms11_5::round_half_up(x, 10f64.powi(mag - 3));
+    // El redondeo puede subir una cifra (999,96 → 1000).
+    let mag = y.abs().log10().floor() as i32;
+    let dec = (3 - mag).max(0) as usize;
+    format!("{y:.dec$}")
+}
+
 pub fn fmt_factor(x: f64) -> String {
     format!("{:.5}", report::factor(x))
 }
@@ -671,7 +703,7 @@ pub struct LinkData {
 }
 
 /// Nombres de parámetro que se aceptan, en el orden en que se reportan.
-pub const LINK_PARAMS: [&str; 10] = [
+pub const LINK_PARAMS: [&str; 11] = [
     "tipo",
     "valor",
     "t",
@@ -682,6 +714,7 @@ pub const LINK_PARAMS: [&str; 10] = [
     "cert-hidrometro",
     "cert-termometro",
     "sin-vidrio",
+    "escala",
 ];
 
 /// Decodifica `%XX` y `+` de un componente de la dirección. Devuelve `None` si queda texto
@@ -720,6 +753,7 @@ pub fn from_query(query: &str) -> Option<LinkData> {
         cert: String::new(),
         therm: String::new(),
         glass: true,
+        scale: String::new(),
     };
     let mut problems: Vec<&'static str> = Vec::new();
     let mut seen = false;
@@ -770,6 +804,7 @@ pub fn from_query(query: &str) -> Option<LinkData> {
                         "t2" => &mut form.t2,
                         "menisco" => &mut form.meniscus,
                         "cert-hidrometro" => &mut form.cert,
+                        "escala" => &mut form.scale,
                         _ => &mut form.therm,
                     };
                     *slot = v;
@@ -1019,6 +1054,17 @@ pub fn line_from_query(query: &str) -> LineLinkData {
 #[cfg(test)]
 #[allow(clippy::excessive_precision)]
 mod tests {
+    #[test]
+    fn four_significant_figures() {
+        use super::fmt_sig4;
+        assert_eq!(fmt_sig4(865.207470082), "865.2");
+        assert_eq!(fmt_sig4(823.75), "823.8");
+        assert_eq!(fmt_sig4(1002.46), "1002");
+        assert_eq!(fmt_sig4(999.96), "1000");
+        assert_eq!(fmt_sig4(0.865678279), "0.8657");
+        assert_eq!(fmt_sig4(0.82365), "0.8237");
+    }
+
     use super::*;
 
     /// Barra del resultado: plegada, el °API a 60 °F; abierta, también la DR 60/60 °F. Con

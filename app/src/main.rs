@@ -650,7 +650,8 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
     let applied = [&f.meniscus, &f.cert, &f.therm]
         .iter()
         .filter(|v| form::parse_num(v).is_some_and(|x| x != 0.0))
-        .count();
+        .count()
+        + usize::from(f.takes_scale() && form::parse_num(&f.scale).is_some());
     rsx! {
         section { class: "card",
             h2 { id: "pantalla-titulo", tabindex: "-1", "{t.sec1}" }
@@ -774,6 +775,18 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                     }
                 }
                 p { class: "hint", "{t.corr_hint}" }
+                if f.takes_scale() {
+                    label { "{t.scale_ref} (°C)"
+                        input {
+                            r#type: "text",
+                            inputmode: "decimal",
+                            placeholder: if f.kind == "d20" { "20" } else { "15" },
+                            value: "{f.scale}",
+                            oninput: move |e| obs.write().scale = e.value(),
+                        }
+                    }
+                    p { class: "hint", "{t.scale_hint}" }
+                }
             }
         }
     }
@@ -898,6 +911,9 @@ fn BaseResults(
                     p { class: "cite", "{table_note}{t.report_rounding}" }
                     dl { class: "steps",
                         dt { "{t.corrected_reading}" } dd { "{n(lang, form::fmt_raw(s.corrected_reading))}" }
+                        if let Some(v) = s.scale_corrected {
+                            dt { "{t.scale_step}" } dd { "{n(lang, form::fmt_raw(v))}" }
+                        }
                         dt { "{t.step1}" } dd { "{n(lang, form::fmt_raw(s.step1_kgm3))}" }
                         dt { "{t.step2}" } dd { "{n(lang, form::fmt_raw(s.step2_hyc))}" }
                         dt { "{t.step3}" } dd { "{n(lang, form::fmt_raw(s.step3_kgm3_hyc))}" }
@@ -915,12 +931,15 @@ fn BaseResults(
                         }
                     }
                     {
-                        let mut rows = vec![
-                            (t.corrected_reading, s.corrected_reading),
+                        let mut rows = vec![(t.corrected_reading, s.corrected_reading)];
+                        if let Some(v) = s.scale_corrected {
+                            rows.push((t.scale_step, v));
+                        }
+                        rows.extend([
                             (t.step1, s.step1_kgm3),
                             (t.step2, s.step2_hyc),
                             (t.step3, s.step3_kgm3_hyc),
-                        ];
+                        ]);
                         for (l, v) in [(t.step4a, s.step4a_dr), (t.step4b, s.step4b_dr60), (t.step4c, s.step4c_api60), (t.step5, s.step5_kgm3_base)] {
                             if let Some(v) = v {
                                 rows.push((l, v));
@@ -2180,6 +2199,26 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                                         }
                                     }
                                 }
+                                // ASTM D4052 §14: densímetro digital de laboratorio, a presión
+                                // atmosférica y sin condición de medidor.
+                                if !with_p && !f.has_meter() {
+                                    details { class: "other-densities d4052", open: OPEN_STEPS(),
+                                        summary {
+                                            span { class: "disc-text",
+                                                span { class: "disc-title", "{t.d4052_title}" }
+                                                span { class: "disc-meta", "D4052" }
+                                            }
+                                            span { class: "chevron", aria_hidden: "true", dangerous_inner_html: CHEVRON_ICON }
+                                        }
+                                        dl {
+                                            dt { "{t.d4052_test} {n(lang, f.t.trim())} {t_hint}" } dd { "{n(lang, form::fmt_sig4(r.rho_obs))} kg/m³" }
+                                            dt { "{t.density_at} {base.label()}" } dd { "{n(lang, form::fmt_sig4(r.rho_base))} kg/m³" }
+                                            dt { "{t.dr60}" } dd { "{n(lang, form::fmt_sig4(r.dr60))}" }
+                                            dt { "{t.gravity_api} 60 °F" } dd { "{n(lang, form::fmt_api(r.api60))} °API" }
+                                        }
+                                        p { class: "hint", "{t.d4052_note}" }
+                                    }
+                                }
                                 details { class: "other-densities",
                                     summary {
                                         span { class: "disc-text",
@@ -2949,6 +2988,72 @@ mod tests {
 
     /// Pantalla de densidad en línea con el ejemplo 2 de MPMS 11.1 §11.1.7.2, en los tres
     /// idiomas: 832,4 kg/m³ a 15 °C, CTPL 0,98951 y tabla 53A (sin presión).
+    #[test]
+    fn line_screen_d4052_report() {
+        #[component]
+        fn L(lang: Lang, p: String) -> Element {
+            let line = use_signal(|| form::LineForm {
+                value: "823.7".into(),
+                t: "26.8".into(),
+                p: p.clone(),
+                ..form::LineForm::default()
+            });
+            rsx! { LineScreen { line, lang } }
+        }
+        let render = |lang, p: &str| {
+            let mut dom = VirtualDom::new_with_props(L, LProps { lang, p: p.into() });
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        };
+        let es = render(Lang::Es, "");
+        for w in [
+            "Para el informe de ASTM D4052 (§14)",
+            "Densidad medida a 26,8 °C",
+            "823,7 kg/m³",
+            "832,4 kg/m³",
+        ] {
+            assert!(es.contains(w), "falta «{w}»");
+        }
+        assert!(render(Lang::En, "").contains("four significant figures"));
+        // Con presión ya no es el densímetro de laboratorio.
+        assert!(!render(Lang::Es, "500").contains("ASTM D4052 (§14)"));
+    }
+
+    #[test]
+    fn api_screen_scale_reference_eq10() {
+        let d = form::from_query("?tipo=d15&valor=858.29&t=25&ut=C&escala=20").unwrap();
+        assert!(d.problems.is_empty(), "{:?}", d.problems);
+        let r = d.form.compute().unwrap();
+        let s = r.d1298.as_ref().unwrap();
+        assert!(
+            (s.scale_corrected.unwrap() - 858.29 / (1.0 - (23e-6 * 5.0 - 2e-8 * 25.0))).abs()
+                < 1e-9
+        );
+        #[component]
+        fn A(q: String) -> Element {
+            let obs = use_signal(|| form::from_query(&q).unwrap().form);
+            rsx! { ObservedSection { obs, lang: Lang::Es } }
+        }
+        let mut dom = VirtualDom::new_with_props(
+            A,
+            AProps {
+                q: "?tipo=d15&valor=858.29&t=25&ut=C&escala=20".into(),
+            },
+        );
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        assert!(html.contains("Referencia de la escala del hidrómetro"));
+        // Con °API no se ofrece.
+        let mut dom = VirtualDom::new_with_props(
+            A,
+            AProps {
+                q: "?tipo=api&valor=33.2&t=77".into(),
+            },
+        );
+        dom.rebuild_in_place();
+        assert!(!dioxus_ssr::render(&dom).contains("Referencia de la escala"));
+    }
+
     #[test]
     fn line_screen_renders_example() {
         #[component]

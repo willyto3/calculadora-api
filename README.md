@@ -220,6 +220,7 @@ el programa de la skill. Ejemplo: `?tipo=api&valor=40&t=100&ut=F&grupo=crudo` mu
 | `ut` | `F` o `C` |
 | `grupo` | `crudo`, `producto`, `lubricante` |
 | `menisco`, `cert-hidrometro`, `cert-termometro` | números con signo |
+| `escala` | °C de referencia de la escala del hidrómetro, si no es la de la base (D1298 §10.5, Ec. 10; solo con `d15` o `d20`) |
 | `sin-vidrio` | `0`. Con `1` la página avisa que Gravedad API es solo D1298 (hidrómetro de vidrio) y no calcula |
 
 Los parámetros desconocidos se ignoran. Si alguno trae un valor que no sirve, la página lo nombra
@@ -248,6 +249,8 @@ laboratorio (ASTM D4052; en crudo, D5002) a su temperatura y presión manométri
 (MPMS 11.1 Tipo 2, §11.1.6.2) o a 15/20 °C (Tipo 2M, §11.1.7.2), sin corrección de vidrio. Enlace
 con los nombres de `linea` de la skill: `tipo` (`kgm3`, `dr` o `api`), `valor`, `t`, `ut`, `p`,
 `up`, `grupo` y `base`. Ejemplo: `?pantalla=linea&tipo=kgm3&valor=823.7&t=26.8&ut=C&grupo=crudo&base=15C`.
+Sin presión ni medidor, un bloque plegado da el reporte de ASTM D4052 §14: densidad medida y a la
+base y densidad relativa con cuatro cifras significativas, mitad hacia arriba, y °API a 0,1.
 
 Con la condición del medidor (opcional: `tm` y `pm`, en las mismas unidades de `ut` y `up`) la
 pantalla da además la densidad en el medidor y el CTPL que lleva su volumen a la base (Tipo 3,

@@ -189,6 +189,11 @@ jobs:
           URL="$md&pasos=1" shot 412-medidor-pasos 412 4600
           URL='?pantalla=medidor&base=60F&mro=125000&mrc=135000.5&mf=1.0012&d=32&t=85&p=150&sw=0.15&tipo=pulsos&corridas=12234%2012232%2012237%2012237%2012233' shot 412-medidor-lecturas 412 2800
           shot 412-inicio-siete 412 1100
+          # D1298 Ec. 10 (escala de 20 °C a 15 °C) con las correcciones abiertas, y reporte de D4052.
+          URL='?tipo=d15&valor=858.29&t=25&ut=C&escala=20&pasos=1' shot 412-api-escala 412 2400
+          URL='?tipo=d15&valor=858.29&t=25&ut=C&escala=20' shot 1366x650-api-escala 1366 650 "$desk"
+          URL='?pantalla=linea&tipo=kgm3&valor=823.7&t=26.8&ut=C&grupo=producto&base=15C&pasos=1' shot 412-linea-d4052 412 1800
+          URL='?pantalla=linea&tipo=kgm3&valor=823.7&t=26.8&ut=C&grupo=producto&base=15C&pasos=1' LENG=en-US shot 1366x650-linea-d4052-ingles 1366 650 "$desk"
           # Agua y etanol: 11.4.1 §8.1, CTDW §8.4, 11.3.3 Anexo E y 11.3.4 §6.5 (escenario 4).
           ag='?pantalla=agua-etanol&modo=agua&base=60F&t=78&ut=F&p=284&up=psi&baro=13.696&v=100'
           et='?pantalla=agua-etanol&modo=etanol&base=60F&t=85&ut=F&p=1500&up=psi&v=10000'
