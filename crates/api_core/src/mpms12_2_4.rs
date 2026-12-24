@@ -118,7 +118,7 @@ pub fn pass(input: &PassInput) -> PassResult {
 pub fn range_percent(volumes: &[f64]) -> Option<f64> {
     let max = volumes.iter().copied().fold(f64::NAN, f64::max);
     let min = volumes.iter().copied().fold(f64::NAN, f64::min);
-    (volumes.len() >= 2 && min > 0.0).then(|| (max - min) / min * 100.0)
+    (volumes.len() >= 2 && min > 0.0).then_some((max - min) / min * 100.0)
 }
 
 /// BPV = promedio de los volúmenes aceptados, a 4 decimales en in³ (§8.1.12, Tabla 8).
