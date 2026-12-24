@@ -1,0 +1,164 @@
+//! Novedades de la app, para quien la usa (no para desarrolladores). Se muestran en la Ayuda,
+//! las más recientes primero. Cada pull request con un cambio que se vea en la app agrega aquí
+//! su línea, en los tres idiomas (el registro técnico sigue en COMPLETADOS.md).
+
+use crate::form::Screen;
+use crate::i18n::Lang;
+
+/// Dónde aplica una novedad.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Where {
+    /// En la web y en Android.
+    Both,
+    /// Solo en la web.
+    Web,
+    /// Solo en la app de Android.
+    Android,
+}
+
+/// Una novedad: versión, dónde aplica, la calculadora de la que habla (si es una sola) y el
+/// texto en español, inglés y portugués.
+pub struct Item {
+    pub version: &'static str,
+    pub place: Where,
+    pub screen: Option<Screen>,
+    pub text: [&'static str; 3],
+}
+
+/// Cuántas novedades se muestran como máximo.
+pub const SHOWN: usize = 5;
+
+pub const ITEMS: &[Item] = &[
+    Item {
+        version: "0.8.5",
+        place: Where::Both,
+        screen: None,
+        text: [
+            "La Ayuda muestra lo nuevo de cada versión.",
+            "Help now shows what is new in each version.",
+            "A Ajuda mostra o que há de novo em cada versão.",
+        ],
+    },
+    Item {
+        version: "0.8.4",
+        place: Where::Both,
+        screen: Some(Screen::Api),
+        text: [
+            "Gravedad API: el botón «Calcular VCF con este resultado» va después de los datos del resultado.",
+            "API gravity: the «Calculate VCF with this result» button now comes after the result details.",
+            "Gravidade API: o botão «Calcular VCF com este resultado» fica depois dos dados do resultado.",
+        ],
+    },
+    Item {
+        version: "0.8.3",
+        place: Where::Both,
+        screen: Some(Screen::Api),
+        text: [
+            "Pantallas más compactas en el teléfono: en Gravedad API ves la lectura y el resultado sin bajar. La barra del resultado se abre para mostrar también la densidad relativa 60/60 °F.",
+            "More compact screens on phones: in API gravity you see the reading and the result without scrolling. The result bar opens to show the relative density 60/60 °F too.",
+            "Telas mais compactas no celular: em Gravidade API você vê a leitura e o resultado sem rolar. A barra do resultado se abre para mostrar também a densidade relativa 60/60 °F.",
+        ],
+    },
+    Item {
+        version: "0.8.2",
+        place: Where::Android,
+        screen: None,
+        text: [
+            "La app empieza con Gravedad API y Volumen (VCF). Las demás calculadoras llegarán pronto.",
+            "The app starts with API gravity and Volume (VCF). The other calculators are coming soon.",
+            "O app começa com Gravidade API e Volume (VCF). As outras calculadoras chegam em breve.",
+        ],
+    },
+    Item {
+        version: "0.8.1",
+        place: Where::Web,
+        screen: None,
+        text: [
+            "Lo que escribes se conserva si recargas la página, y mientras la calculadora carga ves su forma.",
+            "What you type is kept if you reload the page, and you see the calculator's outline while it loads.",
+            "O que você digita é mantido ao recarregar a página, e você vê o contorno da calculadora enquanto ela carrega.",
+        ],
+    },
+    Item {
+        version: "0.8.0",
+        place: Where::Both,
+        screen: Some(Screen::Fluids),
+        text: [
+            "Nueva calculadora Agua y etanol: agua (MPMS 11.4.1), etanol combustible (11.3.3) y mezclas de gasolina y etanol (11.3.4).",
+            "New Water and ethanol calculator: water (MPMS 11.4.1), fuel ethanol (11.3.3) and gasoline-ethanol blends (11.3.4).",
+            "Nova calculadora Água e etanol: água (MPMS 11.4.1), etanol combustível (11.3.3) e misturas de gasolina e etanol (11.3.4).",
+        ],
+    },
+    Item {
+        version: "0.7.0",
+        place: Where::Both,
+        screen: Some(Screen::Tank),
+        text: [
+            "Nueva calculadora Tanque: tanque en tierra con MPMS 12.1.1.",
+            "New Tank calculator: shore tanks with MPMS 12.1.1.",
+            "Nova calculadora Tanque: tanque em terra com MPMS 12.1.1.",
+        ],
+    },
+];
+
+/// Novedades que aplican a esta versión de la app (web o Android), las más recientes primero.
+/// En Android no se anuncia nada de una calculadora que todavía no está activa.
+pub fn for_app(lang: Lang, android: bool) -> Vec<(&'static str, &'static str)> {
+    let i = match lang {
+        Lang::Es => 0,
+        Lang::En => 1,
+        Lang::Pt => 2,
+    };
+    ITEMS
+        .iter()
+        .filter(|it| match it.place {
+            Where::Both => true,
+            Where::Web => !android,
+            Where::Android => android,
+        })
+        .filter(|it| it.screen.is_none_or(|s| s.active_on(android)))
+        .take(SHOWN)
+        .map(|it| (it.version, it.text[i]))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn web_shows_web_news_and_not_android_only() {
+        let web = for_app(Lang::Es, false);
+        assert_eq!(web.len(), SHOWN);
+        assert_eq!(web[0].0, "0.8.5");
+        assert!(web.iter().all(|(v, _)| *v != "0.8.2"));
+        assert!(web.iter().any(|(_, t)| t.contains("se conserva")));
+    }
+
+    #[test]
+    fn android_never_announces_an_inactive_calculator() {
+        for lang in [Lang::Es, Lang::En, Lang::Pt] {
+            let app = for_app(lang, true);
+            assert!(app.iter().any(|(v, _)| *v == "0.8.2"));
+            assert!(
+                app.iter()
+                    .all(|(v, _)| !["0.8.1", "0.8.0", "0.7.0"].contains(v))
+            );
+        }
+    }
+
+    #[test]
+    fn every_item_has_three_languages_and_a_version() {
+        for it in ITEMS {
+            assert!(!it.version.is_empty());
+            assert!(it.text.iter().all(|t| !t.trim().is_empty()));
+        }
+    }
+
+    /// La versión más reciente de las novedades no puede pasar a la de la app.
+    #[test]
+    fn newest_item_is_not_ahead_of_the_app() {
+        let v = |s: &str| -> Vec<u32> { s.split('.').map(|x| x.parse().unwrap()).collect() };
+        assert!(v(ITEMS[0].version) <= v(env!("CARGO_PKG_VERSION")));
+    }
+}

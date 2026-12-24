@@ -333,6 +333,10 @@ p.error {
   clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 .notes { font-size: 0.875rem; color: var(--muted); }
+/* Novedades: una versión por renglón, la más reciente primero. */
+.news-list { margin: 0; padding: 0; list-style: none; font-size: 0.875rem; }
+.news-list li { margin: 0 0 var(--space-2); }
+.news-ver { display: inline-block; min-width: 3.5rem; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
 .notes h2 { color: var(--text); }
 /* Sobre el autor: texto corto y un botón secundario que abre la página web. */
 .about p { margin: 0 0 var(--space-4); max-width: 65ch; }
