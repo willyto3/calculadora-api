@@ -32,6 +32,36 @@ pub const ITEMS: &[Item] = &[
     Item {
         version: "0.10.1",
         place: Where::Web,
+        screen: Some(Screen::Marine),
+        text: [
+            "Medición marina, cuña: los datos U, D y S ahora se llaman como en la norma (distancia del mamparo de popa al punto de sondeo, altura de referencia y sondeo observado). Antes estaban cruzados y el ejemplo A.3.1 daba 0,77 bbl en vez de 132,12.",
+            "Marine, wedge: U, D and S are now named as in the standard (aft bulkhead to sounding point, reference height and observed sounding). They were crossed and example A.3.1 gave 0.77 bbl instead of 132.12.",
+            "Medição marítima, cunha: U, D e S agora têm os nomes da norma (distância da antepara de ré ao ponto de sondagem, altura de referência e sondagem observada). Estavam trocados e o exemplo A.3.1 dava 0,77 bbl em vez de 132,12.",
+        ],
+    },
+    Item {
+        version: "0.10.1",
+        place: Where::Web,
+        screen: Some(Screen::Prover),
+        text: [
+            "Probador y Estadística: el BPV mira ida, vuelta y viaje redondo y pide 3 corridas; los límites con dos factores de medidor y la incertidumbre expandida ya no salen recortados ni en cero.",
+            "Prover and Statistics: the BPV checks outbound, return and round trip and asks for 3 runs; limits with two meter factors and the expanded uncertainty no longer come out cut short or zero.",
+            "Provador e Estatística: o BPV olha ida, volta e viagem redonda e pede 3 corridas; os limites com dois fatores do medidor e a incerteza expandida já não saem cortados nem em zero.",
+        ],
+    },
+    Item {
+        version: "0.10.1",
+        place: Where::Both,
+        screen: None,
+        text: [
+            "Un volumen como «10,000» muestra al lado cómo se leyó; al cambiar la base, la escala o °F/°C se borran los datos que cambian de unidad, y un enlace con un dato malo ya no calcula con otro valor.",
+            "A volume like “10,000” shows how it was read; changing the base, the scale or °F/°C clears the values that change unit, and a link with a bad value no longer computes with another one.",
+            "Um volume como «10,000» mostra ao lado como foi lido; ao mudar a base, a escala ou °F/°C apagam-se os dados que mudam de unidade, e um link com um dado ruim já não calcula com outro valor.",
+        ],
+    },
+    Item {
+        version: "0.10.1",
+        place: Where::Web,
         screen: None,
         text: [
             "La web tiene ícono en la pestaña del navegador, y los desplegables de unidad, el encabezado de las tablas de Conversiones y la Ayuda se leen bien con lector de pantalla. El menú «Más» cabe en un teléfono horizontal.",

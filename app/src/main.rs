@@ -500,6 +500,8 @@ pub fn App() -> Element {
                                     lang: l,
                                     table: form::table_api(form::kind_from_key(&obs.read().kind), group),
                                     group,
+                                    inputs: observed_inputs(l, &obs.read()),
+                                    read_unit: read_unit(l, form::kind_from_key(&obs.read().kind)),
                                     on_send: move |_| {
                                         let mut w = vcf.write();
                                         w.linked = true;
@@ -633,13 +635,19 @@ async fn open_linked(mut screen: Signal<Screen>, to: Screen) {
         .await
         .unwrap_or(false);
     let k = to.key();
+    // La dirección queda sin los datos del enlace (solo `ayuda=1` y `pasos=1`): así, al
+    // recargar, vuelve lo que se escribió después y no el dato del enlace (decisión del 23 dic).
+    let url = "var q = location.search.replace(/^\\?/, '').split('&').filter(function (p) { return p === 'ayuda=1' || p === 'pasos=1'; }); \
+               var u = location.pathname + (q.length ? '?' + q.join('&') : '') + location.hash;";
     let js = if narrow {
         format!(
-            "try {{ history.replaceState({{ pantalla: 'inicio' }}, ''); \
-             history.pushState({{ pantalla: '{k}', pushed: true }}, ''); }} catch (e) {{}}"
+            "try {{ {url} history.replaceState({{ pantalla: 'inicio' }}, '', u); \
+             history.pushState({{ pantalla: '{k}', pushed: true }}, '', u); }} catch (e) {{}}"
         )
     } else {
-        format!("try {{ history.replaceState({{ pantalla: '{k}' }}, ''); }} catch (e) {{}}")
+        format!(
+            "try {{ {url} history.replaceState({{ pantalla: '{k}' }}, '', u); }} catch (e) {{}}"
+        )
     };
     document::eval(&format!("{js} {JS_TAB_INTO_VIEW}"));
 }
@@ -714,7 +722,6 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                 label { class: "g-t1", span { "{t.t_initial}" span { class: "t-unit", " ({t_hint})" } }
                     input {
                         r#type: "text",
-                        inputmode: "decimal",
                         value: "{f.t}",
                         oninput: move |e| obs.write().t = e.value(),
                     }
@@ -722,7 +729,6 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                 label { class: "g-t2", span { "{t.t_final}" span { class: "t-unit", " ({t_hint})" } }
                     input {
                         r#type: "text",
-                        inputmode: "decimal",
                         placeholder: "{t.same_as_initial}",
                         value: "{f.t2}",
                         oninput: move |e| obs.write().t2 = e.value(),
@@ -736,7 +742,7 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                                 r#type: "button",
                                 class: if f.t_unit == key { "unit-btn on" } else { "unit-btn" },
                                 aria_pressed: f.t_unit == key,
-                                onclick: move |_| obs.write().t_unit = key.to_string(),
+                                onclick: move |_| obs.write().set_t_unit(key),
                                 "{label}"
                             }
                         }
@@ -770,7 +776,6 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                     label { "{t.meniscus} ({unit_hint})"
                         input {
                             r#type: "text",
-                            inputmode: "decimal",
                             placeholder: "0",
                             value: "{f.meniscus}",
                             oninput: move |e| obs.write().meniscus = e.value(),
@@ -779,7 +784,6 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                     label { "{t.hyd_cert} ({unit_hint})"
                         input {
                             r#type: "text",
-                            inputmode: "decimal",
                             placeholder: "0",
                             value: "{f.cert}",
                             oninput: move |e| obs.write().cert = e.value(),
@@ -788,7 +792,6 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                     label { "{t.therm_cert} ({t_hint})"
                         input {
                             r#type: "text",
-                            inputmode: "decimal",
                             placeholder: "0",
                             value: "{f.therm}",
                             oninput: move |e| obs.write().therm = e.value(),
@@ -800,7 +803,6 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                     label { "{t.scale_ref} (°C)"
                         input {
                             r#type: "text",
-                            inputmode: "decimal",
                             placeholder: if f.kind == "d20" { "20" } else { "15" },
                             value: "{f.scale}",
                             oninput: move |e| obs.write().scale = e.value(),
@@ -811,6 +813,54 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
             }
         }
     }
+}
+
+/// Unidad de la lectura de Gravedad API.
+fn read_unit(lang: Lang, k: ReadingKind) -> String {
+    match k {
+        ReadingKind::Api => "°API".into(),
+        ReadingKind::RelativeDensity => format!("{} 60/60 °F", lang.tr().rd),
+        ReadingKind::Density15 | ReadingKind::Density20 => "kg/m³".into(),
+    }
+}
+
+/// Datos de Gravedad API para «Copiar pasos»: lectura, temperaturas, correcciones y grupo, con
+/// sus unidades (antes la hoja copiada salía sin ellos).
+fn observed_inputs(lang: Lang, f: &ObservedForm) -> Vec<(String, String)> {
+    let t = lang.tr();
+    let kind = form::kind_from_key(&f.kind);
+    let tu = if f.t_unit == "C" { "°C" } else { "°F" };
+    let mut v = vec![
+        (t.kind.to_string(), i18n::kind_label(lang, kind).to_string()),
+        (
+            t.reading.to_string(),
+            format!("{} {}", n(lang, f.value.trim()), read_unit(lang, kind)),
+        ),
+        (
+            t.t_initial.to_string(),
+            format!("{} {tu}", n(lang, f.t.trim())),
+        ),
+    ];
+    if !f.t2.trim().is_empty() {
+        v.push((
+            t.t_final.to_string(),
+            format!("{} {tu}", n(lang, f.t2.trim())),
+        ));
+    }
+    for (label, val, unit) in [
+        (t.meniscus, &f.meniscus, read_unit(lang, kind)),
+        (t.hyd_cert, &f.cert, read_unit(lang, kind)),
+        (t.therm_cert, &f.therm, tu.to_string()),
+    ] {
+        if !val.trim().is_empty() {
+            v.push((label.to_string(), format!("{} {unit}", n(lang, val.trim()))));
+        }
+    }
+    v.push((
+        t.group.to_string(),
+        i18n::group_label(lang, form::group_from_key(&f.group)).to_string(),
+    ));
+    v
 }
 
 /// Resultados a condiciones base.
@@ -826,6 +876,12 @@ fn BaseResults(
     /// Grupo del cálculo, para el aviso de zona ampliada.
     #[props(default = Group::Crude)]
     group: Group,
+    /// Datos de entrada para «Copiar pasos» (lectura, temperaturas, correcciones y grupo).
+    #[props(default)]
+    inputs: Vec<(String, String)>,
+    /// Unidad de la lectura (°API, DR 60/60 °F o kg/m³), para los pasos copiados.
+    #[props(default)]
+    read_unit: String,
 ) -> Element {
     let t = lang.tr();
     let t_used = n(lang, format!("{:.2}", r.t_used));
@@ -966,8 +1022,32 @@ fn BaseResults(
                                 rows.push((l, v));
                             }
                         }
-                        let st = steps::simple_steps(&route, &rows);
-                        let tsv = steps::to_tsv(lang, VERSION, &route, &[], &st);
+                        // Unidad de cada paso, en el orden de `rows`.
+                        let base_unit = format!("kg/m³ @ {}", r.base.label());
+                        let units: Vec<String> = rows
+                            .iter()
+                            .map(|(l, _)| {
+                                let l = *l;
+                                if l == t.corrected_reading {
+                                    read_unit.clone()
+                                } else if l == t.step2 || l == t.step4a {
+                                    String::new()
+                                } else if l == t.step4b {
+                                    format!("{} 60/60 °F", t.rd)
+                                } else if l == t.step4c {
+                                    "°API".into()
+                                } else if l == t.step5 {
+                                    base_unit.clone()
+                                } else {
+                                    "kg/m³".into()
+                                }
+                            })
+                            .collect();
+                        let mut st = steps::simple_steps(&route, &rows);
+                        for (x, u) in st.iter_mut().zip(units) {
+                            x.unit = u;
+                        }
+                        let tsv = steps::to_tsv(lang, VERSION, &route, &inputs, &st);
                         rsx! { CopyButton { lang, tsv } }
                     }
                 }
@@ -1008,8 +1088,12 @@ fn BaseResults(
                             rows.push((t.rho60_metric, r.rho60));
                         }
                         rows.push((t.api_from_rho60, r.api60));
-                        let st = steps::simple_steps(&route, &rows);
-                        let tsv = steps::to_tsv(lang, VERSION, &route, &[], &st);
+                        let mut st = steps::simple_steps(&route, &rows);
+                        let units = [read_unit.clone(), "kg/m³".into(), "kg/m³".into(), "°API".into()];
+                        for (x, u) in st.iter_mut().zip(units) {
+                            x.unit = u;
+                        }
+                        let tsv = steps::to_tsv(lang, VERSION, &route, &inputs, &st);
                         rsx! { CopyButton { lang, tsv } }
                     }
                 }
@@ -1113,7 +1197,7 @@ fn ConvScreen(conv: Signal<conv::ConvForm>, lang: Lang) -> Element {
                     h2 { "{c.temperature}" }
                     label { "{c.value}"
                         div { class: "unit",
-                            input { r#type: "text", inputmode: "decimal", value: "{f.t}", oninput: move |e| conv.write().t = e.value() }
+                            input { r#type: "text", value: "{f.t}", oninput: move |e| conv.write().t = e.value() }
                             {unit_select_u(f.t_unit.clone(), vec![("C", "°C"), ("F", "°F")], |c, v| c.t_unit = v)}
                         }
                     }
@@ -1224,6 +1308,9 @@ fn ConvScreen(conv: Signal<conv::ConvForm>, lang: Lang) -> Element {
                             }
                         }
                     }
+                    if let Some(h) = i18n::qty_hint(lang, &f.q) {
+                        p { class: "hint", "{h}" }
+                    }
                     label { "{c.mv_mass}"
                         {unit_select(f.mass.clone(), vec![("vacio", c.mv_vacuum), ("aire", c.mv_air)], |c, v| c.mass = v)}
                     }
@@ -1314,6 +1401,13 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
             input { r#type: "text", inputmode: "decimal", value: "{value}", oninput: move |e| set(&mut tank.write(), e.value()) }
         }
     };
+    // Campos con signo (temperaturas, FRA): sin teclado decimal, que en el iPhone no trae
+    // el signo menos.
+    let input_signed = |value: String, set: fn(&mut tank::TankForm, String)| {
+        rsx! {
+            input { r#type: "text", value: "{value}", oninput: move |e| set(&mut tank.write(), e.value()) }
+        }
+    };
     let vessel = f.is_vessel();
     let (title, hint, cite) = if vessel {
         (c.title_vessel, c.hint_vessel, c.cite_vessel)
@@ -1341,7 +1435,7 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                     }
                     div { class: "row",
                         label { "{c.base}"
-                            {pick(f.base.clone(), vec![("60F", "60 °F (bbl)".into()), ("15C", "15 °C (m³)".into()), ("20C", "20 °C (m³)".into())], |w, v| w.base = v)}
+                            {pick(f.base.clone(), vec![("60F", "60 °F (bbl)".into()), ("15C", "15 °C (m³)".into()), ("20C", "20 °C (m³)".into())], |w, v| w.set_base(v))}
                         }
                         label { "{c.group}"
                             select {
@@ -1361,6 +1455,9 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                     label { "{c.tov} ({vu})"
                         {input(f.tov.clone(), |w, v| w.tov = v)}
                     }
+                    if let Some(h) = i18n::qty_hint(lang, &f.tov) {
+                        p { class: "hint", "{h}" }
+                    }
                     if vessel {
                         label { "{c.trim} ({vu})"
                             {input(f.trim.clone(), |w, v| w.trim = v)}
@@ -1370,6 +1467,9 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                     label { "{c.fw} ({vu})"
                         {input(f.fw.clone(), |w, v| w.fw = v)}
                     }
+                    if let Some(h) = i18n::qty_hint(lang, &f.fw) {
+                        p { class: "hint", "{h}" }
+                    }
                     h3 { "{c.liquid_head}" }
                     label { "{c.density}"
                         div { class: "unit",
@@ -1378,7 +1478,7 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                         }
                     }
                     label { "{c.tl} ({tu})"
-                        {input(f.tl.clone(), |w, v| w.tl = v)}
+                        {input_signed(f.tl.clone(), |w, v| w.tl = v)}
                     }
                     label { "{c.sw}"
                         {input(f.sw.clone(), |w, v| w.sw = v)}
@@ -1400,11 +1500,11 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                         }
                         if !f.is_insulated() {
                             label { "{c.ta} ({tu})"
-                                {input(f.ta.clone(), |w, v| w.ta = v)}
+                                {input_signed(f.ta.clone(), |w, v| w.ta = v)}
                             }
                         }
                         label { "{c.tref} ({tu})"
-                            {input(f.tref.clone(), |w, v| w.tref = v)}
+                            {input_signed(f.tref.clone(), |w, v| w.tref = v)}
                         }
                         p { class: "hint", "{c.tref_hint}" }
                         label { "{c.material}"
@@ -1439,13 +1539,16 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                     }
                     if f.roof_key() == "fra" {
                         label { "{c.fra} ({vu})"
-                            {input(f.fra.clone(), |w, v| w.fra = v)}
+                            {input_signed(f.fra.clone(), |w, v| w.fra = v)}
                         }
                         p { class: "hint", "{c.fra_hint}" }
                     }
                     if f.roof_key() == "frc" {
                         label { "{c.roof_weight} ({wu})"
                             {input(f.roof_w.clone(), |w, v| w.roof_w = v)}
+                        }
+                        if let Some(h) = i18n::qty_hint(lang, &f.roof_w) {
+                            p { class: "hint", "{h}" }
                         }
                         p { class: "hint", "{c.frc_hint}" }
                     }
@@ -1490,6 +1593,7 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                             Err(tank::TankProblem::Missing(k)) => rsx! { p { class: "hint", "{c.missing}: {tank::missing_name(lang, k)}." } },
                             Err(tank::TankProblem::NotANumber(s)) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
                             Err(tank::TankProblem::BadVolumes) => rsx! { p { class: "error", "{c.bad_volumes}" } },
+                            Err(tank::TankProblem::NegativeGov) => rsx! { p { class: "error", "{c.negative_gov}" } },
                             Err(tank::TankProblem::Invalid(e)) => rsx! { p { class: "error", "{invalid_text(lang, c.invalid, e)}" } },
                         }
                     }
@@ -1576,6 +1680,13 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
             input { r#type: "text", inputmode: "decimal", value: "{value}", oninput: move |e| set(&mut meter.write(), e.value()) }
         }
     };
+    // Campos con signo (temperaturas, FRA): sin teclado decimal, que en el iPhone no trae
+    // el signo menos.
+    let input_signed = |value: String, set: fn(&mut meter::MeterForm, String)| {
+        rsx! {
+            input { r#type: "text", value: "{value}", oninput: move |e| set(&mut meter.write(), e.value()) }
+        }
+    };
     let d_opts: Vec<(&'static str, String)> = meter::density_units(base)
         .iter()
         .map(|k| (*k, meter::density_label(lang, k, base)))
@@ -1593,7 +1704,7 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                     p { class: "hint", "{c.hint}" }
                     div { class: "row",
                         label { "{c.base}"
-                            {pick(f.base.clone(), vec![("60F", "60 °F (bbl)".into()), ("15C", "15 °C (m³)".into()), ("20C", "20 °C (m³)".into())], |w, v| w.base = v)}
+                            {pick(f.base.clone(), vec![("60F", "60 °F (bbl)".into()), ("15C", "15 °C (m³)".into()), ("20C", "20 °C (m³)".into())], |w, v| w.set_base(v))}
                         }
                         label { "{c.group}"
                             select {
@@ -1622,9 +1733,15 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                                 {input(f.mrc.clone(), |w, v| w.mrc = v)}
                             }
                         }
+                        for h in [i18n::qty_hint(lang, &f.mro), i18n::qty_hint(lang, &f.mrc)].into_iter().flatten() {
+                            p { class: "hint", "{h}" }
+                        }
                     } else {
                         label { "{c.iv} ({vu})"
                             {input(f.iv.clone(), |w, v| w.iv = v)}
+                        }
+                        if let Some(h) = i18n::qty_hint(lang, &f.iv) {
+                            p { class: "hint", "{h}" }
                         }
                     }
                     div { class: "row",
@@ -1643,7 +1760,7 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                         p { class: "hint", "{c.comp_hint}" }
                     }
                     label { "{c.t} ({tu})"
-                        {input(f.t.clone(), |w, v| w.t = v)}
+                        {input_signed(f.t.clone(), |w, v| w.t = v)}
                     }
                     label { "{c.p}"
                         div { class: "unit",
@@ -1661,13 +1778,13 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                     }
                     if f.hydrometer() {
                         label { "{c.d_t} ({tu})"
-                            {input(f.d_t.clone(), |w, v| w.d_t = v)}
+                            {input_signed(f.d_t.clone(), |w, v| w.d_t = v)}
                         }
                         p { class: "hint", "{c.hid_hint}" }
                     } else if f.observed() {
                         div { class: "row",
                             label { "{c.d_t} ({tu})"
-                                {input(f.d_t.clone(), |w, v| w.d_t = v)}
+                                {input_signed(f.d_t.clone(), |w, v| w.d_t = v)}
                             }
                             label { "{c.d_p} ({pl})"
                                 {input(f.d_p.clone(), |w, v| w.d_p = v)}
@@ -1720,7 +1837,7 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                         }
                         div { class: "row",
                             label { "{tp_label} ({tu})"
-                                {input(f.tp.clone(), |w, v| w.tp = v)}
+                                {input_signed(f.tp.clone(), |w, v| w.tp = v)}
                             }
                             label { "{pp_label} ({pl})"
                                 {input(f.pp.clone(), |w, v| w.pp = v)}
@@ -1728,7 +1845,7 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                         }
                         div { class: "row",
                             label { "{c.tm} ({tu})"
-                                {input(f.tm.clone(), |w, v| w.tm = v)}
+                                {input_signed(f.tm.clone(), |w, v| w.tm = v)}
                             }
                             label { "{c.pm} ({pl})"
                                 {input(f.pm.clone(), |w, v| w.pm = v)}
@@ -1791,7 +1908,7 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                         {pick(f.runs_kind.clone(), vec![("imf", c.runs_imf.into()), ("pulsos", c.runs_pulses.into())], |w, v| w.runs_kind = v)}
                     }
                     label { "{c.runs}"
-                        textarea { rows: "3", inputmode: "decimal", value: "{f.runs}", oninput: move |e| meter.write().runs = e.value() }
+                        textarea { rows: "3", value: "{f.runs}", oninput: move |e| meter.write().runs = e.value() }
                     }
                     match &rep {
                         None => rsx! {},
@@ -1890,7 +2007,7 @@ fn ModuleScreen(
                                     }
                                 },
                                 modules::Kind::Area => rsx! {
-                                    textarea { rows: "4", inputmode: "decimal", value: "{f.get(x.key)}", oninput: move |e| set(x.key, e.value()) }
+                                    textarea { rows: "4", value: "{f.get(x.key)}", oninput: move |e| set(x.key, e.value()) }
                                 },
                                 modules::Kind::Num => rsx! {
                                     input { r#type: "text", inputmode: "decimal", value: "{f.get(x.key)}", oninput: move |e| set(x.key, e.value()) }
@@ -1923,6 +2040,7 @@ fn ModuleScreen(
                             Err(modules::Problem::Missing(k)) => rsx! { p { class: "hint", "{modules::pick(lang, &MISSING)}: {spec.label(lang, k)}." } },
                             Err(modules::Problem::NotANumber(s)) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
                             Err(modules::Problem::Bad(m)) => rsx! { p { class: "error", "{m}" } },
+                            Err(p) => rsx! { p { class: "error", "{modules::problem_text(spec, lang, p).unwrap_or_default()}" } },
                         }
                     }
                 }
@@ -1982,6 +2100,13 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
             input { r#type: "text", inputmode: "decimal", value: "{value}", oninput: move |e| set(&mut fluids.write(), e.value()) }
         }
     };
+    // Campos con signo (temperaturas, FRA): sin teclado decimal, que en el iPhone no trae
+    // el signo menos.
+    let input_signed = |value: String, set: fn(&mut fluids::FluidsForm, String)| {
+        rsx! {
+            input { r#type: "text", value: "{value}", oninput: move |e| set(&mut fluids.write(), e.value()) }
+        }
+    };
     let modes = [
         ("agua", c.mode_water),
         ("etanol", c.mode_ethanol),
@@ -2033,14 +2158,14 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
                     if f.is_ctdw() {
                         div { class: "row",
                             label { "{c.t_unit}"
-                                {pick(f.t_unit.clone(), t_opts.clone(), |w, v| w.t_unit = v)}
+                                {pick(f.t_unit.clone(), t_opts.clone(), |w, v| w.set_t_unit(v))}
                             }
                         }
                         label { "{c.t_prover} ({tl})"
-                            {input(f.t_prover.clone(), |w, v| w.t_prover = v)}
+                            {input_signed(f.t_prover.clone(), |w, v| w.t_prover = v)}
                         }
                         label { "{c.t_measure} ({tl})"
-                            {input(f.t_measure.clone(), |w, v| w.t_measure = v)}
+                            {input_signed(f.t_measure.clone(), |w, v| w.t_measure = v)}
                         }
                     } else {
                         if f.mode == "etanol" {
@@ -2074,11 +2199,11 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
                                 {pick(f.base.clone(), base_opts, |w, v| w.base = v)}
                             }
                             label { "{c.t_unit}"
-                                {pick(f.t_unit.clone(), t_opts, |w, v| w.t_unit = v)}
+                                {pick(f.t_unit.clone(), t_opts, |w, v| w.set_t_unit(v))}
                             }
                         }
                         label { "{c.t} ({tl})"
-                            {input(f.t.clone(), |w, v| w.t = v)}
+                            {input_signed(f.t.clone(), |w, v| w.t = v)}
                         }
                         label { "{c.p}"
                             div { class: "unit",
@@ -2094,6 +2219,9 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
                         }
                         label { "{c.v}"
                             {input(f.v.clone(), |w, v| w.v = v)}
+                        }
+                        if let Some(h) = i18n::qty_hint(lang, &f.v) {
+                            p { class: "hint", "{h}" }
                         }
                         p { class: "hint", "{c.v_hint}" }
                         if f.mode == "etanol" {
@@ -2319,6 +2447,15 @@ fn AtCond(lang: Lang, cond: String) -> Element {
 fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
     let t = lang.tr();
     let f = line.read().clone();
+    // «Condición del medidor» abre sola si ya trae datos y no se cierra al borrar uno: sigue
+    // abierta mientras la persona la usa.
+    let mut meter_open = use_signal(|| f.has_meter());
+    // Si llegan datos del medidor (un enlace, lo guardado), se abre; nunca se cierra sola.
+    use_effect(move || {
+        if line.read().has_meter() && !*meter_open.peek() {
+            meter_open.set(true);
+        }
+    });
     let base = form::base_from_key(&f.base);
     let with_p = f.has_pressure();
     let res = f.compute();
@@ -2351,7 +2488,13 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                         label { "{t.line_kind}"
                             select {
                                 value: "{f.kind}",
-                                onchange: move |e| line.write().kind = e.value(),
+                                onchange: move |e| {
+                                    let mut w = line.write();
+                                    if w.kind != e.value() {
+                                        w.value.clear();
+                                    }
+                                    w.kind = e.value();
+                                },
                                 option { value: "kgm3", selected: f.kind == "kgm3", "{t.line_kind_kgm3}" }
                                 option { value: "dr", selected: f.kind == "dr", "{t.line_kind_dr}" }
                                 option { value: "api", selected: f.kind == "api", "{t.line_kind_api}" }
@@ -2382,14 +2525,21 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                             div { class: "unit",
                                 input {
                                     r#type: "text",
-                                    inputmode: "decimal",
                                     value: "{f.t}",
                                     oninput: move |e| line.write().t = e.value(),
                                 }
                                 select {
                                     aria_label: "{lang.tr().unit}",
                                     value: "{f.t_unit}",
-                                    onchange: move |e| line.write().t_unit = e.value(),
+                                    onchange: move |e| {
+                                        // 77 °F no es 77 °C: se borran las temperaturas.
+                                        let mut w = line.write();
+                                        if w.t_unit != e.value() {
+                                            w.t.clear();
+                                            w.mt.clear();
+                                        }
+                                        w.t_unit = e.value();
+                                    },
                                     option { value: "C", selected: f.t_unit == "C", "°C" }
                                     option { value: "F", selected: f.t_unit == "F", "°F" }
                                 }
@@ -2424,8 +2574,15 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                             option { value: "20C", selected: f.base == "20C", "20 °C" }
                         }
                     }
-                    details { class: "meter", open: f.has_meter(),
+                    details { class: "meter", open: meter_open(),
                         summary {
+                            // La apertura la lleva la pantalla, no los datos (antes se plegaba
+                            // al borrar la temperatura con el foco adentro).
+                            onclick: move |e| {
+                                e.prevent_default();
+                                let o = meter_open();
+                                meter_open.set(!o);
+                            },
                             span { class: "disc-text",
                                 span { class: "disc-title", "{t.meter_title}" }
                                 span { class: "disc-meta", "{t.meter_meta}" }
@@ -2437,7 +2594,6 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                             label { "{t.meter_t} ({t_hint})"
                                 input {
                                     r#type: "text",
-                                    inputmode: "decimal",
                                     value: "{f.mt}",
                                     oninput: move |e| line.write().mt = e.value(),
                                 }
@@ -2460,6 +2616,9 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                                 value: "{f.vol}",
                                 oninput: move |e| line.write().vol = e.value(),
                             }
+                        }
+                        if let Some(h) = i18n::qty_hint(lang, &f.vol) {
+                            p { class: "hint", "{h}" }
                         }
                         if f.has_meter() {
                             label { "{t.vol_at_label}"
@@ -2669,6 +2828,10 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                                 onchange: move |e| {
                                     let mut w = vcf.write();
                                     w.unlink(fr1.as_ref());
+                                    // Otra escala: el número escrito dejaría de tener sentido.
+                                    if w.kind != e.value() {
+                                        w.value.clear();
+                                    }
                                     w.kind = e.value();
                                     // La base del volumen sigue a la densidad (tabla exacta).
                                     w.base_manual = false;
@@ -2725,14 +2888,19 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                             div { class: "unit",
                                 input {
                                     r#type: "text",
-                                    inputmode: "decimal",
                                     value: "{f.t}",
                                     oninput: move |e| vcf.write().t = e.value(),
                                 }
                                 select {
                                     aria_label: "{lang.tr().unit}",
                                     value: "{f.t_unit}",
-                                    onchange: move |e| vcf.write().t_unit = e.value(),
+                                    onchange: move |e| {
+                                        let mut w = vcf.write();
+                                        if w.t_unit != e.value() {
+                                            w.t.clear();
+                                        }
+                                        w.t_unit = e.value();
+                                    },
                                     option { value: "C", selected: f.t_unit == "C", "°C" }
                                     option { value: "F", selected: f.t_unit == "F", "°F" }
                                 }
@@ -2778,6 +2946,9 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                             value: "{f.vol}",
                             oninput: move |e| vcf.write().vol = e.value(),
                         }
+                    }
+                    if let Some(h) = i18n::qty_hint(lang, &f.vol) {
+                        p { class: "hint", "{h}" }
                     }
                     p { class: "hint", "{t.vol_hint}" }
                 }
@@ -4050,6 +4221,15 @@ mod tests {
     }
 
     /// Pantallas descritas por datos: cada una se dibuja con el ejemplo de su norma calculado.
+    #[test]
+    fn copied_steps_of_api_gravity_carry_the_inputs() {
+        let d = form::from_query("?tipo=api&valor=33.2&t=77&ut=F").unwrap();
+        let v = observed_inputs(Lang::Es, &d.form);
+        assert!(v.iter().any(|(_, x)| x == "33,2 °API"), "{v:?}");
+        assert!(v.iter().any(|(_, x)| x == "77 °F"), "{v:?}");
+        assert!(v.iter().any(|(k, _)| k == Lang::Es.tr().group));
+    }
+
     #[test]
     fn module_screens_show_their_examples() {
         #[component]

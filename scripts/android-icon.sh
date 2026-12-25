@@ -15,6 +15,13 @@ cp -r app/android/res/. "$gradle_root/app/src/main/res/"
 manifest="$gradle_root/app/src/main/AndroidManifest.xml"
 sed -i 's#android:configChanges="[^"]*"#android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|locale|layoutDirection|fontScale|density"#' "$manifest"
 grep -q 'uiMode|locale' "$manifest"
+# Android 16 (API 36) con la vuelta atrás predictiva ya no envía KEYCODE_BACK, y el
+# WebView de dx maneja Atrás solo con onKeyDown: sin esto, Atrás cerraría la app en vez de
+# volver al inicio. Se pide el comportamiento anterior en <application>.
+if ! grep -q 'enableOnBackInvokedCallback' "$manifest"; then
+  sed -i '0,/<application/s#<application#<application android:enableOnBackInvokedCallback="false"#' "$manifest"
+fi
+grep -q 'android:enableOnBackInvokedCallback="false"' "$manifest"
 # Versión visible en Ajustes > Apps: versionName sale de Cargo.toml y versionCode
 # sube con cada corrida de CI (dx deja 1 fijo), para que Android instale encima.
 app_version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)

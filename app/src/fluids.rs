@@ -196,6 +196,16 @@ pub fn base_label(k: &str) -> &'static str {
 }
 
 impl FluidsForm {
+    /// Cambia °F/°C. Si cambia de verdad, borra las temperaturas escritas en esa unidad.
+    pub fn set_t_unit(&mut self, key: String) {
+        if self.t_unit != key {
+            self.t_unit = key;
+            self.t.clear();
+            self.t_prover.clear();
+            self.t_measure.clear();
+        }
+    }
+
     pub fn is_ctdw(&self) -> bool {
         self.mode == "agua" && self.w_calc == "ctdw"
     }
@@ -1472,6 +1482,12 @@ pub fn fluids_from_query(query: &str) -> (FluidsForm, Vec<&'static str>) {
         if !ok && !problems.contains(&name) {
             problems.push(name);
         }
+    }
+    if !problems.is_empty() {
+        // No se calcula con datos a medias (README, «Enlaces»).
+        f.t.clear();
+        f.t_prover.clear();
+        f.t_measure.clear();
     }
     (f, problems)
 }

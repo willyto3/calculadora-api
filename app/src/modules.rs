@@ -75,6 +75,12 @@ pub enum Problem {
     NotANumber(String),
     /// Datos que no sirven: el mensaje.
     Bad(String),
+    /// Un dato que debe ser mayor que cero: la clave del campo.
+    NotPositive(&'static str),
+    /// Un dato que no puede ser negativo: la clave del campo.
+    Negative(&'static str),
+    /// Un dato que debe ser un número entero entre dos límites: clave, mínimo y máximo.
+    NotWhole(&'static str, u32, u32),
 }
 
 pub struct Spec {
@@ -157,6 +163,14 @@ impl Spec {
                 problems.push(field.key);
             }
         }
+        if !problems.is_empty() {
+            // No se calcula con datos a medias (README, «Enlaces»): quedan solo las opciones.
+            for x in self.fields {
+                if !matches!(x.kind, Kind::Choice(_)) {
+                    f.set(x.key, String::new());
+                }
+            }
+        }
         (f, problems)
     }
 }
@@ -195,6 +209,67 @@ pub fn num(f: &ModForm, key: &'static str, required: bool) -> Result<Option<f64>
 
 pub fn need(f: &ModForm, key: &'static str) -> Result<f64, Problem> {
     Ok(num(f, key, true)?.unwrap_or(0.0))
+}
+
+/// Un número obligatorio mayor que cero.
+pub fn need_pos(f: &ModForm, key: &'static str) -> Result<f64, Problem> {
+    let x = need(f, key)?;
+    if x > 0.0 {
+        Ok(x)
+    } else {
+        Err(Problem::NotPositive(key))
+    }
+}
+
+/// Un número obligatorio que no puede ser negativo.
+pub fn need_nonneg(f: &ModForm, key: &'static str) -> Result<f64, Problem> {
+    let x = need(f, key)?;
+    if x >= 0.0 {
+        Ok(x)
+    } else {
+        Err(Problem::Negative(key))
+    }
+}
+
+/// Un número opcional mayor que cero (vacío = `None`).
+pub fn opt_pos(f: &ModForm, key: &'static str) -> Result<Option<f64>, Problem> {
+    match num(f, key, false)? {
+        Some(x) if x <= 0.0 => Err(Problem::NotPositive(key)),
+        x => Ok(x),
+    }
+}
+
+/// Un entero obligatorio entre `min` y `max` (no se corta: 5,9 no es 5).
+pub fn need_count(f: &ModForm, key: &'static str, min: u32, max: u32) -> Result<usize, Problem> {
+    let x = need(f, key)?;
+    if x.fract() == 0.0 && x >= min as f64 && x <= max as f64 {
+        Ok(x as usize)
+    } else {
+        Err(Problem::NotWhole(key, min, max))
+    }
+}
+
+/// Texto del problema para la pantalla: el nombre del campo y lo que le falta.
+pub fn problem_text(spec: &Spec, lang: Lang, p: &Problem) -> Option<String> {
+    let l = |k: &str| spec.label(lang, k);
+    Some(match p {
+        Problem::NotPositive(k) => match lang {
+            Lang::Es => format!("«{}» debe ser mayor que cero.", l(k)),
+            Lang::En => format!("“{}” must be greater than zero.", l(k)),
+            Lang::Pt => format!("«{}» deve ser maior que zero.", l(k)),
+        },
+        Problem::Negative(k) => match lang {
+            Lang::Es => format!("«{}» no puede ser negativo.", l(k)),
+            Lang::En => format!("“{}” cannot be negative.", l(k)),
+            Lang::Pt => format!("«{}» não pode ser negativo.", l(k)),
+        },
+        Problem::NotWhole(k, a, b) => match lang {
+            Lang::Es => format!("«{}» debe ser un número entero de {a} a {b}.", l(k)),
+            Lang::En => format!("“{}” must be a whole number from {a} to {b}.", l(k)),
+            Lang::Pt => format!("«{}» deve ser um número inteiro de {a} a {b}.", l(k)),
+        },
+        _ => return None,
+    })
 }
 
 /// Un renglón con el valor redondeado a `dec` decimales (ya redondeado por la norma) y el valor
@@ -263,7 +338,31 @@ pub const EXAMPLES: &[(Screen, &str, Lang, &str)] = &[
         Lang::En,
         "42389.1924",
     ),
+    (Screen::Marine, crate::marine::ANEXO_A, Lang::Es, "0,9986"),
+    (Screen::Marine, crate::marine::A31, Lang::Es, "132,12"),
+    (Screen::Stats, crate::stats::B1, Lang::Es, "0,0339"),
 ];
+
+/// Arma un formulario buscando cada campo por lo que dice su rótulo en español, no por su
+/// clave: así una prueba con el ejemplo de la norma falla si un rótulo no corresponde a la
+/// variable que el cálculo usa con esa clave.
+#[cfg(test)]
+pub fn by_labels(spec: &Spec, mode: &str, pairs: &[(&str, &str)]) -> ModForm {
+    let mut f = spec.form();
+    if !mode.is_empty() {
+        f.set("modo", mode.to_string());
+    }
+    for (text, value) in pairs {
+        let hits: Vec<&Field> = spec
+            .visible(&f)
+            .into_iter()
+            .filter(|x| x.label[0].contains(text))
+            .collect();
+        assert_eq!(hits.len(), 1, "rótulo «{text}»: {} campos", hits.len());
+        f.set(hits[0].key, value.to_string());
+    }
+    f
+}
 
 #[cfg(test)]
 mod tests {
