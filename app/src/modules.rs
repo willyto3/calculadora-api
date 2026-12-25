@@ -338,6 +338,9 @@ pub const EXAMPLES: &[(Screen, &str, Lang, &str)] = &[
         Lang::En,
         "42389.1924",
     ),
+    (Screen::Marine, crate::marine::ANEXO_A, Lang::Es, "0,9986"),
+    (Screen::Marine, crate::marine::A31, Lang::Es, "132,12"),
+    (Screen::Stats, crate::stats::B1, Lang::Es, "0,0339"),
 ];
 
 /// Arma un formulario buscando cada campo por lo que dice su rótulo en español, no por su

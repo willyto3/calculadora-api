@@ -76,3 +76,19 @@ Conversiones.
   falta en la pantalla.
 - **Reporte de D4052 a 4 cifras significativas** con la temperatura de ensayo, en Densidad en
   línea.
+
+## De la revisión de la 0.10.0
+
+- Pruebas de los casos donde estaban los fallos de 13.2.
+- Política de contenido (CSP) y mensaje para quien no tiene JavaScript.
+- Revisión automática de dependencias (Dependabot y cargo-deny).
+- Teléfonos de 32 bits en el paquete de Play.
+- Web instalable y sin conexión (manifest y service worker).
+- Inglés para equipos en un idioma que la app no tiene.
+- Pasos del cálculo en Probador, Estadística y Medición marina.
+- Botones para limpiar y para copiar el enlace con los datos.
+- Medidor: vuelta a cero del contador.
+- Ficha de Play en inglés y portugués.
+- Emulador de CI con Android 16.
+- Probador: CTDW calculado con la pantalla de Agua cuando se deja vacío.
+- Probador: nota de que no cubre los de volumen pequeño con detectores externos.
