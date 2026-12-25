@@ -640,7 +640,24 @@ pub fn meter_steps(lang: Lang, f: &MeterForm, r: &TicketResult) -> Vec<Step> {
         ));
     }
     let bl = base.label();
-    if f.observed() {
+    if f.hydrometer() {
+        // Lectura del hidrómetro: °API con 60 °F y kg/m³ con base métrica, sin presión; pasa
+        // por ASTM D1298 §10 (con la corrección del vidrio) antes de MPMS 11.1.
+        let ru = if base == Base::F60 { "°API" } else { "kg/m³" };
+        s.push(step(
+            c.st_rhob,
+            "ASTM D1298 §10; MPMS 11.1",
+            format!(
+                "{} = {} {ru}; t = {} {tu}",
+                c.d_hid_option,
+                txt(&f.d),
+                txt(&f.d_t)
+            ),
+            r.rho_base,
+            6,
+            &format!("kg/m³ @ {bl}"),
+        ));
+    } else if f.observed() {
         s.push(step(
             c.st_rhob,
             "MPMS 12.2 §9.2.1; MPMS 11.1",
@@ -729,15 +746,20 @@ pub fn meter_inputs(lang: Lang, f: &MeterForm) -> Vec<(String, String)> {
         v.push(("IV".into(), format!("{} {vu}", n(lang, f.iv.trim()))));
     }
     v.push(("MF".into(), n(lang, f.mf.trim())));
+    let d_label = if f.hydrometer() {
+        // «33,2 °API (hidrómetro)», no «33,2 Hidrómetro».
+        let ru = if base == Base::F60 { "°API" } else { "kg/m³" };
+        format!("{ru} ({})", texts(lang).d_hid_option.to_lowercase())
+    } else {
+        density_label(lang, f.density_unit(), base)
+    };
     v.push((
         c.density.to_string(),
-        format!(
-            "{} {}",
-            n(lang, f.d.trim()),
-            density_label(lang, f.density_unit(), base)
-        ),
+        format!("{} {d_label}", n(lang, f.d.trim())),
     ));
-    if f.observed() {
+    if f.hydrometer() {
+        v.push((c.d_t.to_string(), format!("{} {tu}", n(lang, f.d_t.trim()))));
+    } else if f.observed() {
         v.push((
             c.d_t.to_string(),
             format!(
@@ -1410,6 +1432,22 @@ pub mod tests {
 
     /// Ejemplo D.1 de MPMS 12.2 por enlace (tablas de productos, sin corrección del vidrio).
     pub const D1: &str = "?pantalla=medidor&base=15C&iv=15892.594&mf=0.9989&d=844.15&ud=obs&td=22.05&grupo=producto&t=22.125&p=1034.21&up=kpa&sw=0.2";
+
+    /// Pasos con hidrómetro: la lectura en °API, sin presión, y la cita de D1298.
+    #[test]
+    fn hydrometer_steps_use_its_unit_and_standard() {
+        let (f, _) = meter_from_query("?pantalla=medidor&iv=1000&mf=1&d=33.2&ud=hid&td=77&t=80");
+        let r = f.compute().unwrap();
+        let st = meter_steps(Lang::Es, &f, &r);
+        assert_eq!(st[0].data, "Hidrómetro = 33,2 °API; t = 77 °F");
+        assert_eq!(st[0].section, "ASTM D1298 §10; MPMS 11.1");
+        let inp = meter_inputs(Lang::Es, &f);
+        assert!(
+            inp.iter().any(|(_, v)| v == "33,2 °API (hidrómetro)"),
+            "{inp:?}"
+        );
+        assert!(!inp.iter().any(|(_, v)| v.contains(";  ")));
+    }
 
     #[test]
     fn example_d1_from_link() {
