@@ -1027,7 +1027,7 @@ fn ConvRows(lang: Lang, rows: Vec<conv::Row>, head: Option<&'static str>) -> Ele
         table { class: "conv-table",
             thead {
                 tr {
-                    th { scope: "col", "" }
+                    th { scope: "col", span { class: "sr-only", "{c.unit_col}" } }
                     th { scope: "col", "{head}" }
                     th { scope: "col", "{c.raw}" }
                 }
@@ -1276,6 +1276,22 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                 }
             }
         };
+    // Desplegable sin etiqueta visible propia (lo nombra el título de su tarjeta).
+    let pick_named = |name: &'static str,
+                      value: String,
+                      opts: Vec<(&'static str, String)>,
+                      set: fn(&mut tank::TankForm, String)| {
+        rsx! {
+            select {
+                aria_label: "{name}",
+                value: "{value}",
+                onchange: move |e| set(&mut tank.write(), e.value()),
+                for (k, label) in opts {
+                    option { value: k, selected: k == value, "{label}" }
+                }
+            }
+        }
+    };
     let input = |value: String, set: fn(&mut tank::TankForm, String)| {
         rsx! {
             input { r#type: "text", inputmode: "decimal", value: "{value}", oninput: move |e| set(&mut tank.write(), e.value()) }
@@ -1392,7 +1408,7 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                 }
                 section { class: "card",
                     h2 { "{c.roof_head}" }
-                    {pick(f.roof_key().to_string(), roof_opts, |w, v| w.roof = v)}
+                    {pick_named(c.roof_head, f.roof_key().to_string(), roof_opts, |w, v| w.roof = v)}
                     if f.roof_key() == "ref" {
                         div { class: "row",
                             label { "{c.api_ref}"
@@ -1421,7 +1437,7 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                 section { class: "card",
                     h2 { "{c.mass_head}" }
                     div { class: "row",
-                        {pick(f.mass.clone(), vec![("aire", c.mass_air.into()), ("vacio", c.mass_vacuum.into())], |w, v| w.mass = v)}
+                        {pick_named(c.mass_head, f.mass.clone(), vec![("aire", c.mass_air.into()), ("vacio", c.mass_vacuum.into())], |w, v| w.mass = v)}
                         label { "{c.tons}"
                             {pick(f.tons.clone(), vec![("lt", "LT".into()), ("mt", "MT".into()), ("st", "ST".into())], |w, v| w.tons = v)}
                         }
@@ -3059,7 +3075,8 @@ fn HelpScreen(lang: Signal<Lang>, theme: Signal<String>) -> Element {
     let t = l.tr();
     let current = theme();
     rsx! {
-        div { class: "help-screen", id: "ayuda", role: "region", aria_labelledby: "ayuda-titulo",
+        // Es el contenido principal mientras está abierta (la app queda oculta).
+        main { class: "help-screen", id: "ayuda", aria_labelledby: "ayuda-titulo",
             header { class: "help-top",
                 button {
                     r#type: "button",

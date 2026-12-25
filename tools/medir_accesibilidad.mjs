@@ -69,6 +69,8 @@ function lighthouse(url, preset) {
   };
 }
 
+// La primera vez npx baja Lighthouse: se hace aparte para que no cuente en el tiempo de cada medida.
+try { execFileSync('npx', ['--yes', 'lighthouse@12', '--version'], { stdio: 'ignore', timeout: 600000 }); } catch {}
 json.lighthouse = {};
 for (const [name, url] of [['compilada', local], ...(published ? [['publicada', published]] : [])]) {
   for (const preset of ['movil', 'escritorio']) {
