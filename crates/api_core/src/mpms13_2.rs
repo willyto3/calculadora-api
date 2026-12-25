@@ -101,7 +101,8 @@ fn t_cdf(t: f64, nu: f64) -> f64 {
 /// t de Student a dos colas al 99,7 % con ν grados de libertad (la «t(0,997; N − 1)»).
 pub fn t_3sigma(nu: usize) -> f64 {
     let p = 1.0 - 0.003 / 2.0;
-    let (mut lo, mut hi) = (0.0, 100.0);
+    // Con ν = 1 (dos MF) la t es 212,2: el tope de la búsqueda tiene que pasar de ahí.
+    let (mut lo, mut hi) = (0.0, 1000.0);
     for _ in 0..200 {
         let mid = (lo + hi) / 2.0;
         if t_cdf(mid, nu as f64) < p {

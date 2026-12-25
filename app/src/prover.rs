@@ -5,7 +5,8 @@
 use crate::form::Screen;
 use crate::i18n::Lang;
 use crate::modules::{
-    Block, Field, Kind, ModForm, Problem, Spec, block, lines, need, num, numbers, pick, plain, row,
+    Block, Field, Kind, ModForm, Problem, Spec, block, lines, need, need_pos, num, numbers, pick,
+    plain, row,
 };
 use api_core::mpms11_5::round_half_up as r;
 use api_core::mpms12_2_4 as w;
@@ -251,8 +252,21 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
     let (id, wt, e) = if double {
         (0.0, 1.0, 1.0)
     } else {
-        (need(f, "id")?, need(f, "wt")?, need(f, "e")?)
+        (need_pos(f, "id")?, need_pos(f, "wt")?, need_pos(f, "e")?)
     };
+    if fills.iter().any(|l| l[0] <= 0.0 || l[3] <= 0.0) {
+        return Err(Problem::Bad(
+            pick(
+                lang,
+                &[
+                    "El BMV y el CTDW de cada llenado deben ser mayores que cero.",
+                    "Each fill's BMV and CTDW must be greater than zero.",
+                    "O BMV e o CTDW de cada enchimento devem ser maiores que zero.",
+                ],
+            )
+            .to_string(),
+        ));
+    }
     if !double && (wt <= 0.0 || e <= 0.0) {
         return Err(Problem::Bad(
             pick(
@@ -316,6 +330,9 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
 fn bpv(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
     let v = numbers(f.get("volumenes"))?;
     let bi = f.get("tipo") == "bi";
+    if v.iter().any(|x| *x <= 0.0) {
+        return Err(Problem::NotPositive("volumenes"));
+    }
     if v.len() < 2 || (bi && v.len() % 2 != 0) {
         return Err(Problem::Bad(pick(lang, &[
             "Hacen falta al menos dos volúmenes; con probador bidireccional, en pares de ida y vuelta.",
@@ -329,10 +346,19 @@ fn bpv(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
         v.clone()
     };
     let mut rows = Vec::new();
+    // §9.1 y §9.2: cada rango (ida, vuelta y viaje redondo en el bidireccional) dentro de 0,020 %.
+    let mut failing: Vec<&'static str> = Vec::new();
+    let within = |x: f64| r(x, 0.001) <= 0.020;
     if bi {
         let out: Vec<f64> = v.iter().step_by(2).copied().collect();
         let back: Vec<f64> = v.iter().skip(1).step_by(2).copied().collect();
         if let (Some(a), Some(b)) = (w::range_percent(&out), w::range_percent(&back)) {
+            if !within(a) {
+                failing.push(pick(lang, &["ida", "outbound", "ida"]));
+            }
+            if !within(b) {
+                failing.push(pick(lang, &["vuelta", "return", "volta"]));
+            }
             rows.push(row(
                 lang,
                 pick(
@@ -385,20 +411,40 @@ fn bpv(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
         range,
         5,
     ));
+    if !within(range) {
+        failing.push(if bi {
+            pick(lang, &["viaje redondo", "round trip", "viagem redonda"])
+        } else {
+            pick(lang, &["pasadas", "passes", "passagens"])
+        });
+    }
+    // Hacen falta al menos 3 pasadas o 3 viajes redondos consecutivos (§9.1 y §9.2).
+    let few = cpv.len() < 3;
+    let verdict = if few {
+        pick(
+            lang,
+            &[
+                "No: hacen falta al menos 3 corridas (§9.1 y §9.2)",
+                "No: at least 3 runs are needed (§9.1 and §9.2)",
+                "Não: são precisas pelo menos 3 corridas (§9.1 e §9.2)",
+            ],
+        )
+        .to_string()
+    } else if failing.is_empty() {
+        pick(lang, &["Sí", "Yes", "Sim"]).to_string()
+    } else {
+        format!(
+            "{}: {}",
+            pick(lang, &["No, fuera", "No, outside", "Não, fora"]),
+            failing.join(", ")
+        )
+    };
     rows.push(plain(
         pick(
             lang,
             &["Dentro de 0,020 %", "Within 0.020 %", "Dentro de 0,020 %"],
         ),
-        pick(
-            lang,
-            if r(range, 0.001) <= 0.020 {
-                &["Sí", "Yes", "Sim"]
-            } else {
-                &["No", "No", "Não"]
-            },
-        )
-        .to_string(),
+        verdict,
     ));
     rows.push(row(lang, "BPV (in³)", b, 4, b, 4));
     rows.push(row(lang, "BPV (gal)", r(b / 231.0, 1e-4), 4, b / 231.0, 6));
@@ -496,12 +542,74 @@ mod tests {
         assert_eq!(get("BPV (in³)"), "42389.1924");
         assert_eq!(get("BPV (bbl)"), "4.36912");
         assert_eq!(get("Range (%)"), "0.009");
+        assert_eq!(get("Within 0.020 %"), "Yes");
+    }
+
+    fn verdict(q: &str) -> String {
+        let b = compute(&SPEC.parse_query(q).0, Lang::Es).unwrap();
+        b[0].rows
+            .iter()
+            .find(|r| r.unit == "Dentro de 0,020 %")
+            .unwrap()
+            .rounded
+            .clone()
+    }
+
+    #[test]
+    fn verdict_checks_each_range_and_the_run_count() {
+        // §9.2: ida y vuelta en 0,100 % no pasan aunque el viaje redondo sí.
+        assert_eq!(
+            verdict("?modo=bpv&tipo=bi&volumenes=20000%2020020%2020020%2020000%2020010%2020010"),
+            "No, fuera: ida, vuelta"
+        );
+        // §9.1 y §9.2: con menos de 3 corridas no hay «Sí».
+        assert!(
+            verdict("?modo=bpv&tipo=bi&volumenes=21180%2021210").starts_with("No: hacen falta")
+        );
+        assert!(verdict("?modo=bpv&volumenes=20869.82%2020870.15").starts_with("No: hacen falta"));
+        assert_eq!(
+            verdict("?modo=bpv&volumenes=20869.8200%2020870.1460%2020870.7816"),
+            "Sí"
+        );
+        assert_eq!(
+            compute(
+                &SPEC.parse_query("?modo=bpv&volumenes=-1%20-2%20-1.5").0,
+                Lang::Es
+            ),
+            Err(Problem::NotPositive("volumenes"))
+        );
+    }
+
+    /// Ejemplo 1 de §13, pasada 1, escrito siguiendo los rótulos con los nombres de la norma.
+    #[test]
+    fn example_1_by_labels() {
+        let (link, _) = SPEC.parse_query(EJ1);
+        let f = crate::modules::by_labels(
+            &SPEC,
+            "pasada",
+            &[
+                ("BMV, SR, Ttm y CTDW", link.get("llenados")),
+                ("medidas, Gcm", "26.5"),
+                ("Temperatura en el probador", "86"),
+                ("Presión en el probador", "39"),
+                ("del probador, Gc", "18.6"),
+                ("Diámetro interior, ID", "5.761"),
+                ("Espesor de pared, WT", "0.432"),
+                ("Módulo de elasticidad, E", "30000000"),
+            ],
+        );
+        let b = compute(&f, Lang::Es).unwrap();
+        assert_eq!(b[1].rows[3].rounded, "20869,8200");
     }
 
     #[test]
     fn bad_fills_and_link() {
         let (f, p) = SPEC.parse_query("?modo=pasada&llenados=1%202&tp=x");
         assert_eq!(p, vec!["tp"]);
+        // Con un dato malo en el enlace no se calcula con lo demás (README, «Enlaces»).
+        assert!(SPEC.is_empty(&f));
+        let mut f = f;
+        f.set("llenados", "1 2".into());
         assert!(matches!(compute(&f, Lang::Es), Err(Problem::Bad(_))));
     }
 }

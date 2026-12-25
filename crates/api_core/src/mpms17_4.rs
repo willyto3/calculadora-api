@@ -14,14 +14,16 @@ const N: Norm = Norm::Mpms17_4;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WedgeInput {
-    /// Sondeo (o vacío) medido, distancia del punto de sondeo al mamparo de popa, asiento y
-    /// eslora entre perpendiculares (LBP).
+    /// U: distancia del mamparo de popa al punto de sondeo (C.2.1).
     pub u: f64,
+    /// D: altura de referencia (C.2.1).
     pub d: f64,
+    /// Asiento y eslora entre perpendiculares (LBP): F = asiento / LBP.
     pub trim: f64,
     pub lbp: f64,
-    /// Altura del punto de referencia sobre el fondo (S) y largo del tanque (L).
+    /// S: sondeo observado (C.2.1).
     pub s: f64,
+    /// L: largo del tanque.
     pub l: f64,
     /// Volumen de la tabla del tanque a la altura A / 2, si ya se leyó.
     pub table_volume: Option<f64>,

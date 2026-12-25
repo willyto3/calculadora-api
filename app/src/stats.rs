@@ -4,7 +4,8 @@
 use crate::form::Screen;
 use crate::i18n::Lang;
 use crate::modules::{
-    Block, Field, Kind, ModForm, Problem, Spec, block, lines, need, num, numbers, pick, plain, row,
+    Block, Field, Kind, ModForm, Problem, Spec, block, lines, need_count, need_nonneg, numbers,
+    opt_pos, pick, plain, row,
 };
 use api_core::mpms11_5::round_half_up as r;
 use api_core::mpms13_2 as c2;
@@ -298,7 +299,10 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
         "rango" => {
             let mfs = numbers(f.get("mf"))?;
             let rr = numbers(f.get("rr"))?;
-            let n = need(f, "n")? as usize;
+            if rr.iter().any(|x| *x < 0.0) {
+                return Err(Problem::Negative("rr"));
+            }
+            let n = need_count(f, "n", 2, 10)?;
             let l = c2::limits_from_range(&mfs, &rr, n).ok_or_else(|| {
                 bad(
                     lang,
@@ -364,8 +368,8 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
             )])
         }
         "porrango" => {
-            let w = need(f, "w")?;
-            let n = need(f, "nv")? as usize;
+            let w = need_nonneg(f, "w")?;
+            let n = need_count(f, "nv", 2, 25)?;
             let (s, u) = c3::from_range(w, n).ok_or_else(|| {
                 bad(
                     lang,
@@ -391,13 +395,20 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
         }
         "combinada" => {
             let rows = lines(f.get("componentes"))?;
-            if rows.is_empty() || rows.iter().any(|l| l.len() < 2 || l.len() > 3) {
+            // u no es negativa y el grupo es un entero (1,2 y 1,8 no son el mismo grupo).
+            let bad_row = |l: &Vec<f64>| {
+                l.len() < 2
+                    || l.len() > 3
+                    || l[1] < 0.0
+                    || l.get(2).is_some_and(|g| g.fract() != 0.0 || *g < 0.0)
+            };
+            if rows.is_empty() || rows.iter().any(bad_row) {
                 return Err(bad(
                     lang,
                     [
-                        "Cada componente lleva c y u, y si está correlacionada, su grupo.",
-                        "Each component takes c and u, and its group if correlated.",
-                        "Cada componente leva c e u, e o seu grupo se for correlacionada.",
+                        "Cada componente lleva c y u (no negativa) y, si está correlacionada, su grupo (un entero).",
+                        "Each component takes c and u (not negative) and, if correlated, its group (a whole number).",
+                        "Cada componente leva c e u (não negativa) e, se for correlacionada, o seu grupo (um inteiro).",
                     ],
                 ));
             }
@@ -416,7 +427,7 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
             }
             let groups: Vec<Vec<c3::Correlated>> = groups.into_values().collect();
             let uc = c3::combine(&unc, &groups);
-            let k = num(f, "k", false)?.unwrap_or(2.0);
+            let k = opt_pos(f, "k")?.unwrap_or(2.0);
             let big = c3::expanded(uc, k);
             Ok(vec![block(
                 lang,
@@ -430,15 +441,21 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
                         pick(lang, &["Componentes", "Components", "Componentes"]),
                         rows.len().to_string(),
                     ),
-                    row(lang, "u_c", c3::round(uc, 1e-6), 6, uc, 10),
-                    row(
-                        lang,
-                        &format!("U (k = {})", crate::i18n::n(lang, format!("{k}"))),
-                        c3::round(big, 1e-4),
-                        4,
-                        big,
-                        10,
-                    ),
+                    {
+                        let (v, d) = sig(uc, 3);
+                        row(lang, "u_c", v, d, uc, 10)
+                    },
+                    {
+                        let (v, d) = sig(big, 1);
+                        row(
+                            lang,
+                            &format!("U (k = {})", crate::i18n::n(lang, format!("{k}"))),
+                            v,
+                            d,
+                            big,
+                            10,
+                        )
+                    },
                 ],
             )])
         }
@@ -456,6 +473,24 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
             )])
         }
     }
+}
+
+/// Redondeo a `n` cifras significativas (mitad hacia arriba): valor y decimales que se muestran.
+/// La U se reporta con una cifra y la u_c con tres, como en los ejemplos de 13.3 (Anexo B.1:
+/// u = 0,0339 % y U = 0,07 %; Anexo D: «a lo sumo dos cifras significativas»). Así una U pequeña
+/// nunca sale 0,0000.
+fn sig(x: f64, n: i32) -> (f64, usize) {
+    if x == 0.0 || !x.is_finite() {
+        return (x, (n - 1).max(0) as usize);
+    }
+    let mut d = (n - 1 - x.abs().log10().floor() as i32).max(0);
+    let mut v = c3::round(x, 10f64.powi(-d));
+    // Si al redondear sube de orden (0,0996 → 0,10), se quita un decimal.
+    if v != 0.0 && (n - 1 - v.abs().log10().floor() as i32).max(0) < d {
+        d -= 1;
+        v = c3::round(x, 10f64.powi(-d));
+    }
+    (v, d as usize)
 }
 
 fn cite(f: &ModForm, _lang: Lang) -> String {
@@ -525,13 +560,74 @@ mod tests {
         let b = compute(&f, Lang::En).unwrap();
         assert_eq!(get(&b, "s = w / D(n)"), "0.000215");
         assert_eq!(get(&b, "u = s / √n"), "0.0000961");
-        // B.1: en %, u = 0,0339 y U = 0,07 (la tabla imprime U con dos decimales).
+        // B.1: en %, u = 0,0339 y U = 0,07, tal como los reporta la norma.
         let (f, p) = SPEC.parse_query(B1);
         assert!(p.is_empty(), "{p:?}");
         let b = compute(&f, Lang::En).unwrap();
-        assert!(get(&b, "u_c").starts_with("0.0339"));
-        let big: f64 = get(&b, "U (k = 2)").parse().unwrap();
-        assert_eq!(r(big, 0.01), 0.07);
+        assert_eq!(get(&b, "u_c"), "0.0339");
+        assert_eq!(get(&b, "U (k = 2)"), "0.07");
+    }
+
+    #[test]
+    fn small_uncertainty_is_never_zero() {
+        // Antes salía U = 0,0000 con u = 0,00002.
+        let (f, _) = SPEC.parse_query("?modo=combinada&componentes=1%200.00002");
+        let b = compute(&f, Lang::Es).unwrap();
+        assert_eq!(get(&b, "u_c"), "0,0000200");
+        assert_eq!(get(&b, "U (k = 2)"), "0,00004");
+        // Ejemplo 1 de 13.3: u = 0,0000927 y U = 0,0002 con k = 2.
+        let (f, _) = SPEC.parse_query("?modo=combinada&componentes=1%200.0000927");
+        let b = compute(&f, Lang::Es).unwrap();
+        assert_eq!(get(&b, "U (k = 2)"), "0,0002");
+        assert_eq!(sig(0.0996, 1), (0.1, 1));
+    }
+
+    #[test]
+    fn impossible_data_are_rejected() {
+        let err = |q: &str| compute(&SPEC.parse_query(q).0, Lang::Es).unwrap_err();
+        assert_eq!(err("?modo=porrango&w=-0.05&nv=5"), Problem::Negative("w"));
+        assert_eq!(
+            err("?modo=porrango&w=0.05&nv=5.9"),
+            Problem::NotWhole("nv", 2, 25)
+        );
+        assert_eq!(
+            err("?modo=combinada&componentes=1%200.02&k=-2"),
+            Problem::NotPositive("k")
+        );
+        assert!(matches!(
+            err("?modo=combinada&componentes=1%200.02%201.2%0A1%200.02%201.8"),
+            Problem::Bad(_)
+        ));
+        assert!(matches!(
+            err("?modo=combinada&componentes=1%20-0.02"),
+            Problem::Bad(_)
+        ));
+        assert_eq!(
+            err("?modo=rango&mf=1%201.001&rr=0.03%20-0.03&n=5"),
+            Problem::Negative("rr")
+        );
+    }
+
+    /// 13.3 §5.5.5.4, Ej. 1, por rótulos.
+    #[test]
+    fn example_1_by_labels() {
+        let f = crate::modules::by_labels(
+            &SPEC,
+            "tipoa",
+            &[("Valores repetidos", "0.9745 0.9741 0.9746 0.9744 0.9746")],
+        );
+        let b = compute(&f, Lang::Es).unwrap();
+        assert_eq!(get(&b, "u = s / √n"), "0,0000927");
+        let f = crate::modules::by_labels(
+            &SPEC,
+            "porrango",
+            &[
+                ("Rango de los valores (w)", "0.0005"),
+                ("Número de valores", "5"),
+            ],
+        );
+        let b = compute(&f, Lang::Es).unwrap();
+        assert_eq!(get(&b, "u = s / √n"), "0,0000961");
     }
 
     #[test]

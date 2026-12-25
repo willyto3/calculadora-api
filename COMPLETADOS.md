@@ -12,6 +12,7 @@ request o en el commit. Fechas de los commits (UTC).
 
 | Fecha | Qué quedó | Versión | Referencia |
 |---|---|---|---|
+| 25 dic | Arreglos de la revisión de la 0.10.0 (el crítico, los 5 altos y 13 de los 14 medios): rótulos de la cuña de 17.4 como en la norma, con pruebas que siguen los rótulos; veredicto del BPV con ida, vuelta, viaje y 3 corridas; t de Student con dos MF; U y u_c con cifras significativas; datos imposibles rechazados; enlaces con datos malos sin calcular; aviso de cómo se leyó una cantidad como «10,000»; GOV negativo; unidad de densidad que no va con la base; recarga tras un enlace; cambio de base, escala o unidad; pasos del Medidor con hidrómetro; «Copiar pasos» de Gravedad API con datos; teclado con signo en el iPhone; Atrás en Android 16 | 0.10.1 | PR 45 |
 | 24 dic | Calculadora 10, Medición marina: VEF por el método primario y el alterno de Dixon (MPMS 17.9) y cuña de OBQ y ROB con la fórmula simplificada (MPMS 17.4); pasan en la pantalla los Anexos A y F de 17.9 y A.3.1 y C.3 de 17.4 | 0.10.0 | PR 42 |
 | 24 dic | Calculadora 9, Estadística: límites de control de factores de medidor (MPMS 13.2: XmR, rango de las corridas y factores de prueba) e incertidumbre (MPMS 13.3: Tipo A, por rango, combinada y expandida); pasan en la pantalla los ejemplos 1 y 2 de §5.5.5.4 y el Anexo B.1 | 0.10.0 | PR 41 |
 | 24 dic | Calculadora 8, Probador: volumen base por extracción de agua (MPMS 12.2.4), pasada y BPV con repetibilidad; pasan los ejemplos 1 y 2 de §13 en la pantalla | 0.10.0 | PR 40 |

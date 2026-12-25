@@ -922,6 +922,27 @@ pub fn error_text(lang: Lang, e: &FormError) -> String {
     }
 }
 
+/// Aviso al lado de una cantidad que se puede leer con separador de miles («435,218»): dice
+/// cómo se leyó, para que un volumen mil veces menor no pase callado.
+pub fn qty_hint(lang: Lang, s: &str) -> Option<String> {
+    if !crate::form::ambiguous_thousands(s) {
+        return None;
+    }
+    let x = crate::form::parse_num(s)?;
+    let read = n(lang, format!("{x}"));
+    Some(match lang {
+        Lang::Es => {
+            format!("Se lee como {read}, con decimales. Si son miles, escríbelo sin separador.")
+        }
+        Lang::En => format!(
+            "Read as {read}, with decimals. If it is thousands, write it without a separator."
+        ),
+        Lang::Pt => {
+            format!("Lido como {read}, com decimais. Se forem milhares, escreva sem separador.")
+        }
+    })
+}
+
 fn range_text(lang: Lang, e: &RangeError) -> String {
     let num = |x: f64| n(lang, x.to_string());
     let (prefix, step) = match lang {
