@@ -7,7 +7,9 @@
 // - Movimiento reducido: animaciones y transiciones que siguen con prefers-reduced-motion.
 // Informativo, no falla. Escribe accesibilidad.txt y accesibilidad.json en la carpeta dada.
 // Uso: node tools/medir_accesibilidad.mjs [carpeta web] [carpeta de salida] [url publicada]
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn, execFile, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
+const execFileP = promisify(execFile);
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, extname } from 'node:path';
@@ -38,14 +40,16 @@ const log = (s) => { console.log(s); report.push(s); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- Lighthouse ----------
-function lighthouse(url, preset) {
+// Asíncrono: con execFileSync se bloquea este mismo proceso y el servidor de la compilada no
+// responde (por eso la primera medida de la compilada no corrió).
+async function lighthouse(url, preset) {
   const file = join(out, `lh-${preset}-${url === local ? 'local' : 'publicada'}.json`);
   const args = ['--yes', 'lighthouse@12', url, '--quiet', '--output=json', `--output-path=${file}`,
     '--only-categories=performance,accessibility,best-practices,seo',
     '--chrome-flags=--headless=new --no-sandbox'];
   if (preset === 'escritorio') args.push('--preset=desktop');
   try {
-    execFileSync('npx', args, { stdio: 'ignore', timeout: 240000, env: { ...process.env, CHROME_PATH: process.env.CHROME_PATH || 'google-chrome' } });
+    await execFileP('npx', args, { timeout: 300000, env: { ...process.env, CHROME_PATH: process.env.CHROME_PATH || 'google-chrome' } });
   } catch (e) { return { error: String(e.message).slice(0, 200) }; }
   const lh = JSON.parse(readFileSync(file, 'utf8'));
   const cat = Object.fromEntries(Object.entries(lh.categories).map(([k, v]) => [k, Math.round(v.score * 100)]));
@@ -74,7 +78,7 @@ try { execFileSync('npx', ['--yes', 'lighthouse@12', '--version'], { stdio: 'ign
 json.lighthouse = {};
 for (const [name, url] of [['compilada', local], ...(published ? [['publicada', published]] : [])]) {
   for (const preset of ['movil', 'escritorio']) {
-    const r = lighthouse(url, preset);
+    const r = await lighthouse(url, preset);
     json.lighthouse[`${name}-${preset}`] = r;
     if (r.error) { log(`Lighthouse ${name} ${preset}: no corrió (${r.error})`); continue; }
     log(`Lighthouse ${name} ${preset}: rendimiento ${r.cat.performance}, accesibilidad ${r.cat.accessibility}, buenas prácticas ${r.cat['best-practices']}, SEO ${r.cat.seo}`);

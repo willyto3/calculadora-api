@@ -409,6 +409,8 @@ p.error {
   display: flex; flex-direction: column; padding: var(--space-1);
   background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-control);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+  /* En un teléfono horizontal (412 px de alto) el menú no cabía: se desplaza por dentro. */
+  max-height: calc(100dvh - 120px); overflow-y: auto;
 }
 .more-item {
   display: flex; align-items: center; gap: var(--space-2); min-height: var(--target);

@@ -30,6 +30,16 @@ pub const SHOWN: usize = 5;
 
 pub const ITEMS: &[Item] = &[
     Item {
+        version: "0.10.1",
+        place: Where::Web,
+        screen: None,
+        text: [
+            "La web tiene ícono en la pestaña del navegador, y los desplegables de unidad, el encabezado de las tablas de Conversiones y la Ayuda se leen bien con lector de pantalla. El menú «Más» cabe en un teléfono horizontal.",
+            "The web has a browser tab icon, and the unit drop-downs, the Conversions table headers and the Help read well with a screen reader. The “More” menu fits on a phone in landscape.",
+            "A web tem ícone na aba do navegador, e os seletores de unidade, o cabeçalho das tabelas de Conversões e a Ajuda são bem lidos por leitores de tela. O menu «Mais» cabe num telefone na horizontal.",
+        ],
+    },
+    Item {
         version: "0.10.0",
         place: Where::Web,
         screen: Some(Screen::Marine),
