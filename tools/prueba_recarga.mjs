@@ -1,6 +1,7 @@
 // Prueba en Chrome sin ventana: al recargar, la app se queda en la calculadora abierta, con lo
 // escrito, y Atrás sigue volviendo al inicio, en teléfono y en computador. También comprueba que
-// un dato guardado dañado no impide abrir la app.
+// un dato guardado dañado no impide abrir la app, y que la política de contenido (CSP) de la página
+// no bloquea nada de la app.
 // Uso: node tools/prueba_recarga.mjs [url], con la web servida (por omisión en el puerto 8080).
 import { spawn } from 'node:child_process';
 
@@ -28,8 +29,15 @@ const ws = new WebSocket(await pageSocket());
 await new Promise((r) => ws.addEventListener('open', r, { once: true }));
 let id = 0;
 const pending = new Map();
+// Avisos de la consola por la política de contenido: cualquiera hace fallar la prueba.
+const csp = [];
 ws.addEventListener('message', (e) => {
   const m = JSON.parse(e.data);
+  const text = m.method === 'Log.entryAdded' ? m.params.entry.text
+    : m.method === 'Runtime.exceptionThrown' ? m.params.exceptionDetails?.exception?.description || ''
+    : m.method === 'Runtime.consoleAPICalled' ? (m.params.args || []).map((a) => a.value ?? a.description ?? '').join(' ')
+    : '';
+  if (text && /Content Security Policy/i.test(text)) csp.push(text.slice(0, 300));
   if (m.id && pending.has(m.id)) {
     pending.get(m.id)(m);
     pending.delete(m.id);
@@ -103,9 +111,15 @@ async function corrupt() {
 
 let failed = false;
 try {
+  await send('Log.enable');
+  await send('Runtime.enable');
   await check(412, 915);
   await check(1366, 800);
   await corrupt();
+  const meta = await ev(`document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || ''`);
+  if (!meta) throw new Error('La página no tiene la política de contenido (CSP)');
+  if (csp.length) throw new Error(`La política de contenido bloqueó algo:\n${csp.join('\n')}`);
+  console.log('Política de contenido presente y sin bloqueos');
 } catch (e) {
   console.error(e.message);
   failed = true;

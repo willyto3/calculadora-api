@@ -27,7 +27,6 @@ Encontrados por la revisión del 24 de diciembre; ninguno cambia un resultado de
 - [ ] Quitar el aviso de un enlace con problema cuando se corrige el dato.
 - [ ] Tipo A: el % con la media sin redondear y aviso con media cero.
 - [ ] Prueba del medidor: error si la pared es más gruesa que el tubo.
-- [ ] Endurecer los permisos del CI y la firma de los APK de prueba (detalle fuera del repo).
 - [ ] Quitar el signo del cero («-0,00») en Tanque y Conversiones.
 - [ ] Etanol con volumen 0: no culpar a la temperatura.
 - [ ] Repetibilidad del Medidor: IMF con 6 decimales.
@@ -59,9 +58,7 @@ Encontrados por la revisión del 24 de diciembre; ninguno cambia un resultado de
 - [ ] Título de la página según la calculadora.
 - [ ] Agua y etanol a 360 px: apilar en vez de achicar la letra.
 - [ ] Política de privacidad para la ficha de Play (página corta en la web).
-- [ ] Biblioteca de Android sin información de depuración.
-- [ ] Límite de tiempo y corridas simultáneas en el CI.
-- [ ] Fijar las acciones del CI a una versión exacta (detalle fuera del repo).
+- [ ] Actualizar a mano el identificador de las acciones del CI cuando salga una versión nueva.
 
 ## Antes de publicar en Google Play
 

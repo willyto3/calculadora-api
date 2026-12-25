@@ -15,6 +15,12 @@ on:
 permissions:
   contents: read
 
+# Una sola corrida a la vez por rama y evento; en un pull request, un push nuevo cancela la
+# corrida anterior. En main no se cancela: la publicación de Pages termina siempre.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   CARGO_TERM_COLOR: always
   DIOXUS_CLI_VERSION: 0.7.10
@@ -23,12 +29,14 @@ jobs:
   test:
     name: Pruebas
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # rama stable
         with:
+          toolchain: stable
           components: clippy, rustfmt
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - name: Formato
         run: cargo fmt --all --check
       - name: Clippy
@@ -40,15 +48,18 @@ jobs:
     name: Web (WASM)
     needs: test
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # rama stable
         with:
+          toolchain: stable
           targets: wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@v2
-      - uses: cargo-bins/cargo-binstall@main
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: cargo-bins/cargo-binstall@7798e8ee46eeeed4ee36147331e6e758adb40222 # v1.31.0
+        with:
+          version: 1.31.0
+          verify-attestation: "true"
       - name: Instalar dioxus-cli
         run: cargo binstall -y --force dioxus-cli@${DIOXUS_CLI_VERSION}
       - name: Compilar web
@@ -57,6 +68,10 @@ jobs:
       # Skeleton de carga en el HTML inicial: se ve mientras baja y arranca el WASM.
       - name: Insertar el skeleton de carga
         run: python3 tools/insertar_carga.py dist/web/public/index.html
+      # Política de contenido (CSP) en una etiqueta <meta>: GitHub Pages no deja poner cabeceras.
+      # Va antes de las capturas y las pruebas, para que corran con ella.
+      - name: Poner la política de contenido
+        run: python3 tools/insertar_csp.py dist/web/public/index.html
       # Capturas de la versión web en Chrome sin ventana (ya viene en el runner):
       # 320 px, teléfono, oscuro, horizontal, escritorio y el equivalente a zoom 200 %.
       - name: Capturas de la versión web
@@ -245,7 +260,7 @@ jobs:
           URL=carga.html shot carga-1366-oscuro 1366 650 "$desk" --force-dark-mode
           rm dist/web/public/carga.html
           ls -la dist/web/capturas
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       # Al recargar, la app debe quedarse en la calculadora abierta y Atrás volver al inicio.
@@ -265,35 +280,52 @@ jobs:
       # y de la publicada (informativo, no falla; el resultado queda en accesibilidad.txt).
       - name: Medir accesibilidad y velocidad
         run: node tools/medir_accesibilidad.mjs dist/web/public dist/web/capturas https://willyto3.github.io/calculadora-api/ || true
-      # En un pull request, las capturas quedan también en la rama pruebas-capturas (se
-      # reemplaza en cada corrida), para revisarlas sin bajar los artefactos.
-      - name: Publicar las capturas del pull request
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        run: |
-          cd dist/web/capturas
-          git init -q -b pruebas-capturas
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -q -m "Screenshots of ${{ github.event.pull_request.head.sha }}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" pruebas-capturas
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: calculadora-api-web
           path: dist/web
           if-no-files-found: error
-      # Copia de la versión web en la rama web-build (solo en main), para poder
-      # publicarla o descargarla sin pasar por los artefactos de Actions.
-      - name: Publicar en la rama web-build
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+  # Ramas de resultados de la web: capturas del pull request en pruebas-capturas (se reemplaza
+  # en cada corrida) y, en main, la versión web en web-build. Es el único trabajo de la web con
+  # permiso de escritura: no compila ni corre código del proyecto, solo sube lo ya compilado.
+  web_branches:
+    name: Ramas de la web
+    needs: web
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: calculadora-api-web
+          path: dist/web
+      - name: Publicar las capturas del pull request
+        if: github.event_name == 'pull_request'
+        env:
+          MSG: Screenshots of ${{ github.event.pull_request.head.sha }}
         run: |
-          cd dist/web
-          git init -q -b web-build
+          cd dist/web/capturas
+          git init -q -b "pruebas-capturas"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -q -m "Web build of ${GITHUB_SHA}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" web-build
+          git commit -q -m "$MSG"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "pruebas-capturas"
+      - name: Publicar en la rama web-build
+        if: github.event_name == 'push'
+        env:
+          MSG: Web build of ${{ github.sha }}
+        run: |
+          cd dist/web
+          git init -q -b "web-build"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "$MSG"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "web-build"
 
   # Versión web pública en GitHub Pages (https://willyto3.github.io/calculadora-api/).
   # Solo corre cuando Pages está activado en el repo (Settings > Pages > Source:
@@ -303,6 +335,7 @@ jobs:
     needs: web
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.event.repository.has_pages
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       pages: write
       id-token: write
@@ -311,7 +344,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url || steps.deploy_retry.outputs.page_url }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: calculadora-api-web
           path: dist/web
@@ -324,7 +357,18 @@ jobs:
           sed -i 's#<html>#<html lang="es">#' site/index.html
           sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF (API MPMS 11.1), masa y volumen (11.5), tanques (12.1.1), agua (11.4.1) y etanol (11.3.3 y 11.3.4).">#' site/index.html
           touch site/.nojekyll
-      - uses: actions/upload-pages-artifact@v3
+          # Los cambios de arriba no deben tocar los scripts del HTML: sus huellas están en la CSP.
+          python3 - site/index.html <<'PY'
+          import base64, hashlib, re, sys
+          html = open(sys.argv[1], encoding="utf-8").read()
+          csp = re.search(r'http-equiv="Content-Security-Policy" content="([^"]*)"', html)
+          assert csp, "falta la política de contenido"
+          for js in re.findall(r"<script(?![^>]*\ssrc=)[^>]*>(.*?)</script>", html, re.S):
+              h = base64.b64encode(hashlib.sha256(js.encode("utf-8")).digest()).decode()
+              assert f"'sha256-{h}'" in csp.group(1), "un script del HTML no coincide con la CSP"
+          print("CSP al día con los scripts del HTML")
+          PY
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: site
       # A veces GitHub tarda en listar el artefacto recién subido y deploy-pages falla con «No
@@ -343,59 +387,43 @@ jobs:
           echo "::warning::El artefacto github-pages no apareció en 2 minutos; se intenta publicar igual."
       - id: deploy
         continue-on-error: true
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
       - name: Esperar antes del segundo intento
         if: steps.deploy.outcome == 'failure'
         run: sleep 30
       - id: deploy_retry
         if: steps.deploy.outcome == 'failure'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
 
   android:
     name: Android (APK)
     needs: test
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: "17"
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # rama stable
         with:
+          toolchain: stable
           targets: aarch64-linux-android
-      - uses: Swatinem/rust-cache@v2
-      - uses: cargo-bins/cargo-binstall@main
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: cargo-bins/cargo-binstall@7798e8ee46eeeed4ee36147331e6e758adb40222 # v1.31.0
+        with:
+          version: 1.31.0
+          verify-attestation: "true"
       - name: Instalar dioxus-cli
         run: cargo binstall -y --force dioxus-cli@${DIOXUS_CLI_VERSION}
       - name: Configurar NDK del runner
         run: |
           echo "ANDROID_NDK_HOME=${ANDROID_NDK_LATEST_HOME}" >> "$GITHUB_ENV"
           echo "NDK_HOME=${ANDROID_NDK_LATEST_HOME}" >> "$GITHUB_ENV"
-      # Sin [bundle.android] en Dioxus.toml, dx genera un APK firmado con la
-      # llave de depuración: sirve para instalar y probar, no para la tienda.
-      # Llave de prueba fija entre corridas (si no, cada APK sale con otra firma y
-      # Android pide desinstalar antes de instalar el nuevo). Si existen los secretos de
-      # la llave de subida, android-icon.sh firma con esa en su lugar.
-      - name: Llave de prueba guardada
-        uses: actions/cache@v4
-        with:
-          path: ~/.calc-debug
-          key: calc-debug-keystore-arm64-v1
-      - name: Crear la llave de prueba si no está en caché
-        run: |
-          if [ ! -f ~/.calc-debug/debug.jks ]; then
-            mkdir -p ~/.calc-debug
-            pw=$(openssl rand -hex 16)
-            echo "::add-mask::$pw"
-            printf '%s' "$pw" > ~/.calc-debug/pw
-            keytool -genkeypair -keystore ~/.calc-debug/debug.jks -storepass "$pw" -keypass "$pw" \
-              -alias prueba -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Prueba, O=Calculadora API" > /dev/null
-          fi
+      # APK para instalar y probar, no para la tienda. android-icon.sh lo firma con la llave de
+      # subida si están sus secretos; si no, con una llave nueva de esta corrida.
       - name: Compilar APK (arm64)
         working-directory: app
         run: >
@@ -411,25 +439,40 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: calculadora-api-android
           path: dist/android/*.apk
           if-no-files-found: error
-      # Copia del APK en la rama android-build (solo en main), para descargarlo
-      # sin pasar por los artefactos de Actions.
+
+  # Copia del APK en la rama android-build (main y versiones), para descargarlo sin pasar por
+  # los artefactos de Actions. Solo este trabajo escribe en el repo.
+  android_branch:
+    name: Rama android-build
+    needs: android
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: calculadora-api-android
+          path: dist/android
       - name: Publicar en la rama android-build
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        env:
+          MSG: Android build of ${{ github.sha }}
         run: |
           mkdir -p dist/android-build
           cp dist/android/*.apk dist/android-build/calculadora-api.apk
           cd dist/android-build
-          git init -q -b android-build
+          git init -q -b "android-build"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -q -m "Android build of ${GITHUB_SHA}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" android-build
+          git commit -q -m "$MSG"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "android-build"
 
   # Prueba en un celular emulado (Android 15, x86_64): instala el APK, lo abre,
   # toma capturas y revisa el log. Los resultados quedan como artefacto y, en
@@ -439,44 +482,28 @@ jobs:
     needs: test
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: "17"
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # rama stable
         with:
+          toolchain: stable
           targets: x86_64-linux-android
-      - uses: Swatinem/rust-cache@v2
-      - uses: cargo-bins/cargo-binstall@main
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: cargo-bins/cargo-binstall@7798e8ee46eeeed4ee36147331e6e758adb40222 # v1.31.0
+        with:
+          version: 1.31.0
+          verify-attestation: "true"
       - name: Instalar dioxus-cli
         run: cargo binstall -y --force dioxus-cli@${DIOXUS_CLI_VERSION}
       - name: Configurar NDK del runner
         run: |
           echo "ANDROID_NDK_HOME=${ANDROID_NDK_LATEST_HOME}" >> "$GITHUB_ENV"
           echo "NDK_HOME=${ANDROID_NDK_LATEST_HOME}" >> "$GITHUB_ENV"
-      # Llave de prueba fija entre corridas (si no, cada APK sale con otra firma y
-      # Android pide desinstalar antes de instalar el nuevo). Si existen los secretos de
-      # la llave de subida, android-icon.sh firma con esa en su lugar.
-      - name: Llave de prueba guardada
-        uses: actions/cache@v4
-        with:
-          path: ~/.calc-debug
-          key: calc-debug-keystore-x86_64-v1
-      - name: Crear la llave de prueba si no está en caché
-        run: |
-          if [ ! -f ~/.calc-debug/debug.jks ]; then
-            mkdir -p ~/.calc-debug
-            pw=$(openssl rand -hex 16)
-            echo "::add-mask::$pw"
-            printf '%s' "$pw" > ~/.calc-debug/pw
-            keytool -genkeypair -keystore ~/.calc-debug/debug.jks -storepass "$pw" -keypass "$pw" \
-              -alias prueba -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Prueba, O=Calculadora API" > /dev/null
-          fi
       - name: Compilar APK (x86_64, para el emulador)
         working-directory: app
         run: >
@@ -485,12 +512,8 @@ jobs:
           --package-types apk
           --out-dir ../dist/android-x86_64
       - name: Poner el ícono del logo y rearmar el APK
+        # Sin secretos: el APK del emulador se firma con una llave de esta corrida.
         run: scripts/android-icon.sh dist/android-x86_64
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       # El emulador necesita varios GB libres; se borran herramientas del runner
       # que este proyecto no usa.
       - name: Liberar espacio en disco
@@ -503,7 +526,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Probar en el emulador
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 35
           arch: x86_64
@@ -519,15 +542,30 @@ jobs:
         run: |
           mkdir -p dist/emulator
           cp dist/android-x86_64/*.apk dist/emulator/calculadora-api-emulador-x86_64.apk || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: calculadora-api-emulador
           path: dist/emulator
-      # Resultados en la rama android-emulator (main y versiones) o en pruebas-emulador
-      # (corrida a mano de otra rama, para revisar un cambio antes de unirlo).
+  # Resultados del emulador en la rama android-emulator (main y versiones) o en pruebas-emulador
+  # (corrida a mano de otra rama, para revisar un cambio antes de unirlo).
+  emulator_branch:
+    name: Rama de resultados del emulador
+    needs: emulator
+    if: always() && needs.emulator.result != 'skipped' && needs.emulator.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        continue-on-error: true
+        with:
+          name: calculadora-api-emulador
+          path: dist/emulator
       - name: Publicar resultados del emulador
-        if: always()
+        env:
+          MSG: Emulator run of ${{ github.sha }}
         run: |
           test -d dist/emulator || exit 0
           case "$GITHUB_REF" in
@@ -539,7 +577,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -q -m "Emulator run of ${GITHUB_SHA}"
+          git commit -q -m "$MSG"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "$dest"
 
   # Paquete para Google Play (AAB), firmado con la llave de subida guardada en
@@ -551,19 +589,22 @@ jobs:
     needs: test
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: "17"
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # rama stable
         with:
+          toolchain: stable
           targets: aarch64-linux-android
-      - uses: Swatinem/rust-cache@v2
-      - uses: cargo-bins/cargo-binstall@main
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: cargo-bins/cargo-binstall@7798e8ee46eeeed4ee36147331e6e758adb40222 # v1.31.0
+        with:
+          version: 1.31.0
+          verify-attestation: "true"
       - name: Instalar dioxus-cli
         run: cargo binstall -y --force dioxus-cli@${DIOXUS_CLI_VERSION}
       - name: Configurar NDK del runner
@@ -615,18 +656,33 @@ jobs:
           scripts/android-release.sh dist/play
           echo "Firmado con la llave: $SIGNED_WITH, versionCode $VERSION_CODE" | tee dist/play/firma.txt
           rm -f "$ANDROID_KEYSTORE_PATH"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: calculadora-api-play
           path: dist/play
           if-no-files-found: error
+
+  play_branch:
+    name: Rama play-build
+    needs: play
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: calculadora-api-play
+          path: dist/play
       - name: Publicar en la rama play-build
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        env:
+          MSG: Play build of ${{ github.sha }}
         run: |
           cd dist/play
-          git init -q -b play-build
+          git init -q -b "play-build"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -q -m "Play build of ${GITHUB_SHA}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" play-build
+          git commit -q -m "$MSG"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "play-build"

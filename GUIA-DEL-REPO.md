@@ -101,9 +101,14 @@ versionan en `main`.
 4. Si un job falla por la red (por ejemplo, un 429 de Maven Central), se vuelven a correr solo los
    jobs fallidos.
 
-La firma de los APK de prueba vive en la caché de Actions (`calc-debug-keystore-*-v1`). GitHub borra
-una caché que no se usa en 7 días: si eso pasa, CI crea otra llave y el siguiente APK no se instala
-encima del anterior.
+Los APK de prueba se firman con la llave de subida si están sus secretos. Sin ellos, cada corrida
+crea una llave que no se guarda: ese APK no se instala encima del anterior, hay que desinstalar
+primero. Con la llave de subida cargada, todos llevan la misma firma y se instalan encima.
+
+Cada acción de `ci.yml` va fijada a su identificador exacto, con la versión en un comentario. Para
+actualizar una, se busca el identificador de la etiqueta nueva (`git ls-remote` del repositorio de
+la acción) y se cambia en todos los lugares donde aparece. Solo los trabajos que publican en ramas
+o en Pages tienen permiso de escritura, y no compilan nada.
 
 Además de Pages, hay una copia privada de la web en una página de Claude de la cuenta del equipo. No
 se actualiza sola: se rehace desde la rama `web-build` cuando Willy lo pide.
