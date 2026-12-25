@@ -103,7 +103,7 @@ rm -f "$out"/*.apk
 cp "$gradle_root"/app/build/outputs/apk/debug/*.apk "$out"/
 ls -la "$out"
 # Comprobaciones del APK armado: sin modo depurable y biblioteca sin secciones de depuración.
-apk=$(ls "$out"/*.apk | head -n 1)
+apk=$(readlink -f "$(ls "$out"/*.apk | head -n 1)")
 aapt2=$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/aapt2 | sort -V | tail -n 1)
 if "$aapt2" dump xmltree --file AndroidManifest.xml "$apk" | grep -q 'debuggable.*=true'; then
   echo "el APK quedó depurable"; exit 1
