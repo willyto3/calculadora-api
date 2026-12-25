@@ -100,6 +100,8 @@ pub enum TankProblem {
     Invalid(api_core::OutOfRange),
     /// Agua libre mayor que el TOV, valores negativos o S&W de 100 % o más.
     BadVolumes,
+    /// La corrección del techo (o el FRA) deja el GOV negativo: el techo no flota.
+    NegativeGov,
 }
 
 pub fn base_from_key(k: &str) -> TankBase {
@@ -186,6 +188,31 @@ pub fn ctpl_table(base: TankBase, d_unit: &str, g: Group) -> String {
 impl TankForm {
     pub fn base(&self) -> TankBase {
         base_from_key(&self.base)
+    }
+
+    /// Cambia la base. Si cambia de verdad, borra lo que va en sus unidades (volúmenes en bbl o
+    /// m³, temperaturas en °F o °C, densidad, peso del techo y FRA): el mismo número tendría
+    /// otro significado, como al cambiar el tipo de lectura en Gravedad API.
+    pub fn set_base(&mut self, key: String) {
+        if self.base != key {
+            self.base = key;
+            for x in [
+                &mut self.tov,
+                &mut self.trim,
+                &mut self.fw,
+                &mut self.d,
+                &mut self.tl,
+                &mut self.ta,
+                &mut self.tref,
+                &mut self.alpha,
+                &mut self.fra,
+                &mut self.api_ref,
+                &mut self.bbl_api,
+                &mut self.roof_w,
+            ] {
+                x.clear();
+            }
+        }
     }
 
     /// Unidad de densidad válida para la base (si no, la primera de la base).
@@ -330,7 +357,13 @@ impl TankForm {
         {
             return Err(TankProblem::BadVolumes);
         }
-        t12::tank(&input).map_err(TankProblem::Invalid)
+        let r = t12::tank(&input).map_err(TankProblem::Invalid)?;
+        if r.gov < 0.0 {
+            // Si el techo desplaza más que el líquido, no flota: la corrección no aplica por
+            // debajo de la zona crítica (MPMS 12.1.1). No se muestra un volumen negativo.
+            return Err(TankProblem::NegativeGov);
+        }
+        Ok(r)
     }
 }
 
@@ -876,6 +909,7 @@ pub struct TankTexts {
     pub c20_note: &'static str,
     pub missing: &'static str,
     pub bad_volumes: &'static str,
+    pub negative_gov: &'static str,
     pub invalid: &'static str,
     pub steps_meta: &'static str,
     pub st_tsh: &'static str,
@@ -1005,6 +1039,7 @@ static ES: TankTexts = TankTexts {
     c20_note: "La norma da el peso y la masa con la densidad a 15 °C: a 20 °C se usa la misma masa del volumen llevado a 15 °C con MPMS 11.1.",
     missing: "Falta",
     bad_volumes: "Revisa los volúmenes: el agua libre no puede pasar el TOV, nada puede ser negativo y el S&W va de 0 a menos de 100 %.",
+    negative_gov: "Con esa corrección del techo el GOV sale negativo: el techo no está flotando. Por debajo de la zona crítica la corrección no aplica (MPMS 12.1.1).",
     invalid: "La norma no define ese caso: revisa la densidad del grupo y la temperatura (MPMS 11.1 §11.1.2.3).",
     steps_meta: "Del TOV al peso o la masa neta",
     st_tsh: "Temperatura de la pared",
@@ -1109,6 +1144,7 @@ static EN: TankTexts = TankTexts {
     c20_note: "The standard gives weight and mass with the density at 15 °C: at 20 °C the same mass of the volume taken to 15 °C with MPMS 11.1 is used.",
     missing: "Missing",
     bad_volumes: "Check the volumes: free water cannot exceed the TOV, nothing can be negative and S&W goes from 0 to under 100 %.",
+    negative_gov: "With that roof correction the GOV is negative: the roof is not floating. Below the critical zone the correction does not apply (MPMS 12.1.1).",
     invalid: "The standard does not define that case: check the group's density and the temperature (MPMS 11.1 §11.1.2.3).",
     steps_meta: "From TOV to net weight or mass",
     st_tsh: "Shell temperature",
@@ -1213,6 +1249,7 @@ static PT: TankTexts = TankTexts {
     c20_note: "A norma dá o peso e a massa com a densidade a 15 °C: a 20 °C usa-se a mesma massa do volume levado a 15 °C com a MPMS 11.1.",
     missing: "Falta",
     bad_volumes: "Revise os volumes: a água livre não pode passar o TOV, nada pode ser negativo e o S&W vai de 0 a menos de 100 %.",
+    negative_gov: "Com essa correção do teto o GOV fica negativo: o teto não está flutuando. Abaixo da zona crítica a correção não se aplica (MPMS 12.1.1).",
     invalid: "A norma não define esse caso: revise a densidade do grupo e a temperatura (MPMS 11.1 §11.1.2.3).",
     steps_meta: "Do TOV ao peso ou à massa líquida",
     st_tsh: "Temperatura do costado",
@@ -1323,6 +1360,15 @@ pub fn tank_from_query(query: &str) -> (TankForm, Vec<&'static str>) {
             problems.push(name);
         }
     }
+    // Una unidad de densidad que no va con la base (por ejemplo kg/m³ a 15 °C con base 20 °C)
+    // no se toma callada como otra: se nombra en el aviso.
+    let had_ud = query
+        .trim_start_matches('?')
+        .split('&')
+        .any(|p| p.starts_with("ud="));
+    if had_ud && f.density_unit() != f.d_unit && !problems.contains(&"ud") {
+        problems.push("ud");
+    }
     if !problems.is_empty() {
         // Como en Gravedad API: no se calcula con datos a medias (README, «Enlaces»).
         f.tov.clear();
@@ -1344,6 +1390,38 @@ mod tests {
             "?pantalla=tanque&tov=435218.32&fw=abc&d=33.7&tl=88.3&ta=71&sw=1.2.3&grupo=gasolina",
         );
         assert_eq!(p, vec!["fw", "sw", "grupo"]);
+        assert_eq!(f.compute(), Err(TankProblem::Missing("tov")));
+    }
+
+    /// kg/m³ a 15 °C con base 20 °C: se nombra `ud` y no se calcula como si fuera a 20 °C.
+    #[test]
+    fn density_unit_must_match_the_base() {
+        let (f, p) =
+            tank_from_query("?pantalla=tanque&base=20C&tov=5000&d=850&ud=d15&tl=30&ctsh=no");
+        assert_eq!(p, vec!["ud"]);
+        assert_eq!(f.compute(), Err(TankProblem::Missing("tov")));
+        let (_, p) =
+            tank_from_query("?pantalla=tanque&base=20C&tov=5000&d=850&ud=d20&tl=30&ctsh=no");
+        assert!(p.is_empty(), "{p:?}");
+    }
+
+    /// Un techo que desplaza más que el líquido no deja un GOV negativo como resultado.
+    #[test]
+    fn roof_heavier_than_liquid_is_an_error() {
+        let (f, p) = tank_from_query(
+            "?pantalla=tanque&tov=1000&d=40.3&tl=84&ctsh=no&techo=frc&peso=1215000",
+        );
+        assert!(p.is_empty(), "{p:?}");
+        assert_eq!(f.compute(), Err(TankProblem::NegativeGov));
+    }
+
+    #[test]
+    fn changing_the_base_clears_values_in_its_units() {
+        let (mut f, _) = tank_from_query("?pantalla=tanque&base=15C&tov=5000&d=850&tl=30&ctsh=no");
+        f.set_base("15C".into());
+        assert_eq!(f.tov, "5000");
+        f.set_base("20C".into());
+        assert!(f.tov.is_empty() && f.d.is_empty() && f.tl.is_empty());
         assert_eq!(f.compute(), Err(TankProblem::Missing("tov")));
     }
 
@@ -1458,8 +1536,11 @@ mod tests {
         assert_eq!(f.compute().err(), Some(TankProblem::BadVolumes));
         let (f, _) = tank_from_query("?tov=100&d=300&tl=70&ctsh=no");
         assert!(matches!(f.compute().err(), Some(TankProblem::Invalid(_))));
-        // Base de 15 °C con kg/m³: tabla 54A; con 20 °C, 60A. La unidad de densidad sigue a la base.
-        let (f, p) = tank_from_query("?base=15C&tov=5000&d=856&ud=api&tl=31.3&aislado=si&ton=mt");
+        // Base de 15 °C con kg/m³: tabla 54A; con 20 °C, 60A. Una unidad que no va con la base
+        // se nombra en el aviso; sin `ud`, la unidad sigue a la base.
+        let (_, p) = tank_from_query("?base=15C&tov=5000&d=856&ud=api&tl=31.3");
+        assert_eq!(p, vec!["ud"]);
+        let (f, p) = tank_from_query("?base=15C&tov=5000&d=856&tl=31.3&aislado=si&ton=mt");
         assert!(p.is_empty());
         assert_eq!(f.density_unit(), "d15");
         let r = f.compute().unwrap();

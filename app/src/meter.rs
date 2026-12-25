@@ -194,6 +194,27 @@ pub fn parse_runs(s: &str) -> Result<Vec<f64>, String> {
 }
 
 impl MeterForm {
+    /// Cambia la base. Si cambia de verdad, borra lo que va en sus unidades (volúmenes,
+    /// lecturas, densidad y temperaturas), como en Tanque.
+    pub fn set_base(&mut self, key: String) {
+        if self.base != key {
+            self.base = key;
+            for x in [
+                &mut self.iv,
+                &mut self.mro,
+                &mut self.mrc,
+                &mut self.d,
+                &mut self.d_t,
+                &mut self.t,
+                &mut self.bpv,
+                &mut self.tp,
+                &mut self.tm,
+            ] {
+                x.clear();
+            }
+        }
+    }
+
     pub fn base(&self) -> Base {
         base_from_key(&self.base)
     }
@@ -1364,6 +1385,15 @@ pub fn meter_from_query(query: &str) -> (MeterForm, Vec<&'static str>) {
         if !ok && !problems.contains(&name) {
             problems.push(name);
         }
+    }
+    // Una unidad de densidad que no va con la base (por ejemplo kg/m³ a 15 °C con base 20 °C)
+    // no se toma callada como otra: se nombra en el aviso.
+    let had_ud = query
+        .trim_start_matches('?')
+        .split('&')
+        .any(|p| p.starts_with("ud="));
+    if had_ud && f.density_unit() != f.d_unit && !problems.contains(&"ud") {
+        problems.push("ud");
     }
     if !problems.is_empty() {
         // No se calcula con datos a medias (README, «Enlaces»).

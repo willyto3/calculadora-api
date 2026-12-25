@@ -185,6 +185,17 @@ impl ObservedForm {
         }
     }
 
+    /// Cambia °F/°C. Si cambia de verdad, borra las temperaturas y la corrección del
+    /// termómetro, que van en esa unidad (77 °F no es 77 °C), como `set_kind` con la lectura.
+    pub fn set_t_unit(&mut self, key: &str) {
+        if self.t_unit != key {
+            self.t_unit = key.to_string();
+            self.t.clear();
+            self.t2.clear();
+            self.therm.clear();
+        }
+    }
+
     /// La lectura es de densidad en kg/m³ (escala de 15 o 20 °C): admite la Ec. 10.
     pub fn takes_scale(&self) -> bool {
         matches!(self.kind.as_str(), "d15" | "d20")

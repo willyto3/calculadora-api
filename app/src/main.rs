@@ -633,13 +633,19 @@ async fn open_linked(mut screen: Signal<Screen>, to: Screen) {
         .await
         .unwrap_or(false);
     let k = to.key();
+    // La dirección queda sin los datos del enlace (solo `ayuda=1` y `pasos=1`): así, al
+    // recargar, vuelve lo que se escribió después y no el dato del enlace (decisión del 23 dic).
+    let url = "var q = location.search.replace(/^\\?/, '').split('&').filter(function (p) { return p === 'ayuda=1' || p === 'pasos=1'; }); \
+               var u = location.pathname + (q.length ? '?' + q.join('&') : '') + location.hash;";
     let js = if narrow {
         format!(
-            "try {{ history.replaceState({{ pantalla: 'inicio' }}, ''); \
-             history.pushState({{ pantalla: '{k}', pushed: true }}, ''); }} catch (e) {{}}"
+            "try {{ {url} history.replaceState({{ pantalla: 'inicio' }}, '', u); \
+             history.pushState({{ pantalla: '{k}', pushed: true }}, '', u); }} catch (e) {{}}"
         )
     } else {
-        format!("try {{ history.replaceState({{ pantalla: '{k}' }}, ''); }} catch (e) {{}}")
+        format!(
+            "try {{ {url} history.replaceState({{ pantalla: '{k}' }}, '', u); }} catch (e) {{}}"
+        )
     };
     document::eval(&format!("{js} {JS_TAB_INTO_VIEW}"));
 }
@@ -736,7 +742,7 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                                 r#type: "button",
                                 class: if f.t_unit == key { "unit-btn on" } else { "unit-btn" },
                                 aria_pressed: f.t_unit == key,
-                                onclick: move |_| obs.write().t_unit = key.to_string(),
+                                onclick: move |_| obs.write().set_t_unit(key),
                                 "{label}"
                             }
                         }
@@ -1311,7 +1317,7 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                     }
                     div { class: "row",
                         label { "{c.base}"
-                            {pick(f.base.clone(), vec![("60F", "60 °F (bbl)".into()), ("15C", "15 °C (m³)".into()), ("20C", "20 °C (m³)".into())], |w, v| w.base = v)}
+                            {pick(f.base.clone(), vec![("60F", "60 °F (bbl)".into()), ("15C", "15 °C (m³)".into()), ("20C", "20 °C (m³)".into())], |w, v| w.set_base(v))}
                         }
                         label { "{c.group}"
                             select {
@@ -1469,6 +1475,7 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                             Err(tank::TankProblem::Missing(k)) => rsx! { p { class: "hint", "{c.missing}: {tank::missing_name(lang, k)}." } },
                             Err(tank::TankProblem::NotANumber(s)) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
                             Err(tank::TankProblem::BadVolumes) => rsx! { p { class: "error", "{c.bad_volumes}" } },
+                            Err(tank::TankProblem::NegativeGov) => rsx! { p { class: "error", "{c.negative_gov}" } },
                             Err(tank::TankProblem::Invalid(e)) => rsx! { p { class: "error", "{invalid_text(lang, c.invalid, e)}" } },
                         }
                     }
@@ -1556,7 +1563,7 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                     p { class: "hint", "{c.hint}" }
                     div { class: "row",
                         label { "{c.base}"
-                            {pick(f.base.clone(), vec![("60F", "60 °F (bbl)".into()), ("15C", "15 °C (m³)".into()), ("20C", "20 °C (m³)".into())], |w, v| w.base = v)}
+                            {pick(f.base.clone(), vec![("60F", "60 °F (bbl)".into()), ("15C", "15 °C (m³)".into()), ("20C", "20 °C (m³)".into())], |w, v| w.set_base(v))}
                         }
                         label { "{c.group}"
                             select {
@@ -1987,7 +1994,7 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
                     if f.is_ctdw() {
                         div { class: "row",
                             label { "{c.t_unit}"
-                                {pick(f.t_unit.clone(), t_opts.clone(), |w, v| w.t_unit = v)}
+                                {pick(f.t_unit.clone(), t_opts.clone(), |w, v| w.set_t_unit(v))}
                             }
                         }
                         label { "{c.t_prover} ({tl})"
@@ -2028,7 +2035,7 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
                                 {pick(f.base.clone(), base_opts, |w, v| w.base = v)}
                             }
                             label { "{c.t_unit}"
-                                {pick(f.t_unit.clone(), t_opts, |w, v| w.t_unit = v)}
+                                {pick(f.t_unit.clone(), t_opts, |w, v| w.set_t_unit(v))}
                             }
                         }
                         label { "{c.t} ({tl})"
@@ -2308,7 +2315,13 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                         label { "{t.line_kind}"
                             select {
                                 value: "{f.kind}",
-                                onchange: move |e| line.write().kind = e.value(),
+                                onchange: move |e| {
+                                    let mut w = line.write();
+                                    if w.kind != e.value() {
+                                        w.value.clear();
+                                    }
+                                    w.kind = e.value();
+                                },
                                 option { value: "kgm3", selected: f.kind == "kgm3", "{t.line_kind_kgm3}" }
                                 option { value: "dr", selected: f.kind == "dr", "{t.line_kind_dr}" }
                                 option { value: "api", selected: f.kind == "api", "{t.line_kind_api}" }
@@ -2345,7 +2358,15 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                                 }
                                 select {
                                     value: "{f.t_unit}",
-                                    onchange: move |e| line.write().t_unit = e.value(),
+                                    onchange: move |e| {
+                                        // 77 °F no es 77 °C: se borran las temperaturas.
+                                        let mut w = line.write();
+                                        if w.t_unit != e.value() {
+                                            w.t.clear();
+                                            w.mt.clear();
+                                        }
+                                        w.t_unit = e.value();
+                                    },
                                     option { value: "C", selected: f.t_unit == "C", "°C" }
                                     option { value: "F", selected: f.t_unit == "F", "°F" }
                                 }
@@ -2627,6 +2648,10 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                                 onchange: move |e| {
                                     let mut w = vcf.write();
                                     w.unlink(fr1.as_ref());
+                                    // Otra escala: el número escrito dejaría de tener sentido.
+                                    if w.kind != e.value() {
+                                        w.value.clear();
+                                    }
                                     w.kind = e.value();
                                     // La base del volumen sigue a la densidad (tabla exacta).
                                     w.base_manual = false;
@@ -2689,7 +2714,13 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                                 }
                                 select {
                                     value: "{f.t_unit}",
-                                    onchange: move |e| vcf.write().t_unit = e.value(),
+                                    onchange: move |e| {
+                                        let mut w = vcf.write();
+                                        if w.t_unit != e.value() {
+                                            w.t.clear();
+                                        }
+                                        w.t_unit = e.value();
+                                    },
                                     option { value: "C", selected: f.t_unit == "C", "°C" }
                                     option { value: "F", selected: f.t_unit == "F", "°F" }
                                 }
