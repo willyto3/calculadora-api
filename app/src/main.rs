@@ -1111,7 +1111,7 @@ fn ConvRows(lang: Lang, rows: Vec<conv::Row>, head: Option<&'static str>) -> Ele
         table { class: "conv-table",
             thead {
                 tr {
-                    th { scope: "col", "" }
+                    th { scope: "col", span { class: "sr-only", "{c.unit_col}" } }
                     th { scope: "col", "{head}" }
                     th { scope: "col", "{c.raw}" }
                 }
@@ -1169,6 +1169,22 @@ fn ConvScreen(conv: Signal<conv::ConvForm>, lang: Lang) -> Element {
             }
         }
     };
+    // El desplegable de unidad junto a un número: el <label> nombra solo el número, así que
+    // el desplegable lleva su propio nombre.
+    let unit_select_u = |value: String,
+                         opts: Vec<(&'static str, &'static str)>,
+                         set: fn(&mut conv::ConvForm, String)| {
+        rsx! {
+            select {
+                aria_label: "{lang.tr().unit}",
+                value: "{value}",
+                onchange: move |e| set(&mut conv.write(), e.value()),
+                for (k, label) in opts {
+                    option { value: k, selected: k == value, "{label}" }
+                }
+            }
+        }
+    };
     rsx! {
         div { class: "cols conv",
             div { class: "col",
@@ -1182,7 +1198,7 @@ fn ConvScreen(conv: Signal<conv::ConvForm>, lang: Lang) -> Element {
                     label { "{c.value}"
                         div { class: "unit",
                             input { r#type: "text", value: "{f.t}", oninput: move |e| conv.write().t = e.value() }
-                            {unit_select(f.t_unit.clone(), vec![("C", "°C"), ("F", "°F")], |c, v| c.t_unit = v)}
+                            {unit_select_u(f.t_unit.clone(), vec![("C", "°C"), ("F", "°F")], |c, v| c.t_unit = v)}
                         }
                     }
                     if let conv::Out::Ok(x) = &temp {
@@ -1203,7 +1219,7 @@ fn ConvScreen(conv: Signal<conv::ConvForm>, lang: Lang) -> Element {
                     label { "{c.value}"
                         div { class: "unit",
                             input { r#type: "text", inputmode: "decimal", value: "{f.p}", oninput: move |e| conv.write().p = e.value() }
-                            {unit_select(f.p_unit.clone(), vec![("psig", "psig"), ("kpa", "kPa"), ("bar", "bar")], |c, v| c.p_unit = v)}
+                            {unit_select_u(f.p_unit.clone(), vec![("psig", "psig"), ("kpa", "kPa"), ("bar", "bar")], |c, v| c.p_unit = v)}
                         }
                     }
                     p { class: "hint", "{c.pressure_hint}" }
@@ -1224,7 +1240,7 @@ fn ConvScreen(conv: Signal<conv::ConvForm>, lang: Lang) -> Element {
                     label { "{c.value}"
                         div { class: "unit",
                             input { r#type: "text", inputmode: "decimal", value: "{f.d}", oninput: move |e| conv.write().d = e.value() }
-                            {unit_select(f.d_unit.clone(), vec![("api", "°API"), ("dr", t.rd), ("kgm3", "kg/m³")], |c, v| c.d_unit = v)}
+                            {unit_select_u(f.d_unit.clone(), vec![("api", "°API"), ("dr", t.rd), ("kgm3", "kg/m³")], |c, v| c.d_unit = v)}
                         }
                     }
                     p { class: "hint", "{c.density_hint}" }
@@ -1243,7 +1259,7 @@ fn ConvScreen(conv: Signal<conv::ConvForm>, lang: Lang) -> Element {
                     label { "{c.value}"
                         div { class: "unit",
                             input { r#type: "text", inputmode: "decimal", value: "{f.a}", oninput: move |e| conv.write().a = e.value() }
-                            {unit_select(f.a_unit.clone(), vec![("F", "×10⁻⁶ 1/°F"), ("C", "×10⁻⁶ 1/°C")], |c, v| c.a_unit = v)}
+                            {unit_select_u(f.a_unit.clone(), vec![("F", "×10⁻⁶ 1/°F"), ("C", "×10⁻⁶ 1/°C")], |c, v| c.a_unit = v)}
                         }
                     }
                     p { class: "hint", "{c.alpha_hint}" }
@@ -1263,7 +1279,7 @@ fn ConvScreen(conv: Signal<conv::ConvForm>, lang: Lang) -> Element {
                     label { "{c.mv_density}"
                         div { class: "unit",
                             input { r#type: "text", inputmode: "decimal", value: "{f.md}", oninput: move |e| conv.write().md = e.value() }
-                            {unit_select(f.md_unit.clone(), vec![("api", "°API @ 60 °F"), ("dr", t.rd), ("d15", "kg/m³ @ 15 °C")], |c, v| c.md_unit = v)}
+                            {unit_select_u(f.md_unit.clone(), vec![("api", "°API @ 60 °F"), ("dr", t.rd), ("d15", "kg/m³ @ 15 °C")], |c, v| c.md_unit = v)}
                         }
                     }
                     label { "{c.mv_group}"
@@ -1283,6 +1299,7 @@ fn ConvScreen(conv: Signal<conv::ConvForm>, lang: Lang) -> Element {
                         div { class: "unit",
                             input { r#type: "text", inputmode: "decimal", value: "{f.q}", oninput: move |e| conv.write().q = e.value() }
                             select {
+                                aria_label: "{lang.tr().unit}",
                                 value: "{f.q_unit}",
                                 onchange: move |e| conv.write().q_unit = e.value(),
                                 for (k, _, label) in conv::QTY_UNITS {
@@ -1363,6 +1380,22 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                 }
             }
         };
+    // Desplegable sin etiqueta visible propia (lo nombra el título de su tarjeta).
+    let pick_named = |name: &'static str,
+                      value: String,
+                      opts: Vec<(&'static str, String)>,
+                      set: fn(&mut tank::TankForm, String)| {
+        rsx! {
+            select {
+                aria_label: "{name}",
+                value: "{value}",
+                onchange: move |e| set(&mut tank.write(), e.value()),
+                for (k, label) in opts {
+                    option { value: k, selected: k == value, "{label}" }
+                }
+            }
+        }
+    };
     let input = |value: String, set: fn(&mut tank::TankForm, String)| {
         rsx! {
             input { r#type: "text", inputmode: "decimal", value: "{value}", oninput: move |e| set(&mut tank.write(), e.value()) }
@@ -1441,7 +1474,7 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                     label { "{c.density}"
                         div { class: "unit",
                             {input(f.d.clone(), |w, v| w.d = v)}
-                            {pick(d_unit.to_string(), d_opts, |w, v| w.d_unit = v)}
+                            {pick_named(lang.tr().unit, d_unit.to_string(), d_opts, |w, v| w.d_unit = v)}
                         }
                     }
                     label { "{c.tl} ({tu})"
@@ -1492,7 +1525,7 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                 }
                 section { class: "card",
                     h2 { "{c.roof_head}" }
-                    {pick(f.roof_key().to_string(), roof_opts, |w, v| w.roof = v)}
+                    {pick_named(c.roof_head, f.roof_key().to_string(), roof_opts, |w, v| w.roof = v)}
                     if f.roof_key() == "ref" {
                         div { class: "row",
                             label { "{c.api_ref}"
@@ -1524,7 +1557,7 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                 section { class: "card",
                     h2 { "{c.mass_head}" }
                     div { class: "row",
-                        {pick(f.mass.clone(), vec![("aire", c.mass_air.into()), ("vacio", c.mass_vacuum.into())], |w, v| w.mass = v)}
+                        {pick_named(c.mass_head, f.mass.clone(), vec![("aire", c.mass_air.into()), ("vacio", c.mass_vacuum.into())], |w, v| w.mass = v)}
                         label { "{c.tons}"
                             {pick(f.tons.clone(), vec![("lt", "LT".into()), ("mt", "MT".into()), ("st", "ST".into())], |w, v| w.tons = v)}
                         }
@@ -1626,6 +1659,22 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
             }
         }
     };
+    // Desplegable sin etiqueta propia (lo nombra el texto dado).
+    let pick_named = |name: &'static str,
+                      value: String,
+                      opts: Vec<(&'static str, String)>,
+                      set: fn(&mut meter::MeterForm, String)| {
+        rsx! {
+            select {
+                aria_label: "{name}",
+                value: "{value}",
+                onchange: move |e| set(&mut meter.write(), e.value()),
+                for (k, label) in opts {
+                    option { value: k, selected: k == value, "{label}" }
+                }
+            }
+        }
+    };
     let input = |value: String, set: fn(&mut meter::MeterForm, String)| {
         rsx! {
             input { r#type: "text", inputmode: "decimal", value: "{value}", oninput: move |e| set(&mut meter.write(), e.value()) }
@@ -1716,7 +1765,7 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                     label { "{c.p}"
                         div { class: "unit",
                             {input(f.p.clone(), |w, v| w.p = v)}
-                            {pick(f.p_unit.clone(), p_opts, |w, v| w.p_unit = v)}
+                            {pick_named(lang.tr().unit, f.p_unit.clone(), p_opts, |w, v| w.p_unit = v)}
                         }
                     }
                     p { class: "hint", "{c.avg_hint}" }
@@ -1724,7 +1773,7 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                     label { "{c.density}"
                         div { class: "unit",
                             {input(f.d.clone(), |w, v| w.d = v)}
-                            {pick(d_unit.to_string(), d_opts, |w, v| w.d_unit = v)}
+                            {pick_named(lang.tr().unit, d_unit.to_string(), d_opts, |w, v| w.d_unit = v)}
                         }
                     }
                     if f.hydrometer() {
@@ -2030,6 +2079,22 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
             }
         }
     };
+    // Desplegable sin etiqueta propia (lo nombra el texto dado).
+    let pick_named = |name: &'static str,
+                      value: String,
+                      opts: Vec<(&'static str, String)>,
+                      set: fn(&mut fluids::FluidsForm, String)| {
+        rsx! {
+            select {
+                aria_label: "{name}",
+                value: "{value}",
+                onchange: move |e| set(&mut fluids.write(), e.value()),
+                for (k, label) in opts {
+                    option { value: k, selected: k == value, "{label}" }
+                }
+            }
+        }
+    };
     let input = |value: String, set: fn(&mut fluids::FluidsForm, String)| {
         rsx! {
             input { r#type: "text", inputmode: "decimal", value: "{value}", oninput: move |e| set(&mut fluids.write(), e.value()) }
@@ -2143,7 +2208,7 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
                         label { "{c.p}"
                             div { class: "unit",
                                 {input(f.p.clone(), |w, v| w.p = v)}
-                                {pick(f.p_unit.clone(), p_opts, |w, v| w.p_unit = v)}
+                                {pick_named(lang.tr().unit, f.p_unit.clone(), p_opts, |w, v| w.p_unit = v)}
                             }
                         }
                         if f.mode == "agua" {
@@ -2163,7 +2228,7 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
                             label { "{c.density}"
                                 div { class: "unit",
                                     {input(f.d.clone(), |w, v| w.d = v)}
-                                    {pick(f.d_kind.clone(), vec![("base", c.d_base.into()), ("obs", c.d_obs.into())], |w, v| w.d_kind = v)}
+                                    {pick_named(lang.tr().unit, f.d_kind.clone(), vec![("base", c.d_base.into()), ("obs", c.d_obs.into())], |w, v| w.d_kind = v)}
                                 }
                             }
                             p { class: "hint", "{c.d_hint}" }
@@ -2464,6 +2529,7 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                                     oninput: move |e| line.write().t = e.value(),
                                 }
                                 select {
+                                    aria_label: "{lang.tr().unit}",
                                     value: "{f.t_unit}",
                                     onchange: move |e| {
                                         // 77 °F no es 77 °C: se borran las temperaturas.
@@ -2488,6 +2554,7 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                                     oninput: move |e| line.write().p = e.value(),
                                 }
                                 select {
+                                    aria_label: "{lang.tr().unit}",
                                     value: "{f.p_unit}",
                                     onchange: move |e| line.write().p_unit = e.value(),
                                     option { value: "kpa", selected: f.p_unit == "kpa", "kPa" }
@@ -2825,6 +2892,7 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                                     oninput: move |e| vcf.write().t = e.value(),
                                 }
                                 select {
+                                    aria_label: "{lang.tr().unit}",
                                     value: "{f.t_unit}",
                                     onchange: move |e| {
                                         let mut w = vcf.write();
@@ -2847,6 +2915,7 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                                     oninput: move |e| vcf.write().p = e.value(),
                                 }
                                 select {
+                                    aria_label: "{lang.tr().unit}",
                                     value: "{f.p_unit}",
                                     onchange: move |e| vcf.write().p_unit = e.value(),
                                     option { value: "kpa", selected: f.p_unit == "kpa", "kPa" }
@@ -3230,7 +3299,8 @@ fn HelpScreen(lang: Signal<Lang>, theme: Signal<String>) -> Element {
     let t = l.tr();
     let current = theme();
     rsx! {
-        div { class: "help-screen", id: "ayuda", role: "region", aria_labelledby: "ayuda-titulo",
+        // Es el contenido principal mientras está abierta (la app queda oculta).
+        main { class: "help-screen", id: "ayuda", aria_labelledby: "ayuda-titulo",
             header { class: "help-top",
                 button {
                     r#type: "button",
