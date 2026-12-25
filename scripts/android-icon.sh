@@ -65,7 +65,7 @@ else
   echo "APK firmado con una llave de esta corrida (no se instala encima de otro APK de prueba)"
 fi
 python3 - "$gradle_file" "$ks" <<'PY'
-import sys
+import re, sys
 p, ks = sys.argv[1], sys.argv[2]
 s = open(p).read()
 signing = f'''    signingConfigs {{
@@ -84,6 +84,8 @@ signing = f'''    signingConfigs {{
         }}'''
 assert s.count("    buildTypes {") == 1, "no encontré buildTypes"
 s = s.replace("    buildTypes {", signing, 1)
+# Si la plantilla de dx declara el modo depurable más abajo, ese valor ganaría: se apaga.
+s = re.sub(r'is(Jni)?Debuggable\s*=\s*true', lambda m: f'is{m.group(1) or ""}Debuggable = false', s)
 open(p, "w").write(s)
 PY
 # La biblioteca nativa de Rust sale de dx con información de depuración (el perfil release no
