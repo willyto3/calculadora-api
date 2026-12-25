@@ -22,6 +22,10 @@ if ! grep -q 'enableOnBackInvokedCallback' "$manifest"; then
   sed -i '0,/<application/s#<application#<application android:enableOnBackInvokedCallback="false"#' "$manifest"
 fi
 grep -q 'android:enableOnBackInvokedCallback="false"' "$manifest"
+# La plantilla de dx declara el modo depurable en el manifiesto, y ese valor manda sobre el
+# tipo de compilación: se quita para que decida build.gradle (isDebuggable = false, abajo).
+sed -i 's# android:debuggable="[^"]*"##g' "$manifest"
+if grep -q 'android:debuggable' "$manifest"; then echo "no pude quitar debuggable del manifiesto"; exit 1; fi
 # Versión visible en Ajustes > Apps: versionName sale de Cargo.toml y versionCode
 # sube con cada corrida de CI (dx deja 1 fijo), para que Android instale encima.
 app_version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
