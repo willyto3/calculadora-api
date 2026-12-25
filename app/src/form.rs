@@ -46,6 +46,24 @@ pub fn parse_num(s: &str) -> Option<f64> {
     t.parse::<f64>().ok().filter(|x| x.is_finite())
 }
 
+/// ¿Se puede leer como separador de miles? Un solo separador (coma o punto) seguido de
+/// exactamente tres cifras, con una parte entera de una a tres cifras que no empieza en 0:
+/// «435,218» o «10.000». En una cantidad (volumen, peso, lectura de contador) eso puede ser
+/// mil veces el valor: la app lo lee como decimal (README) y muestra al lado cómo lo leyó.
+pub fn ambiguous_thousands(s: &str) -> bool {
+    let t = s.trim().trim_start_matches(['-', '+']);
+    let seps: Vec<usize> = t.match_indices([',', '.']).map(|(i, _)| i).collect();
+    if seps.len() != 1 {
+        return false;
+    }
+    let (int, frac) = (&t[..seps[0]], &t[seps[0] + 1..]);
+    frac.len() == 3
+        && frac.chars().all(|c| c.is_ascii_digit())
+        && (1..=3).contains(&int.len())
+        && int.chars().all(|c| c.is_ascii_digit())
+        && !int.starts_with('0')
+}
+
 /// Lee un campo opcional: vacío cuenta como 0.
 fn parse_opt(s: &str) -> Result<f64, FormError> {
     if s.trim().is_empty() {
@@ -975,7 +993,10 @@ pub fn vcf_from_query(query: &str) -> VcfLinkData {
         // Dos densidades distintas: no se elige una a escondidas.
         problems.push("api, dr, d60, d15, d20");
     }
-    if !problems.is_empty() && !form.linked {
+    if !problems.is_empty() {
+        // Ni con la densidad del enlace ni con la de Gravedad API: no se calcula con datos a
+        // medias (antes un `t=abc` dejaba calcular con 30 °C y el resultado de Gravedad API).
+        form.linked = false;
         form.value.clear();
     }
     VcfLinkData { form, problems }
@@ -2412,6 +2433,36 @@ mod tests {
         assert_eq!(parse_num(" 33.2 "), Some(33.2));
         assert_eq!(parse_num(""), None);
         assert_eq!(parse_num("abc"), None);
+        // Cantidades: «435,218» o «10.000» pueden ser miles; se leen como decimal y la
+        // pantalla dice al lado cómo se leyeron.
+        for amb in ["435,218", "10.000", "1,234", "-10,000"] {
+            assert!(ambiguous_thousands(amb), "{amb}");
+        }
+        for ok in [
+            "0,125",
+            "435218",
+            "435,2180",
+            "435218,32",
+            "1234,567",
+            "33,2",
+            "1,5",
+            "1.000.000",
+        ] {
+            assert!(!ambiguous_thousands(ok), "{ok}");
+        }
+        assert_eq!(
+            crate::i18n::qty_hint(crate::i18n::Lang::Es, "435218,32"),
+            None
+        );
+        assert_eq!(
+            crate::i18n::qty_hint(crate::i18n::Lang::Es, "435,218").unwrap(),
+            "Se lee como 435,218, con decimales. Si son miles, escríbelo sin separador."
+        );
+        assert!(
+            crate::i18n::qty_hint(crate::i18n::Lang::En, "10,000")
+                .unwrap()
+                .starts_with("Read as 10, with")
+        );
     }
 
     #[test]
@@ -2652,6 +2703,10 @@ mod tests {
         let bad = vcf_from_query("?pantalla=vcf&d15=865&api=32&t=x");
         assert_eq!(bad.problems, vec!["t", "api, dr, d60, d15, d20"]);
         assert!(bad.form.value.is_empty());
+        // Sin densidad en el enlace y con un dato malo tampoco toma la de Gravedad API.
+        let bad = vcf_from_query("?pantalla=vcf&t=abc&p=500&up=kpa");
+        assert_eq!(bad.problems, vec!["t"]);
+        assert!(!bad.form.linked && bad.form.value.is_empty());
     }
 
     /// La base del volumen sigue a la densidad (tabla exacta: 6, 24, 54 o 60), salvo que se

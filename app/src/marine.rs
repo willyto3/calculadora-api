@@ -4,7 +4,8 @@
 use crate::form::Screen;
 use crate::i18n::Lang;
 use crate::modules::{
-    Block, Field, Kind, ModForm, Problem, Spec, block, lines, need, num, numbers, pick, plain, row,
+    Block, Field, Kind, ModForm, Problem, Spec, block, lines, need_nonneg, need_pos, numbers,
+    opt_pos, pick, plain, row,
 };
 use api_core::mpms11_5::round_half_up as r;
 use api_core::mpms17_4 as wedge;
@@ -133,9 +134,9 @@ static FIELDS: [Field; 13] = [
     f(
         "u",
         [
-            "Sondeo medido (U)",
-            "Measured sounding (U)",
-            "Sondagem medida (U)",
+            "Del mamparo de popa al punto de sondeo (U)",
+            "Aft bulkhead to sounding point (U)",
+            "Da antepara de ré ao ponto de sondagem (U)",
         ],
         Kind::Num,
         false,
@@ -145,9 +146,9 @@ static FIELDS: [Field; 13] = [
     f(
         "d",
         [
-            "Del punto de sondeo al mamparo de popa (D)",
-            "Sounding point to aft bulkhead (D)",
-            "Do ponto de sondagem à antepara de ré (D)",
+            "Altura de referencia (D)",
+            "Reference height (D)",
+            "Altura de referência (D)",
         ],
         Kind::Num,
         false,
@@ -157,12 +158,12 @@ static FIELDS: [Field; 13] = [
     f(
         "s",
         [
-            "Altura de la referencia sobre el fondo (S, opcional)",
-            "Datum height above the bottom (S, optional)",
-            "Altura da referência sobre o fundo (S, opcional)",
+            "Sondeo observado (S)",
+            "Observed sounding (S)",
+            "Sondagem observada (S)",
         ],
         Kind::Num,
-        true,
+        false,
         None,
         WEDGE,
     ),
@@ -196,7 +197,7 @@ static FIELDS: [Field; 13] = [
     ),
     f(
         "proa",
-        ["Buque apopado", "Vessel trim", "Trim do navio"],
+        ["Sentido del asiento", "Trim direction", "Sentido do trim"],
         Kind::Choice(&[
             (
                 "no",
@@ -339,13 +340,13 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
         }
         "cuna" => {
             let w = wedge::wedge(&wedge::WedgeInput {
-                u: need(f, "u")?,
-                d: need(f, "d")?,
-                trim: need(f, "trim")?,
-                lbp: need(f, "lbp")?,
-                s: num(f, "s", false)?.unwrap_or(0.0),
-                l: need(f, "l")?,
-                table_volume: num(f, "tv", false)?,
+                u: need_nonneg(f, "u")?,
+                d: need_nonneg(f, "d")?,
+                trim: need_pos(f, "trim")?,
+                lbp: need_pos(f, "lbp")?,
+                s: need_nonneg(f, "s")?,
+                l: need_pos(f, "l")?,
+                table_volume: opt_pos(f, "tv")?,
                 by_head: f.get("proa") == "si",
             })
             .ok_or_else(|| Problem::Bad(pick(lang, &["El asiento, la eslora y el largo deben ser mayores que cero.", "Trim, length and tank length must be greater than zero.", "O trim, o comprimento e o comprimento do tanque devem ser maiores que zero."]).to_string()))?;
@@ -439,8 +440,8 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
             Ok(vec![b])
         }
         "simple" => {
-            let trim = need(f, "trim")?;
-            let lbp = need(f, "lbp")?;
+            let trim = need_pos(f, "trim")?;
+            let lbp = need_pos(f, "lbp")?;
             if trim <= 0.0 || lbp <= 0.0 {
                 return Err(Problem::Bad(
                     pick(
@@ -455,7 +456,7 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
                 ));
             }
             let fq = trim / lbp;
-            let v = wedge::wedge_simplified(need(f, "a")?, need(f, "w")?, fq);
+            let v = wedge::wedge_simplified(need_nonneg(f, "a")?, need_pos(f, "w")?, fq);
             Ok(vec![block(
                 lang,
                 &[
@@ -655,6 +656,44 @@ mod tests {
         let b = compute(&f, Lang::En).unwrap();
         assert_eq!(get(&b, "VEF"), "1.0008");
         assert_eq!(get(&b, "Ratios removed"), "1.01207");
+    }
+
+    /// A.3.1 escrito siguiendo los rótulos de la pantalla con los nombres de la norma (Anexo C,
+    /// C.2.1): U = del mamparo de popa al punto de sondeo, D = altura de referencia, S = sondeo
+    /// observado. Con los rótulos cruzados daba 0,77 bbl.
+    #[test]
+    fn wedge_a31_by_labels() {
+        let f = crate::modules::by_labels(
+            &SPEC,
+            "cuna",
+            &[
+                ("mamparo de popa al punto de sondeo", "4.90"),
+                ("Altura de referencia", "20.18"),
+                ("Sondeo observado", "0.19"),
+                ("Asiento (diferencia", "5.30"),
+                ("Eslora", "220"),
+                ("Largo del tanque", "35.35"),
+                ("Volumen de la tabla", "379.68"),
+            ],
+        );
+        let b = compute(&f, Lang::Es).unwrap();
+        assert_eq!(get(&b, "Sondeo ajustado, A"), "0,296");
+        assert_eq!(
+            get(&b, "Volumen de la cuña (unidades de la tabla)"),
+            "132,12"
+        );
+        // La letra de la norma va en el rótulo de su clave, en los tres idiomas.
+        for (key, letter) in [("u", "(U)"), ("d", "(D)"), ("s", "(S)"), ("l", "(L)")] {
+            let x = FIELDS.iter().find(|x| x.key == key).unwrap();
+            assert!(x.label.iter().all(|t| t.contains(letter)), "{key}");
+            assert!(!x.optional, "{key} es obligatorio");
+        }
+        // El sondeo no es opcional y no puede ser negativo.
+        let mut g = f.clone();
+        g.set("s", String::new());
+        assert_eq!(compute(&g, Lang::Es), Err(Problem::Missing("s")));
+        g.set("s", "-0.1".into());
+        assert_eq!(compute(&g, Lang::Es), Err(Problem::Negative("s")));
     }
 
     #[test]

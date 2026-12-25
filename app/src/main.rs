@@ -1207,6 +1207,9 @@ fn ConvScreen(conv: Signal<conv::ConvForm>, lang: Lang) -> Element {
                             }
                         }
                     }
+                    if let Some(h) = i18n::qty_hint(lang, &f.q) {
+                        p { class: "hint", "{h}" }
+                    }
                     label { "{c.mv_mass}"
                         {unit_select(f.mass.clone(), vec![("vacio", c.mv_vacuum), ("aire", c.mv_air)], |c, v| c.mass = v)}
                     }
@@ -1328,6 +1331,9 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                     label { "{c.tov} ({vu})"
                         {input(f.tov.clone(), |w, v| w.tov = v)}
                     }
+                    if let Some(h) = i18n::qty_hint(lang, &f.tov) {
+                        p { class: "hint", "{h}" }
+                    }
                     if vessel {
                         label { "{c.trim} ({vu})"
                             {input(f.trim.clone(), |w, v| w.trim = v)}
@@ -1336,6 +1342,9 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                     }
                     label { "{c.fw} ({vu})"
                         {input(f.fw.clone(), |w, v| w.fw = v)}
+                    }
+                    if let Some(h) = i18n::qty_hint(lang, &f.fw) {
+                        p { class: "hint", "{h}" }
                     }
                     h3 { "{c.liquid_head}" }
                     label { "{c.density}"
@@ -1413,6 +1422,9 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                     if f.roof_key() == "frc" {
                         label { "{c.roof_weight} ({wu})"
                             {input(f.roof_w.clone(), |w, v| w.roof_w = v)}
+                        }
+                        if let Some(h) = i18n::qty_hint(lang, &f.roof_w) {
+                            p { class: "hint", "{h}" }
                         }
                         p { class: "hint", "{c.frc_hint}" }
                     }
@@ -1573,9 +1585,15 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                                 {input(f.mrc.clone(), |w, v| w.mrc = v)}
                             }
                         }
+                        for h in [i18n::qty_hint(lang, &f.mro), i18n::qty_hint(lang, &f.mrc)].into_iter().flatten() {
+                            p { class: "hint", "{h}" }
+                        }
                     } else {
                         label { "{c.iv} ({vu})"
                             {input(f.iv.clone(), |w, v| w.iv = v)}
+                        }
+                        if let Some(h) = i18n::qty_hint(lang, &f.iv) {
+                            p { class: "hint", "{h}" }
                         }
                     }
                     div { class: "row",
@@ -1874,6 +1892,7 @@ fn ModuleScreen(
                             Err(modules::Problem::Missing(k)) => rsx! { p { class: "hint", "{modules::pick(lang, &MISSING)}: {spec.label(lang, k)}." } },
                             Err(modules::Problem::NotANumber(s)) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
                             Err(modules::Problem::Bad(m)) => rsx! { p { class: "error", "{m}" } },
+                            Err(p) => rsx! { p { class: "error", "{modules::problem_text(spec, lang, p).unwrap_or_default()}" } },
                         }
                     }
                 }
@@ -2029,6 +2048,9 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
                         }
                         label { "{c.v}"
                             {input(f.v.clone(), |w, v| w.v = v)}
+                        }
+                        if let Some(h) = i18n::qty_hint(lang, &f.v) {
+                            p { class: "hint", "{h}" }
                         }
                         p { class: "hint", "{c.v_hint}" }
                         if f.mode == "etanol" {
@@ -2394,6 +2416,9 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                                 oninput: move |e| line.write().vol = e.value(),
                             }
                         }
+                        if let Some(h) = i18n::qty_hint(lang, &f.vol) {
+                            p { class: "hint", "{h}" }
+                        }
                         if f.has_meter() {
                             label { "{t.vol_at_label}"
                                 select {
@@ -2709,6 +2734,9 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                             value: "{f.vol}",
                             oninput: move |e| vcf.write().vol = e.value(),
                         }
+                    }
+                    if let Some(h) = i18n::qty_hint(lang, &f.vol) {
+                        p { class: "hint", "{h}" }
                     }
                     p { class: "hint", "{t.vol_hint}" }
                 }

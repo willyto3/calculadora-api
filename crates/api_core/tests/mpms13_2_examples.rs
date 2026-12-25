@@ -27,3 +27,15 @@ fn xmr_and_range_by_hand() {
     assert!(limits_from_range(&[1.0], &[0.02], 5).is_none());
     assert!(limits_from_trials(&[vec![1.0, 1.0], vec![1.0]]).is_none());
 }
+
+/// Con dos MF (ν = 1) la t al 99,7 % es tan(0,4985·π) = 212,205; antes la búsqueda se paraba
+/// en 100 y los límites salían a menos de la mitad.
+#[test]
+fn student_t_with_two_meter_factors() {
+    let exact = (0.4985 * std::f64::consts::PI).tan();
+    assert!((t_3sigma(1) - exact).abs() < 1e-6, "{}", t_3sigma(1));
+    assert!((exact - 212.205).abs() < 1e-3);
+    let l = limits_from_range(&[1.0000, 1.0010], &[0.03, 0.03], 5).unwrap();
+    assert!((l.k - exact / 5f64.sqrt()).abs() < 1e-6);
+    assert!((l.k - 94.901).abs() < 1e-3);
+}

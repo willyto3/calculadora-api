@@ -1473,6 +1473,12 @@ pub fn fluids_from_query(query: &str) -> (FluidsForm, Vec<&'static str>) {
             problems.push(name);
         }
     }
+    if !problems.is_empty() {
+        // No se calcula con datos a medias (README, «Enlaces»).
+        f.t.clear();
+        f.t_prover.clear();
+        f.t_measure.clear();
+    }
     (f, problems)
 }
 

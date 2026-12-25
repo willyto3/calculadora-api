@@ -1365,6 +1365,12 @@ pub fn meter_from_query(query: &str) -> (MeterForm, Vec<&'static str>) {
             problems.push(name);
         }
     }
+    if !problems.is_empty() {
+        // No se calcula con datos a medias (README, «Enlaces»).
+        f.iv.clear();
+        f.mro.clear();
+        f.mrc.clear();
+    }
     (f, problems)
 }
 

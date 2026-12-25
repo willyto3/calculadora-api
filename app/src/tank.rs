@@ -1323,6 +1323,10 @@ pub fn tank_from_query(query: &str) -> (TankForm, Vec<&'static str>) {
             problems.push(name);
         }
     }
+    if !problems.is_empty() {
+        // Como en Gravedad API: no se calcula con datos a medias (README, «Enlaces»).
+        f.tov.clear();
+    }
     (f, problems)
 }
 
@@ -1332,6 +1336,16 @@ mod tests {
 
     /// Ejemplo A.3 de MPMS 12.1.1 por enlace.
     const A3: &str = "?pantalla=tanque&tov=435218.32&fw=154.37&d=33.7&ud=api&tl=88.3&ta=71&techo=fra&fra=37.89&sw=0.12";
+
+    /// README, «Enlaces»: con un dato malo se avisa y no se calcula con otro valor.
+    #[test]
+    fn bad_link_data_do_not_compute() {
+        let (f, p) = tank_from_query(
+            "?pantalla=tanque&tov=435218.32&fw=abc&d=33.7&tl=88.3&ta=71&sw=1.2.3&grupo=gasolina",
+        );
+        assert_eq!(p, vec!["fw", "sw", "grupo"]);
+        assert_eq!(f.compute(), Err(TankProblem::Missing("tov")));
+    }
 
     #[test]
     fn example_a3_from_link() {
