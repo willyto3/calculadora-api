@@ -80,8 +80,8 @@ versionan en `main`.
 - La versión está en `Cargo.toml` (`[workspace.package] version`): el APK toma de ahí
   `versionName`, y `versionCode` sube con cada ejecución de CI, siempre. Antes de la 1.0 la versión
   sube despacio:
-  - el segundo número sube solo con una calculadora nueva (GLP y LGN será la 0.7.0; agua y etanol,
-    la 0.8.0);
+  - el segundo número sube solo con una calculadora nueva (Probador, Estadística y Medición
+    marina subieron juntas a la 0.10.0; GLP y LGN, cuando se haga, será la siguiente);
   - todo lo demás sube el tercero, que puede pasar de 9 (0.6.10);
   - los cambios que se publican juntos comparten una sola versión;
   - la 1.0.0 queda para la salida en Google Play;

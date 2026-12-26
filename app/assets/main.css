@@ -611,11 +611,21 @@ p.error {
 
 /* Tanque: las cifras no se parten en dos líneas; si falta ancho, se parte el nombre de la fila. */
 .tank-out .conv-table td { white-space: nowrap; }
-/* Agua y etanol en teléfonos angostos: el nombre de la fila se parte entre palabras. */
-@media (max-width: 360px) {
-  .fluid-out .conv-table th { white-space: normal; }
-  .fluid-out .conv-table .raw { font-size: 0.6875rem; }
-  .fluid-out .conv-table th, .fluid-out .conv-table td { padding-right: 0.25rem; }
+/* Tanque, Agua y etanol en teléfonos angostos (320 a 379 px): cada fila se apila, con el
+   nombre arriba a lo ancho y debajo las dos cifras, en vez de achicar la letra o partir el
+   nombre en cuatro renglones. Los encabezados de columna quedan sobre las cifras. */
+@media (max-width: 379px) {
+  .tank-out .conv-table tr, .fluid-out .conv-table tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--space-2);
+    border-bottom: 1px solid var(--border); padding-block: 0.25rem;
+  }
+  .tank-out .conv-table th, .tank-out .conv-table td,
+  .fluid-out .conv-table th, .fluid-out .conv-table td { border-bottom: 0; padding: 0; white-space: normal; }
+  .tank-out .conv-table tbody th, .fluid-out .conv-table tbody th { grid-column: 1 / -1; }
+  .tank-out .conv-table thead th:first-child, .fluid-out .conv-table thead th:first-child { display: none; }
+  .tank-out .conv-table td, .fluid-out .conv-table td { overflow-wrap: anywhere; }
+  /* Valor y unidad: la unidad baja a su fila y se ve entera («°API @ 60 °F»). */
+  .unit > select { flex-basis: 100%; }
 }
 
 /* Medidor: las corridas de la prueba van en un área de texto de varias líneas. */

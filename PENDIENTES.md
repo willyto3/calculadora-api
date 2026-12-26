@@ -20,15 +20,11 @@ Estadística y Medición marina, solo en la web.
 
 ## Revisión de la 0.10.0: puntos bajos
 
-Encontrados por la revisión del 24 de diciembre; ninguno cambia un resultado de la norma. Los
-de código se cerraron en el PR 48; quedan estos.
+Encontrados por la revisión del 24 de diciembre; ninguno cambia un resultado de la norma. Se
+cerraron en el PR 48; quedan estos.
 
-- [ ] Tanque a 320 px y textos largos de desplegables.
-- [ ] Prueba del emulador que compruebe el resultado y toque por texto.
-- [ ] README, DESIGN, guía y decisiones al día con la 0.10.x (tablas y conteos).
-- [ ] Descripción de la web pública con las calculadoras nuevas.
-- [ ] Agua y etanol a 360 px: apilar en vez de achicar la letra.
-- [ ] Política de privacidad para la ficha de Play (página corta en la web).
+- [ ] Política de privacidad para la ficha de Play: borrador en `docs/politica-privacidad-borrador.md`;
+      falta que Willy lo lea, decida el contacto y se publique como página corta en la web.
 - [ ] Actualizar a mano el identificador de las acciones del CI cuando salga una versión nueva.
 
 ## Antes de publicar en Google Play
