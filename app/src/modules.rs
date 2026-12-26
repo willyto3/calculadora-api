@@ -67,6 +67,16 @@ pub struct Block {
     pub notes: Vec<String>,
 }
 
+impl Block {
+    /// Agrega una nota si se cumple la condición.
+    pub fn with_note_if(mut self, cond: bool, note: &str) -> Self {
+        if cond {
+            self.notes.push(note.to_string());
+        }
+        self
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Problem {
     /// Falta un dato: la clave del campo.
@@ -93,6 +103,9 @@ pub struct Spec {
     pub cite: fn(&ModForm, Lang) -> String,
     /// Valores iniciales (por ejemplo, el modo).
     pub defaults: &'static [(&'static str, &'static str)],
+    /// Pasos del cálculo (qué se calcula, sección, datos y resultado sin redondear), sin
+    /// ecuaciones. `None` si el modo no tiene resultado.
+    pub steps: fn(&ModForm, Lang) -> Option<Vec<crate::steps::Step>>,
 }
 
 impl Spec {
@@ -127,6 +140,35 @@ impl Spec {
             .find(|x| x.key == key)
             .map(|x| pick(lang, &x.label))
             .unwrap_or("")
+    }
+
+    /// Datos escritos del modo, para «Copiar pasos»: rótulo y texto con el separador del idioma.
+    pub fn inputs(&self, lang: Lang, f: &ModForm) -> Vec<(String, String)> {
+        self.visible(f)
+            .into_iter()
+            .filter(|x| !f.get(x.key).trim().is_empty())
+            .map(|x| {
+                let v = f.get(x.key);
+                let shown = match x.kind {
+                    Kind::Choice(opts) => opts
+                        .iter()
+                        .find(|(k, _)| *k == v)
+                        .map(|(_, t)| pick(lang, t).to_string())
+                        .unwrap_or_else(|| v.to_string()),
+                    // Renglones de un área: separados con « / » para que quepan en una celda.
+                    Kind::Area => crate::i18n::n(
+                        lang,
+                        v.lines()
+                            .map(str::trim)
+                            .filter(|l| !l.is_empty())
+                            .collect::<Vec<_>>()
+                            .join(" / "),
+                    ),
+                    Kind::Num => crate::i18n::n(lang, v.trim()),
+                };
+                (pick(lang, &x.label).to_string(), shown)
+            })
+            .collect()
     }
 
     /// Lee el enlace (`?pantalla=…&campo=valor`). Devuelve el formulario y los nombres de los
@@ -362,6 +404,30 @@ pub fn by_labels(spec: &Spec, mode: &str, pairs: &[(&str, &str)]) -> ModForm {
         f.set(hits[0].key, value.to_string());
     }
     f
+}
+
+/// Un paso del cálculo de una pantalla por datos.
+pub fn step(
+    what: &str,
+    section: &str,
+    data: String,
+    value: f64,
+    digits: usize,
+    unit: &str,
+) -> crate::steps::Step {
+    crate::steps::Step {
+        what: what.to_string(),
+        section: section.to_string(),
+        data,
+        value,
+        digits,
+        unit: unit.to_string(),
+    }
+}
+
+/// Un número con `d` decimales y el separador del idioma, para los datos de un paso.
+pub fn fx(lang: Lang, x: f64, d: usize) -> String {
+    crate::i18n::n(lang, format!("{x:.d$}"))
 }
 
 #[cfg(test)]

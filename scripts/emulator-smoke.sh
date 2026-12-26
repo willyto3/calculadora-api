@@ -30,8 +30,25 @@ fi
 # de cada tarjeta, que mide unos 400 × 400 px).
 card_api="278 564"; card_vcf="803 564"; card_linea="278 1011"; card_conv="803 1011"
 home_btn="137 302"  # botón Inicio de la barra de arriba, dentro de una calculadora
-adb shell input tap $card_api; sleep 3
+# Toca un elemento por su texto (uiautomator sí ve el árbol de accesibilidad de la WebView);
+# si no lo encuentra, usa las coordenadas de respaldo y lo anota.
+tap_text() { # texto, "x y" de respaldo
+  adb shell uiautomator dump /sdcard/ui-tap.xml > /dev/null 2>&1
+  adb pull /sdcard/ui-tap.xml "$out/ui-tap.xml" > /dev/null 2>&1
+  b=$(grep -o "text=\"$1\"[^>]*bounds=\"\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]\"" "$out/ui-tap.xml" | head -n 1 | sed 's/.*bounds="//')
+  if [ -n "$b" ]; then
+    set -- "$1" $(echo "$b" | sed 's/\]\[/,/; s/[]["]//g' | tr ',' ' ')
+    adb shell input tap $(( ($2 + $4) / 2 )) $(( ($3 + $5) / 2 ))
+  else
+    echo "No encontré «$1» por su texto: toqué por coordenadas" >> "$out/notas.txt"
+    adb shell input tap $2
+  fi
+}
+tap_text "Gravedad API" "$card_api"; sleep 3
 adb exec-out screencap -p > "$out/2-calculadora.png"
+# La calculadora abre con el ejemplo (33,2 °API a 77 °F): el resultado debe ser 32,0 °API.
+adb shell uiautomator dump /sdcard/ui-api.xml > /dev/null 2>&1 && adb pull /sdcard/ui-api.xml "$out/ui-api.xml" > /dev/null 2>&1
+if grep -qE 'text="32[.,]0' "$out/ui-api.xml" 2>/dev/null; then api_ok=1; else api_ok=0; fi
 # Bajar hasta el resultado para una tercera captura
 adb shell input swipe 540 1600 540 300 600; sleep 2
 adb exec-out screencap -p > "$out/3-resultado.png"
@@ -105,5 +122,6 @@ status=0
 if adb shell pidof "$pkg" > /dev/null; then echo "La app sigue abierta" | tee "$out/resultado.txt"
 else echo "La app se cerró" | tee "$out/resultado.txt"; status=1; fi
 if grep -E "FATAL EXCEPTION|panicked at" "$out/logcat.txt" > "$out/errores.txt"; then status=1; fi
-if grep -qE "32[.,]0" "$out/ui.xml" 2>/dev/null; then echo "Muestra 32,0 °API" | tee -a "$out/resultado.txt"; fi
+if [ "$api_ok" = 1 ]; then echo "Gravedad API muestra 32,0 °API" | tee -a "$out/resultado.txt"
+else echo "Gravedad API no muestra 32,0 °API" | tee -a "$out/resultado.txt"; status=1; fi
 exit $status

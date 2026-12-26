@@ -326,9 +326,49 @@ fn example_e2_captive_displacer_intermediate_factor() {
     })
     .unwrap();
     assert_eq!((first.ctsp, first.cpsp), (1.000464, 1.000033));
+    // Los valores sin redondear redondean a los impresos.
+    let r6 = |x: f64| api_core::mpms11_5::round_half_up(x, 1e-6);
+    assert_eq!(
+        (r6(first.raw.ctsp), r6(first.raw.cpsp)),
+        (first.ctsp, first.cpsp)
+    );
+    assert_eq!(r6(first.raw.imf), first.imf);
+    assert_ne!(first.raw.ctsp, first.ctsp);
     assert_eq!(first.gsvp, 0.6994468);
     assert_eq!((first.ivm, first.isvm), (0.7136190, 0.7017378));
     assert_eq!(meter_factor_from_imf(&imfs).unwrap(), 0.9968);
+}
+
+/// Diámetro y pared invertidos (pared más gruesa que el tubo): error, no un CPSp con ID negativo.
+#[test]
+fn prover_wall_thicker_than_tube_is_rejected() {
+    let steel = ProverSteel {
+        gl_p: 8.90e-6,
+        gl_d: Some(8.0e-7),
+        od: 1.5,
+        wt: 20.0,
+        e: 28_000_000.0,
+        no_pressure: false,
+    };
+    let r = prove_run(&ProveInput {
+        base: Base::F60,
+        group: Group::Product,
+        p_unit: PressureUnit::Psig,
+        nkf: 525.0,
+        steel,
+        master: None,
+        run: ProverRun {
+            bpv: 0.7109500,
+            pulses: 374.650,
+            tp: 85.41,
+            pp: 81.0,
+            tm: 85.42,
+            pm: 84.2,
+            td: Some(75.11),
+            rho60: 741.614,
+        },
+    });
+    assert!(r.is_err());
 }
 
 #[test]

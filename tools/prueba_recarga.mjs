@@ -1,9 +1,13 @@
 // Prueba en Chrome sin ventana: al recargar, la app se queda en la calculadora abierta, con lo
 // escrito, y Atrás sigue volviendo al inicio, en teléfono y en computador. También comprueba que
 // un dato guardado dañado no impide abrir la app, y que la política de contenido (CSP) de la página
-// no bloquea nada de la app.
+// no bloquea nada de la app. Con SIN_CONEXION=<carpeta de la web> prueba además la copia sin
+// conexión: la app abre con el servidor apagado y una versión nueva reemplaza la copia vieja.
 // Uso: node tools/prueba_recarga.mjs [url], con la web servida (por omisión en el puerto 8080).
 import { spawn } from 'node:child_process';
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const url = process.argv[2] || 'http://localhost:8080/';
 const port = 9333;
@@ -109,6 +113,51 @@ async function corrupt() {
   console.log('Datos guardados dañados: la app abre con los valores iniciales');
 }
 
+// Enlace a una calculadora con ayuda=1: «Volver» (Atrás) cierra la ayuda y queda en esa
+// calculadora, no en Gravedad API.
+async function helpFromLink() {
+  await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 800, deviceScaleFactor: 1, mobile: false });
+  const base = url.replace(/\?.*$/, '');
+  await send('Page.navigate', { url: `${base}?pantalla=tanque&tov=1000&ayuda=1` });
+  await waitFor(`!!document.getElementById('ayuda-titulo')?.offsetParent`, 'la ayuda abre con el enlace');
+  await ev('history.back()');
+  await waitFor(`${title}.startsWith('Tanque')`, '«Volver» de la ayuda queda en Tanque');
+  console.log('Ayuda desde un enlace: «Volver» queda en la calculadora del enlace');
+}
+
+// Copia sin conexión con un servidor propio (puerto 8091) que se puede apagar.
+async function offline(dir) {
+  const port = 8091;
+  const site = `http://localhost:${port}/`;
+  const serve = (d) => spawn('python3', ['-m', 'http.server', String(port), '--directory', d], { stdio: 'ignore' });
+  await send('Emulation.setDeviceMetricsOverride', { width: 412, height: 915, deviceScaleFactor: 1, mobile: true });
+  let srv = serve(dir);
+  await sleep(1500);
+  await send('Page.navigate', { url: site });
+  await waitFor('!!navigator.serviceWorker.controller', 'la copia sin conexión queda activa', 30000);
+  const v1 = await ev(`caches.keys().then((k) => k.filter((x) => x.startsWith('calculadora-api-')).join(','))`);
+  if (!v1) throw new Error('No quedó ninguna copia guardada');
+  srv.kill();
+  await sleep(800);
+  await send('Page.reload');
+  await waitFor(`${homeVisible} || ${title}.length > 0`, 'la app abre sin conexión', 30000);
+  console.log(`Sin conexión: la app abre desde la copia ${v1}`);
+  // Versión nueva: otra versión en sw.js. Al volver la conexión reemplaza la copia vieja.
+  const next = mkdtempSync(join(tmpdir(), 'web-'));
+  cpSync(dir, next, { recursive: true });
+  const sw = join(next, 'sw.js');
+  writeFileSync(sw, readFileSync(sw, 'utf8').replace(/const VERSION = '([^']*)'/, "const VERSION = '$1-nueva'"));
+  srv = serve(next);
+  await sleep(1500);
+  try {
+    await send('Page.reload');
+    await waitFor(`caches.keys().then((k) => k.some((x) => x.endsWith('-nueva')) && !k.includes('${v1}'))`, 'la versión nueva reemplaza la copia vieja', 30000);
+    console.log('Versión nueva: reemplazó la copia vieja');
+  } finally {
+    srv.kill();
+  }
+}
+
 let failed = false;
 try {
   await send('Log.enable');
@@ -116,6 +165,8 @@ try {
   await check(412, 915);
   await check(1366, 800);
   await corrupt();
+  await helpFromLink();
+  if (process.env.SIN_CONEXION) await offline(process.env.SIN_CONEXION);
   const meta = await ev(`document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || ''`);
   if (!meta) throw new Error('La página no tiene la política de contenido (CSP)');
   if (csp.length) throw new Error(`La política de contenido bloqueó algo:\n${csp.join('\n')}`);

@@ -1,7 +1,9 @@
 # Calculadora API
 
 Calculadora de medición de hidrocarburos líquidos de Black Dog Solutions: gravedad API,
-densidad a la base, factor de corrección de volumen (VCF), conversiones, tanques, agua y etanol. Para trabajar en el repo, empieza por la
+densidad a la base, factor de corrección de volumen (VCF), densidad en línea, conversiones,
+tanques, agua y etanol, medidor, probador, estadística de medición y medición marina (diez
+calculadoras en la web; en Android están activas Gravedad API y VCF). Para trabajar en el repo, empieza por la
 [guía del repo](./GUIA-DEL-REPO.md). Todo en Rust: un núcleo de cálculo sin interfaz (`api_core`) y una app
 en [Dioxus 0.7](https://dioxuslabs.com) que compila para **web (WASM)** y **Android**.
 
@@ -9,7 +11,9 @@ en [Dioxus 0.7](https://dioxuslabs.com) que compila para **web (WASM)** y **Andr
 
 Cada calculadora muestra su norma bajo el título: ASTM D1298-24 (API MPMS 9.1) para la lectura
 del hidrómetro, API MPMS 11.1-2004 para el paso a la base y el VCF, API MPMS 11.5 para masa y
-volumen, API MPMS 12.1.1 para tanques y API MPMS 11.4.1, 11.3.3 y 11.3.4 para agua y etanol. En el inicio del teléfono la línea es general:
+volumen, API MPMS 12.1.1 para tanques, API MPMS 11.4.1, 11.3.3 y 11.3.4 para agua y etanol,
+API MPMS 12.2 para el medidor, 12.2.4 para el probador, 13.2 y 13.3 para la estadística y 17.9
+y 17.4 para la medición marina. En el inicio del teléfono la línea es general:
 «Medición de hidrocarburos líquidos».
 
 | Operación | Norma y sección |
@@ -27,6 +31,7 @@ volumen, API MPMS 12.1.1 para tanques y API MPMS 11.4.1, 11.3.3 y 11.3.4 para ag
 | Agua: densidad, CTL, CPL, CTPL y CTDW | API MPMS 11.4.1 (2018) §6 y Tabla 2 |
 | Etanol combustible desnaturalizado: CTL, CPL y CTPL | API MPMS 11.3.3 (2019) §4 y Anexo E |
 | Mezclas de gasolina y etanol: α y volumen en exceso, CTPL, escenario 4 | API MPMS 11.3.4 (2019) §5 y §6.5 |
+| Tiquete de medidor (método discreto), corrida del probador e IMF, repetibilidad por rango fijo | API MPMS 12.2 (2021) §9 a §12 |
 | Volumen base de probador por extracción de agua: llenados, CPS y CPL del agua, rango y BPV | API MPMS 12.2.4 (1997, R2022) §7 a §13 |
 | Factor de experiencia del buque: método primario y alterno (Dixon) | API MPMS 17.9 (2019) §6, Anexos A, B y F |
 | Cuña de OBQ y ROB y fórmula simplificada | API MPMS 17.4 (2016) Anexo C y §7 |
@@ -44,7 +49,7 @@ Fuera de los límites de MPMS 11.1 (−50 a 150 °C, 0 a 1500 psig, rangos de de
 
 ### Datos guardados y carga
 
-- Lo escrito en las siete calculadoras se guarda en `sessionStorage` (`app/src/store.rs`) y vuelve
+- Lo escrito en las calculadoras se guarda en `sessionStorage` (`app/src/store.rs`) y vuelve
   al recargar la página. Dura lo que dure la pestaña o la app abierta y no sale del equipo. Un
   dato guardado dañado o de otra versión se descarta y esa calculadora vuelve a sus valores
   iniciales; los datos de un enlace mandan sobre lo guardado.
@@ -52,6 +57,14 @@ Fuera de los límites de MPMS 11.1 (−50 a 150 °C, 0 a 1500 psig, rangos de de
   (`app/web/`, lo inserta `tools/insertar_carga.py` en el `index.html`). Sigue el tema claro u
   oscuro, respeta «reducir movimiento» y, si la app no arranca, muestra un aviso con «Volver a
   cargar». `tools/medir_carga.mjs` mide el tamaño y la carga con red lenta en CI.
+
+- **Sin conexión** (solo la web): un service worker (`app/web/sw.js`, preparado por
+  `tools/insertar_sin_conexion.py`) guarda una copia de la web en el equipo la primera vez. La
+  página se pide primero a la red, así con conexión siempre llega la versión publicada; sin
+  conexión se usa la copia. Cada versión tiene su copia, con la huella de los archivos, y al
+  activarse borra la anterior. El script que lo registra entra en la CSP por su huella. La
+  prueba de recarga de CI apaga el servidor, comprueba que la app abre y que una versión nueva
+  reemplaza la copia vieja.
 
 ### Supuestos y redondeo
 
@@ -80,20 +93,31 @@ Fuera de los límites de MPMS 11.1 (−50 a 150 °C, 0 a 1500 psig, rangos de de
 calculadora-api/
 ├── Cargo.toml                 # workspace
 ├── crates/api_core/           # núcleo de cálculo, sin dependencias
-│   ├── src/mpms11_1.rs        # MPMS 11.1-2004: tipos 1, 2, 1M, 2M
+│   ├── src/norm.rs            # normas, ediciones, regla de redondeo y citas
+│   ├── src/mpms11_1.rs        # MPMS 11.1-2004: tipos 1, 2, 1M, 2M, 3 y 3M
 │   ├── src/d1298.rs           # D1298-24 §10
 │   ├── src/calculator.rs      # operaciones que usa la interfaz
+│   ├── src/conversions.rs     # MPMS 11.1 §11.1.5: unidades e IPTS-68
+│   ├── src/zones.rs           # zonas de extensión de §11.1.2.3
 │   ├── src/mpms11_5.rs        # MPMS 11.5: masa y volumen
-│   ├── src/mpms12_1_1.rs      # MPMS 12.1.1: tanque en tierra
+│   ├── src/mpms12_1_1.rs      # MPMS 12.1.1: tanque en tierra y buque
 │   ├── src/mpms11_4_1.rs      # MPMS 11.4.1: agua
 │   ├── src/mpms11_3_3.rs      # MPMS 11.3.3: etanol combustible
 │   ├── src/mpms11_3_4.rs      # MPMS 11.3.4: mezclas de gasolina y etanol
-│   ├── tests/norm_examples.rs # ejemplos publicados en las normas
+│   ├── src/mpms12_2.rs        # MPMS 12.2: tiquete, corrida del probador y repetibilidad
+│   ├── src/mpms12_2_4.rs      # MPMS 12.2.4: volumen base por extracción de agua
+│   ├── src/mpms13_2.rs        # MPMS 13.2: límites de control de factores de medidor
+│   ├── src/mpms13_3.rs        # MPMS 13.3: incertidumbre
+│   ├── src/mpms17_9.rs        # MPMS 17.9: factor de experiencia del buque
+│   ├── src/mpms17_4.rs        # MPMS 17.4: cuña de OBQ y ROB
+│   ├── tests/                 # ejemplos publicados en cada norma (un archivo por norma)
 │   └── examples/cross_check.rs
 ├── app/                       # interfaz Dioxus (web y Android)
 │   ├── Dioxus.toml
 │   ├── assets/main.css
-│   └── src/{main.rs,form.rs}
+│   └── src/                   # main.rs (pantallas), form.rs, i18n.rs, una por calculadora
+│                              # y modules.rs (pantallas por datos)
+├── scripts/                   # Android: ícono, manifiesto y prueba del emulador
 └── tools/cross_check.py       # prueba cruzada contra las calculadoras de Python
 ```
 
@@ -230,6 +254,9 @@ el programa de la skill. Ejemplo: `?tipo=api&valor=40&t=100&ut=F&grupo=crudo` mu
 | `escala` | °C de referencia de la escala del hidrómetro, si no es la de la base (D1298 §10.5, Ec. 10; solo con `d15` o `d20`) |
 | `sin-vidrio` | `0`. Con `1` la página avisa que Gravedad API es solo D1298 (hidrómetro de vidrio) y no calcula |
 
+Sin `ut`, la temperatura va en la unidad de la base de la densidad: °F con `api`, `dr` o `d60`
+y °C con `d15` o `d20` (la misma regla en Gravedad API y VCF).
+
 Los parámetros desconocidos se ignoran. Si alguno trae un valor que no sirve, la página lo nombra
 en un aviso y deja la lectura vacía en lugar de calcular otra cosa.
 
@@ -342,7 +369,8 @@ prueba la cuenta correcta.
   referencia de la Tabla 1, CTL, F y CPL (Ec. 7, Tanaka), CTPL, densidad a t y P y volumen a la
   base; o el CTDW de una calibración con agua (Ec. 12). Con la discriminación de la Tabla 2:
   temperatura a 0,05 °C, Δp a 1 kPa, densidades a 0,001 kg/m³ y factores a 6 decimales, con la
-  mitad hacia arriba. Avisa fuera de 1 a 40 °C y por encima de 800 kPa (§6.4).
+  mitad hacia arriba. Avisa fuera de 1 a 40 °C (§5) y por encima de 800 kPa (§6.4); fuera de 0 a
+  100 °C da error, porque el agua no es líquida a presión atmosférica.
 - **Etanol** (API MPMS 11.3.3-2019): CTL con MPMS 11.1 como aplicación especial y el α60 del
   grado (99+ % o 95 a 99 %; con base métrica, el α en 1/°C de la norma), CPL del Anexo E con
   P0 = 0 manométrica, CTPL a 5 decimales, volumen y densidad.
@@ -364,6 +392,8 @@ Erratas que la calculadora corrige:
 - 11.3.4 Ec. 6 da el volumen en exceso en porcentaje; los Anexos B y C lo usan como fracción.
 - 11.3.4 Ec. 7 imprime 0,563134 y 1,92284×10⁻³; la Tabla C.6 solo se reproduce con los de
   11.3.3 (0,562134 y 1,92283×10⁻³), que son los que se usan.
+- 11.3.4 §5.3 imprime ρ15 = 779,358, el mismo valor que a 20 °C; con la Ec. 10 da 783,868.
+- 11.3.3 Anexo E imprime una vez el CPL como 1,00518 (es 1,005518) y «100000» por 10 000 gal.
 
 **Medidor** (`?pantalla=medidor`): tiquete de medición con API MPMS 12.2 (2021), método discreto.
 Del volumen indicado (escrito o lecturas de apertura y cierre, Ec. 10) con el MF a GV, ISV, GSV
@@ -388,9 +418,12 @@ CPLp y WDzb. Modo `bpv`: los volúmenes aceptados (`volumenes`; `tipo=bi` suma i
 el rango (§9.4), si está dentro de 0,020 % y el BPV en in³, galones y barriles. El CTDW es dato
 (MPMS 11.2.3). Pruebas: ejemplos 1 y 2 de §13 en el núcleo y en la pantalla.
 
+Probador, Estadística y Medición marina muestran también los pasos del cálculo de cada modo, con
+sección, datos y resultado sin redondear, y «Copiar pasos»; las pruebas comprueban que cada paso
+redondeado da lo que imprime la norma (§13 de 12.2.4, §5.5.5.4 y B.1 de 13.3, Anexos A y F de
+17.9 y A.3.1 de 17.4).
+
 **Estadística** (`?pantalla=estadistica`): límites de control de los factores de medidor con API MPMS 13.2 (2018), Anexo C, e incertidumbre con API MPMS 13.3 (2017). Modos: `xmr` (gráfico XmR con los MF en orden, `mf`), `rango` (MF y rango de sus corridas, `mf`, `rr` y `n`), `corridas` (factores de prueba, un MF por renglón, `pruebas`), `tipoa` (valores repetidos, `valores`), `porrango` (rango `w` de `nv` valores, Anexo E) y `combinada` (`componentes`: c, u y grupo de correlación por renglón; `k`, 2 si falta). Pruebas: §5.5.5.4 ejemplos 1 a 3 y Anexo B.1 de 13.3 en la pantalla; el factor de Student de 13.2 en el núcleo; los límites de las Tablas C.4 a C.6 se comprobaron fuera del repositorio, porque salen de la Tabla 3 entera de la norma.
-- 11.3.4 §5.3 imprime ρ15 = 779,358, el mismo valor que a 20 °C; con la Ec. 10 da 783,868.
-- 11.3.3 Anexo E imprime una vez el CPL como 1,00518 (es 1,005518) y «100000» por 10 000 gal.
 
 **Medición marina** (`?pantalla=marina`): factor de experiencia del buque con API MPMS 17.9 (2019) y fórmula de cuña con API MPMS 17.4 (2016). Modos: `primario` (`viajes`: TCV del buque y de tierra por renglón; banda de ±0,30 % y al menos 5 viajes que califican), `alterno` (`relaciones` buque / tierra, prueba de Dixon al 90 % del Anexo F), `cuna` (`u`, `d`, `trim`, `lbp`, `s`, `l`, `tv` y `proa`; da F, el sondeo ajustado A, el largo de la cuña, A / 2 para la tabla y el volumen en cadena, §7) y `simple` (`trim`, `lbp`, `a` y `w`, fórmula C.3). Pruebas: Anexos A y F de 17.9 y A.3.1 y C.3 de 17.4 en la pantalla y en el núcleo. En A.3.1 el cálculo en cadena da 132,12 bbl; la norma imprime 131,98 con redondeos intermedios.
 

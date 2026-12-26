@@ -30,6 +30,36 @@ pub const SHOWN: usize = 5;
 
 pub const ITEMS: &[Item] = &[
     Item {
+        version: "0.10.6",
+        place: Where::Web,
+        screen: None,
+        text: [
+            "La web funciona sin conexión: después de abrirla una vez, abre aunque no haya internet. Con conexión siempre carga la última versión.",
+            "The web works offline: after opening it once, it opens even without internet. When online it always loads the latest version.",
+            "A web funciona sem conexão: depois de abri-la uma vez, abre mesmo sem internet. Com conexão sempre carrega a última versão.",
+        ],
+    },
+    Item {
+        version: "0.10.5",
+        place: Where::Web,
+        screen: None,
+        text: [
+            "Probador, Estadística y Medición marina muestran los pasos del cálculo: la sección de la norma, los datos y cada resultado sin redondear, con «Copiar pasos» para pegarlos en Excel.",
+            "Prover, Statistics and Marine show the calculation steps: the standard's section, the data and each unrounded result, with «Copy steps» to paste them into Excel.",
+            "Provador, Estatística e Medição marítima mostram os passos do cálculo: a seção da norma, os dados e cada resultado sem arredondar, com «Copiar passos» para colar no Excel.",
+        ],
+    },
+    Item {
+        version: "0.10.4",
+        place: Where::Web,
+        screen: None,
+        text: [
+            "Mensajes más claros: cada error marca su campo, un dato que no se puede leer se distingue de uno vacío y casos sin sentido (agua fuera de 0 a 100 °C, etanol con una presión absurda, pared del probador más gruesa que el tubo) dan un error en lugar de un número. El Probador muestra el valor antes de redondear y la Densidad en línea pide la temperatura del medidor si solo escribes su presión. En teléfonos angostos las tablas se apilan en vez de achicar la letra.",
+            "Clearer messages: each error marks its field, unreadable text is told apart from an empty field, and cases that make no sense (water outside 0 to 100 °C, ethanol at an absurd pressure, a prover wall thicker than the pipe) give an error instead of a number. The Prover shows the value before rounding and In-line density asks for the meter temperature if you only enter its pressure. On narrow phones the tables stack instead of shrinking the text.",
+            "Mensagens mais claras: cada erro marca o seu campo, um dado ilegível se distingue de um vazio e casos sem sentido (água fora de 0 a 100 °C, etanol com pressão absurda, parede do provador mais grossa que o tubo) dão erro em vez de um número. O Provador mostra o valor antes de arredondar e a Densidade em linha pede a temperatura do medidor se você só informar a pressão. Em telefones estreitos as tabelas se empilham em vez de diminuir a letra.",
+        ],
+    },
+    Item {
         version: "0.10.1",
         place: Where::Web,
         screen: Some(Screen::Marine),

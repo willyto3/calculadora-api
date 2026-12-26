@@ -118,6 +118,7 @@ pub struct Tr {
     pub corr_hint: &'static str,
     pub results_title: &'static str,
     pub link_problem: &'static str,
+    pub close_notice: &'static str,
     /// Barra de navegación entre calculadoras.
     pub nav_aria: &'static str,
     /// Botón del menú con las demás calculadoras.
@@ -186,6 +187,7 @@ pub struct Tr {
     pub steps_note: &'static str,
     pub at_meter_prefix: &'static str,
     pub vol_label: &'static str,
+    pub negative_pressure: &'static str,
     pub vol_hint: &'static str,
     pub vol_at_label: &'static str,
     pub vol_at_density: &'static str,
@@ -250,6 +252,7 @@ pub struct Tr {
     pub vcf_rounding: &'static str,
     pub notes_assumptions: &'static str,
     pub notes_scope: &'static str,
+    pub notes_scope_android: &'static str,
     /// Abreviatura de densidad relativa (DR en español y portugués, RD en inglés).
     pub rd: &'static str,
 }
@@ -287,7 +290,7 @@ pub static ES: Tr = Tr {
     unit: "Unidad",
     unit_aria: "Unidad de temperatura",
     temps_hint: "Si escribes la temperatura final, se usa el promedio de las dos (D1298 §10).",
-    glass_only: "Esta pantalla es ASTM D1298, solo para hidrómetro de vidrio, y el enlace pide un cálculo sin vidrio (sin-vidrio=1): no se calcula. El densímetro digital tendrá su propia calculadora.",
+    glass_only: "Esta pantalla es ASTM D1298, solo para hidrómetro de vidrio, y el enlace pide un cálculo sin vidrio (sin-vidrio=1): no se calcula. Para un densímetro digital, usa Densidad en línea.",
     corrections: "Correcciones de menisco y/o certificados",
     optional: "opcional",
     meniscus: "Menisco",
@@ -299,6 +302,7 @@ pub static ES: Tr = Tr {
     corr_hint: "Menisco solo para líquidos opacos (D1298 §9, Tabla 1). El menisco y el certificado del hidrómetro se suman a la lectura; el certificado del termómetro se suma a la temperatura observada (D1298 §10). Escribe cada corrección con su signo.",
     results_title: "Resultado a condiciones base",
     link_problem: "Este enlace trae datos que no se pueden usar. Revisa y escribe en el formulario",
+    close_notice: "Cerrar aviso",
     result_bar: "Resultado",
     see_result: "Ver el resultado completo",
     bar_more: "Ver más",
@@ -335,6 +339,7 @@ pub static ES: Tr = Tr {
     vcf_rounding: "Solo el CTPL se redondea a 5 decimales (§11.1.5.4); CTL y CPL se muestran a 5 decimales como referencia.",
     notes_assumptions: "Supuestos: la lectura de hidrómetro se toma a presión atmosférica (D1298 §10). Las temperaturas se corrigen con el certificado del termómetro y, si la inicial y la final difieren más de 0,05 °C, la norma pide repetir la medición (§9). Las temperaturas en °C se pasan a °F (°F = 1,8·°C + 32) cuando la escala es °API o DR 60/60 °F.",
     notes_scope: "Fuera de alcance: GLP y LGN (MPMS 11.2.4), el cálculo de la cuña o la escora de un buque desde los calados (MPMS 12.1.1 toma la corrección ya leída de sus tablas), el método continuo de MPMS 12.2, y los escenarios 1 a 3 de mezclas de gasolina y etanol (MPMS 11.3.4); la calculadora de mezclas trae el escenario 4. Los tipos 3 y 3M de MPMS 11.1 están en Densidad en línea, con la condición del medidor. Los rangos de MPMS 11.1 son −50 a 150 °C, 0 a 1500 psig y −10 a 100 °API (crudo).",
+    notes_scope_android: "En esta app están Gravedad API (ASTM D1298 y MPMS 11.1) y Volumen (VCF, MPMS 11.1); las demás calculadoras están en la versión web. Fuera de alcance: GLP y LGN (MPMS 11.2.4). Los rangos de MPMS 11.1 son −50 a 150 °C, 0 a 1500 psig y −10 a 100 °API (crudo).",
     rd: "DR",
     nav_aria: "Calculadoras",
     nav_more: "Más",
@@ -407,6 +412,7 @@ pub static ES: Tr = Tr {
     steps_note: "Cada paso dice qué se calcula, dónde está en la norma, con qué datos y su resultado sin redondear. Las ecuaciones están en la sección citada.",
     at_meter_prefix: "En el medidor:",
     vol_label: "Volumen medido a t y P (opcional)",
+    negative_pressure: "Una presión manométrica negativa se toma como 0, como en los ejemplos de MPMS 11.1-2004.",
     vol_hint: "En cualquier unidad: el resultado sale en la misma.",
     vol_at_label: "El volumen se midió",
     vol_at_density: "con la densidad",
@@ -455,7 +461,7 @@ pub static EN: Tr = Tr {
     unit: "Unit",
     unit_aria: "Temperature unit",
     temps_hint: "If you enter the final temperature, the average of both is used (D1298 §10).",
-    glass_only: "This screen is ASTM D1298, for glass hydrometers only, and the link asks for a calculation without glass (sin-vidrio=1): it is not calculated. Digital density meters will have their own calculator.",
+    glass_only: "This screen is ASTM D1298, for glass hydrometers only, and the link asks for a calculation without glass (sin-vidrio=1): it is not calculated. For a digital density meter, use In-line density.",
     corrections: "Meniscus and/or certificate corrections",
     optional: "optional",
     meniscus: "Meniscus",
@@ -467,6 +473,7 @@ pub static EN: Tr = Tr {
     corr_hint: "Meniscus only for opaque liquids (D1298 §9, Table 1). The meniscus and hydrometer certificate corrections are added to the reading; the thermometer certificate correction is added to the observed temperature (D1298 §10). Enter each correction with its sign.",
     results_title: "Result at base conditions",
     link_problem: "This link has data that cannot be used. Check and enter in the form",
+    close_notice: "Dismiss",
     result_bar: "Result",
     see_result: "See the full result",
     bar_more: "Show more",
@@ -503,6 +510,7 @@ pub static EN: Tr = Tr {
     vcf_rounding: "Only CTPL is rounded to 5 decimals (§11.1.5.4); CTL and CPL are shown to 5 decimals for reference.",
     notes_assumptions: "Assumptions: the hydrometer reading is taken at atmospheric pressure (D1298 §10). Temperatures are corrected with the thermometer certificate and, if the initial and final ones differ by more than 0.05 °C, the standard calls for repeating the measurement (§9). Temperatures in °C are converted to °F (°F = 1.8·°C + 32) when the scale is °API or RD 60/60 °F.",
     notes_scope: "Out of scope: LPG and NGL (MPMS 11.2.4), computing a vessel's wedge or list from its drafts (MPMS 12.1.1 takes the correction already read from its tables), the MPMS 12.2 continuous method, and gasoline-ethanol blend scenarios 1 to 3 (MPMS 11.3.4); the blend calculator covers scenario 4. MPMS 11.1 types 3 and 3M are in In-line density, with the meter condition. MPMS 11.1 ranges are −50 to 150 °C, 0 to 1500 psig and −10 to 100 °API (crude oil).",
+    notes_scope_android: "This app has API Gravity (ASTM D1298 and MPMS 11.1) and Volume (VCF, MPMS 11.1); the other calculators are in the web version. Out of scope: LPG and NGL (MPMS 11.2.4). MPMS 11.1 ranges are −50 to 150 °C, 0 to 1500 psig and −10 to 100 °API (crude oil).",
     rd: "RD",
     nav_aria: "Calculators",
     nav_more: "More",
@@ -525,7 +533,7 @@ pub static EN: Tr = Tr {
     table_word: "Table",
     table_no_glass: "as in MPMS 11.1-2004, without the glass correction, which is applied separately by D1298 §10",
     table_ctl_only: "for CTL; the table covers temperature only and CPL comes from MPMS 11.1",
-    nav_line: "Line density",
+    nav_line: "In-line density",
     nav_conv: "Conversions",
     nav_tank: "Tank",
     nav_fluids: "Water and ethanol",
@@ -575,6 +583,7 @@ pub static EN: Tr = Tr {
     steps_note: "Each step says what is calculated, where it is in the standard, with which data, and its unrounded result. The equations are in the cited section.",
     at_meter_prefix: "At the meter:",
     vol_label: "Volume measured at t and P (optional)",
+    negative_pressure: "A negative gauge pressure is taken as 0, as in the MPMS 11.1-2004 examples.",
     vol_hint: "Any unit: the result comes out in the same unit.",
     vol_at_label: "The volume was measured",
     vol_at_density: "with the density",
@@ -623,7 +632,7 @@ pub static PT: Tr = Tr {
     unit: "Unidade",
     unit_aria: "Unidade de temperatura",
     temps_hint: "Se informar a temperatura final, usa-se a média das duas (D1298 §10).",
-    glass_only: "Esta tela é ASTM D1298, só para densímetro de vidro, e o link pede um cálculo sem vidro (sin-vidrio=1): não se calcula. O densímetro digital terá sua própria calculadora.",
+    glass_only: "Esta tela é ASTM D1298, só para densímetro de vidro, e o link pede um cálculo sem vidro (sin-vidrio=1): não se calcula. Para um densímetro digital, use Densidade em linha.",
     corrections: "Correções de menisco e/ou certificados",
     optional: "opcional",
     meniscus: "Menisco",
@@ -635,6 +644,7 @@ pub static PT: Tr = Tr {
     corr_hint: "Menisco apenas para líquidos opacos (D1298 §9, Tabela 1). O menisco e o certificado do densímetro somam-se à leitura; o certificado do termômetro soma-se à temperatura observada (D1298 §10). Escreva cada correção com o seu sinal.",
     results_title: "Resultado nas condições base",
     link_problem: "Este link traz dados que não podem ser usados. Confira e digite no formulário",
+    close_notice: "Fechar aviso",
     result_bar: "Resultado",
     see_result: "Ver o resultado completo",
     bar_more: "Ver mais",
@@ -671,6 +681,7 @@ pub static PT: Tr = Tr {
     vcf_rounding: "Apenas o CTPL é arredondado a 5 casas decimais (§11.1.5.4); CTL e CPL são mostrados com 5 casas como referência.",
     notes_assumptions: "Premissas: a leitura do densímetro é feita à pressão atmosférica (D1298 §10). As temperaturas são corrigidas com o certificado do termômetro e, se a inicial e a final diferirem mais de 0,05 °C, a norma pede repetir a medição (§9). As temperaturas em °C são convertidas para °F (°F = 1,8·°C + 32) quando a escala é °API ou DR 60/60 °F.",
     notes_scope: "Fora do escopo: GLP e LGN (MPMS 11.2.4), o cálculo da cunha ou da banda de um navio a partir dos calados (a MPMS 12.1.1 toma a correção já lida das suas tabelas), o método contínuo da MPMS 12.2, e os cenários 1 a 3 de misturas de gasolina e etanol (MPMS 11.3.4); a calculadora de misturas traz o cenário 4. Os tipos 3 e 3M da MPMS 11.1 estão em Densidade em linha, com a condição do medidor. As faixas da MPMS 11.1 são −50 a 150 °C, 0 a 1500 psig e −10 a 100 °API (petróleo bruto).",
+    notes_scope_android: "Este app tem Gravidade API (ASTM D1298 e MPMS 11.1) e Volume (VCF, MPMS 11.1); as demais calculadoras estão na versão web. Fora do escopo: GLP e LGN (MPMS 11.2.4). As faixas da MPMS 11.1 são −50 a 150 °C, 0 a 1500 psig e −10 a 100 °API (petróleo bruto).",
     rd: "DR",
     nav_aria: "Calculadoras",
     nav_more: "Mais",
@@ -743,6 +754,7 @@ pub static PT: Tr = Tr {
     steps_note: "Cada passo diz o que se calcula, onde está na norma, com quais dados e seu resultado sem arredondar. As equações estão na seção citada.",
     at_meter_prefix: "No medidor:",
     vol_label: "Volume medido a t e P (opcional)",
+    negative_pressure: "Uma pressão manométrica negativa é tomada como 0, como nos exemplos da MPMS 11.1-2004.",
     vol_hint: "Em qualquer unidade: o resultado sai na mesma.",
     vol_at_label: "O volume foi medido",
     vol_at_density: "com a densidade",
@@ -903,6 +915,15 @@ pub fn error_text(lang: Lang, e: &FormError) -> String {
         }
         (Lang::En, FormError::MissingMeasuredTemp) => "Enter the measurement temperature.".into(),
         (Lang::Pt, FormError::MissingMeasuredTemp) => "Informe a temperatura da medição.".into(),
+        (Lang::Es, FormError::MissingMeterTemp) => {
+            "Escribe la temperatura del medidor para usar su presión.".into()
+        }
+        (Lang::En, FormError::MissingMeterTemp) => {
+            "Enter the meter temperature to use its pressure.".into()
+        }
+        (Lang::Pt, FormError::MissingMeterTemp) => {
+            "Informe a temperatura do medidor para usar a sua pressão.".into()
+        }
         (Lang::Es, FormError::MissingBaseDensity) => ES.vcf_needs_base.into(),
         (Lang::En, FormError::MissingBaseDensity) => EN.vcf_needs_base.into(),
         (Lang::Pt, FormError::MissingBaseDensity) => PT.vcf_needs_base.into(),
@@ -944,7 +965,12 @@ pub fn qty_hint(lang: Lang, s: &str) -> Option<String> {
 }
 
 fn range_text(lang: Lang, e: &RangeError) -> String {
-    let num = |x: f64| n(lang, x.to_string());
+    // El valor fuera de rango, con 4 decimales a lo más (antes salía con hasta 13).
+    let num = |x: f64| {
+        let s = format!("{x:.4}");
+        let s = s.trim_end_matches('0').trim_end_matches('.');
+        n(lang, if s == "-0" { "0" } else { s })
+    };
     let (prefix, step) = match lang {
         Lang::Es => ("Fuera de rango de MPMS 11.1-2004", "paso"),
         Lang::En => ("Out of MPMS 11.1-2004 range", "step"),

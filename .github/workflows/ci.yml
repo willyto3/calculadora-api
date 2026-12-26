@@ -68,6 +68,10 @@ jobs:
       # Skeleton de carga en el HTML inicial: se ve mientras baja y arranca el WASM.
       - name: Insertar el skeleton de carga
         run: python3 tools/insertar_carga.py dist/web/public/index.html
+      # Copia para usar la web sin conexión (service worker con versión): antes de la CSP, para
+      # que la política incluya la huella del script que lo registra.
+      - name: Preparar la web sin conexión
+        run: python3 tools/insertar_sin_conexion.py dist/web/public
       # Política de contenido (CSP) en una etiqueta <meta>: GitHub Pages no deja poner cabeceras.
       # Va antes de las capturas y las pruebas, para que corran con ella.
       - name: Poner la política de contenido
@@ -263,12 +267,13 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-      # Al recargar, la app debe quedarse en la calculadora abierta y Atrás volver al inicio.
+      # Al recargar, la app debe quedarse en la calculadora abierta y Atrás volver al inicio; sin
+      # conexión debe abrir desde su copia y una versión nueva debe reemplazar la copia vieja.
       - name: Prueba de recarga en Chrome (pantalla y datos)
         run: |
           (cd dist/web/public && python3 -m http.server 8080 > /dev/null 2>&1 &)
           sleep 2
-          node tools/prueba_recarga.mjs
+          SIN_CONEXION=dist/web/public node tools/prueba_recarga.mjs
       # Teléfono de 390 × 759: dónde quedan la lectura y el resultado, barra del resultado y
       # desplegables sin texto cortado (informativo, no falla; las capturas quedan con las demás).
       - name: Medir la vista compacta
@@ -355,7 +360,7 @@ jobs:
           sed -i 's#"/\./assets/#"./assets/#g' site/index.html site/assets/*.js
           if grep -q '"/\./assets/' site/index.html site/assets/*.js; then echo "quedan rutas absolutas"; exit 1; fi
           sed -i 's#<html>#<html lang="es">#' site/index.html
-          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF (API MPMS 11.1), masa y volumen (11.5), tanques (12.1.1), agua (11.4.1) y etanol (11.3.3 y 11.3.4).">#' site/index.html
+          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF y densidad en línea (API MPMS 11.1), masa y volumen (11.5), tanques (12.1.1), agua y etanol (11.4.1, 11.3.3 y 11.3.4), medidor y probador (12.2 y 12.2.4), estadística (13.2 y 13.3) y medición marina (17.9 y 17.4).">#' site/index.html
           touch site/.nojekyll
           # Los cambios de arriba no deben tocar los scripts del HTML: sus huellas están en la CSP.
           python3 - site/index.html <<'PY'
