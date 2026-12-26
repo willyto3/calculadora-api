@@ -2873,7 +2873,9 @@ fn vcf_card(lang: Lang, v: &form::VcfResult, d: VcfShare) -> share::Card {
         (t.to_base.to_string(), d.base.label().to_string()),
     ];
     if let Some(vol) = d.vol {
-        inputs.push((t.vol_label.to_string(), vol));
+        // Sin «(opcional)»: en la imagen el volumen ya está escrito.
+        let label = t.vol_label.split(" (").next().unwrap_or(t.vol_label);
+        inputs.push((label.to_string(), vol));
     }
     share::Card {
         lang: lang.code().to_string(),
@@ -3119,7 +3121,7 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                                             base: form::base_from_key(&f.base),
                                             vol: (!f.vol.trim().is_empty()).then(|| n(lang, f.vol.trim())),
                                             vol_base: vb,
-                                            cite: format!("API MPMS 11.1-2004, {cite}"),
+                                            cite: format!("API {cite}"),
                                         });
                                         rsx! { share::ShareButton { lang, card } }
                                     }
@@ -4601,7 +4603,7 @@ mod tests {
                 base: Base::C15,
                 vol: Some("9885".into()),
                 vol_base: vb,
-                cite: "API MPMS 11.1-2004, §11.1.7.1 (tipo 1M)".into(),
+                cite: "API MPMS 11.1-2004 §11.1.7.1 (Tipo 1M)".into(),
             },
         );
         assert_eq!(

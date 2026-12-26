@@ -93,9 +93,15 @@ else echo "Tocar una tarjeta «Próximamente» cerró la app" >> "$out/notas.txt
 # «Compartir» en Gravedad API: abre el menú de compartir de Android con la imagen. El botón se
 # busca en el árbol de accesibilidad de la WebView (uiautomator sí ve su texto).
 share_tap() { # nombre de la captura
-  adb shell uiautomator dump /sdcard/ui-compartir.xml > /dev/null 2>&1
-  adb pull /sdcard/ui-compartir.xml "$out/ui-compartir.xml" > /dev/null 2>&1
-  b=$(grep -o 'text="Compartir"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$out/ui-compartir.xml" | head -n 1 | sed 's/.*bounds="//')
+  # El botón queda al final de los resultados: se baja hasta 5 veces buscándolo.
+  b=""; i=0
+  while [ -z "$b" ] && [ $i -lt 6 ]; do
+    adb shell uiautomator dump /sdcard/ui-compartir.xml > /dev/null 2>&1
+    adb pull /sdcard/ui-compartir.xml "$out/ui-$1.xml" > /dev/null 2>&1
+    b=$(grep -o 'text="Compartir"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$out/ui-$1.xml" | head -n 1 | sed 's/.*bounds="//')
+    if [ -z "$b" ]; then adb shell input swipe 540 1500 540 700 500; sleep 2; fi
+    i=$((i + 1))
+  done
   if [ -z "$b" ]; then echo "$1: no encontré el botón Compartir" >> "$out/notas.txt"; return; fi
   set -- "$1" $(echo "$b" | sed 's/\]\[/,/; s/[]["]//g' | tr ',' ' ')
   x=$(( ($2 + $4) / 2 )); y=$(( ($3 + $5) / 2 ))
