@@ -1,0 +1,26 @@
+Lighthouse compilada movil: rendimiento 73, accesibilidad 100, buenas prácticas 100, SEO 90
+  FCP 4.4 s, LCP 4.5 s, TBT 40 ms, CLS 0, SI 4.4 s, peso Total size was 701 KiB
+  falla seo: meta-description (Document does not have a meta description)
+  oportunidades: unminified-css (Est savings of 2 KiB), modern-image-formats (Est savings of 14 KiB)
+Lighthouse compilada escritorio: rendimiento 99, accesibilidad 100, buenas prácticas 100, SEO 90
+  FCP 0.3 s, LCP 0.9 s, TBT 0 ms, CLS 0, SI 0.3 s, peso Total size was 701 KiB
+  falla seo: meta-description (Document does not have a meta description)
+  oportunidades: unminified-css (Est savings of 2 KiB), modern-image-formats (Est savings of 14 KiB)
+Lighthouse publicada movil: rendimiento 73, accesibilidad 100, buenas prácticas 100, SEO 100
+  FCP 4.6 s, LCP 4.6 s, TBT 0 ms, CLS 0, SI 4.6 s, peso Total size was 704 KiB
+  oportunidades: unminified-css (Est savings of 2 KiB), modern-image-formats (Est savings of 14 KiB)
+Lighthouse publicada escritorio: rendimiento 99, accesibilidad 100, buenas prácticas 100, SEO 100
+  FCP 0.8 s, LCP 0.8 s, TBT 0 ms, CLS 0, SI 0.8 s, peso Total size was 704 KiB
+  oportunidades: unminified-css (Est savings of 2 KiB), modern-image-formats (Est savings of 14 KiB)
+axe compilada: 0 reglas con fallas en 26 vistas
+axe publicada: 0 reglas con fallas en 26 vistas
+Teclado compilada escritorio api: 16 paradas; sin foco visible: ninguna; escondidos: ninguno
+Teclado compilada escritorio probador: 16 paradas; sin foco visible: ninguna; escondidos: ninguno
+Teclado compilada teléfono inicio: 12 paradas; sin foco visible: ninguna; escondidos: ninguno
+Teclado publicada escritorio api: 16 paradas; sin foco visible: ninguna; escondidos: ninguno
+Teclado publicada escritorio probador: 16 paradas; sin foco visible: ninguna; escondidos: ninguno
+Teclado publicada teléfono inicio: 12 paradas; sin foco visible: ninguna; escondidos: ninguno
+Reflujo compilada: sin desplazamiento horizontal en zoom 200 % ni en 320 px
+Reflujo publicada: sin desplazamiento horizontal en zoom 200 % ni en 320 px
+Movimiento reducido compilada: regla @media en la hoja: sí; durante la carga 0 elementos con animación o transición, ya abierta 0
+Movimiento reducido publicada: regla @media en la hoja: sí; durante la carga 0 elementos con animación o transición, ya abierta 0

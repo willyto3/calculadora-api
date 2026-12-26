@@ -1,0 +1,4 @@
+calculadora-api-dxh83e74a190f818cf.js: 45 KiB, gzip 11 KiB
+calculadora-api_bg-dxh3f4b89801ca69c8.wasm: 1912 KiB, gzip 668 KiB
+4G lento (1,6 Mbps, 150 ms): primer pintado (skeleton) 0.2 s, app lista 4.1 s
+3G (0,4 Mbps, 400 ms): primer pintado (skeleton) 0.5 s, app lista 15.6 s

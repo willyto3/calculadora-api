@@ -1,0 +1,50 @@
+antes-390 × 759 api: lectura termina en 396 px (se ve), cifra del resultado en 673 px (se ve), alto total 1230 px
+antes-390 × 759 vcf: lectura termina en 382 px (se ve), cifra del resultado en 1144 px (no se ve), alto total 1651 px
+antes-Barra del resultado con correcciones abiertas: se ve
+Barra abierta: Resultado 32,0 °API @ 60 °F Densidad relativa 60/60 °F 0,8657
+390 × 759 api: lectura termina en 396 px (se ve), cifra del resultado en 673 px (se ve), alto total 1230 px
+390 × 759 vcf: lectura termina en 382 px (se ve), cifra del resultado en 1144 px (no se ve), alto total 1651 px
+Barra del resultado con correcciones abiertas: se ve
+Barra abierta: Resultado 32,0 °API @ 60 °F Densidad relativa 60/60 °F 0,8657
+novedades-390: 5 novedades
+novedades-1366: 5 novedades
+Pestañas 1024 px es api: 4 pestañas, borde 612 de 992, caben, menú con 7, Escape cierra
+Pestañas 1024 px es medidor: 5 pestañas, borde 723 de 992, caben, menú con 6, Escape cierra
+Pestañas 1024 px en api: 4 pestañas, borde 540 de 992, caben
+Pestañas 1024 px en medidor: 5 pestañas, borde 632 de 992, caben, menú con 6, Escape cierra
+Pestañas 1024 px pt api: 4 pestañas, borde 627 de 992, caben
+Pestañas 1024 px pt medidor: 5 pestañas, borde 738 de 992, caben, menú con 6, Escape cierra
+Pestañas 1366 px es api: 4 pestañas, borde 735 de 1211, caben, menú con 7, Escape cierra
+Pestañas 1366 px es medidor: 5 pestañas, borde 846 de 1211, caben, menú con 6, Escape cierra
+Pestañas 1366 px en api: 4 pestañas, borde 663 de 1211, caben
+Pestañas 1366 px en medidor: 5 pestañas, borde 755 de 1211, caben, menú con 6, Escape cierra
+Pestañas 1366 px pt api: 4 pestañas, borde 750 de 1211, caben
+Pestañas 1366 px pt medidor: 5 pestañas, borde 861 de 1211, caben, menú con 6, Escape cierra
+Pestañas 1536 px es api: 4 pestañas, borde 820 de 1296, caben, menú con 7, Escape cierra
+Pestañas 1536 px es medidor: 5 pestañas, borde 931 de 1296, caben, menú con 6, Escape cierra
+Pestañas 1536 px en api: 4 pestañas, borde 748 de 1296, caben
+Pestañas 1536 px en medidor: 5 pestañas, borde 840 de 1296, caben, menú con 6, Escape cierra
+Pestañas 1536 px pt api: 4 pestañas, borde 835 de 1296, caben
+Pestañas 1536 px pt medidor: 5 pestañas, borde 946 de 1296, caben, menú con 6, Escape cierra
+Pestañas 1920 px es api: 4 pestañas, borde 1012 de 1488, caben, menú con 7, Escape cierra
+Pestañas 1920 px es medidor: 5 pestañas, borde 1123 de 1488, caben, menú con 6, Escape cierra
+Pestañas 1920 px en api: 4 pestañas, borde 940 de 1488, caben
+Pestañas 1920 px en medidor: 5 pestañas, borde 1032 de 1488, caben, menú con 6, Escape cierra
+Pestañas 1920 px pt api: 4 pestañas, borde 1027 de 1488, caben
+Pestañas 1920 px pt medidor: 5 pestañas, borde 1138 de 1488, caben, menú con 6, Escape cierra
+Pestañas: caben desde 1024 px en los tres idiomas y el menú «Más» abre y cierra con Escape
+Corta 320 px es tanque: Ajuste desde la °API de referencia (272 > 234)
+Corta 320 px en tanque: Adjustment from the reference API (277 > 234)
+Corta 320 px en medidor: Opening and closing readings (238 > 234); For temperature and pressure (240 > 234); Intermediate meter factors (IMF) (262 > 234)
+Corta 320 px pt conversiones: No vácuo (massa verdadeira) (236 > 234)
+Corta 320 px pt tanque: Ajuste pela °API de referência (239 > 234)
+Corta 320 px pt medidor: Leituras de abertura e fechamento (279 > 234)
+Corta 390 px letra 130 % es tanque: Ajuste desde la °API de referencia (354 > 304)
+Corta 390 px letra 130 % en tanque: Adjustment from the reference API (361 > 304)
+Corta 390 px letra 130 % en medidor: Opening and closing readings (309 > 304); For temperature and pressure (312 > 304); Intermediate meter factors (IMF) (341 > 304)
+Corta 390 px letra 130 % pt conversiones: No vácuo (massa verdadeira) (306 > 304)
+Corta 390 px letra 130 % pt tanque: Ajuste pela °API de referência (310 > 304)
+Corta 390 px letra 130 % pt medidor: Leituras de abertura e fechamento (363 > 304)
+Corta 1366 px en medidor: CMF, composite meter factor (233 > 199)
+Corta 1920 px en medidor: CMF, composite meter factor (233 > 199)
+Desplegables con texto cortado: 18
