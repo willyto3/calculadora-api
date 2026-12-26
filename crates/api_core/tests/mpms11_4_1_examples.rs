@@ -95,3 +95,22 @@ fn example_8_4_ctdw_si() {
     assert_eq!(c.rho_prover, 998.407);
     assert_eq!(c.ctdw, 1.000116);
 }
+
+/// Fuera de 0 a 100 °C el agua no es líquida a presión atmosférica: error, no solo aviso.
+#[test]
+fn water_outside_0_to_100_c_is_an_error() {
+    let at = |t: f64| {
+        water(&WaterInput {
+            t,
+            t_unit: TempUnit::C,
+            p_gauge: 0.0,
+            p_baro: None,
+            p_unit: WaterPressureUnit::Kpa,
+            base: WaterBase::C15,
+            volume: None,
+        })
+    };
+    assert!(at(-5.0).is_err());
+    assert!(at(120.0).is_err());
+    assert!(at(45.0).is_ok());
+}
