@@ -271,6 +271,7 @@ details[open] > summary { margin-bottom: var(--space-2); }
 .rb-toggle .chevron { transform: rotate(180deg); }
 .rb-toggle[aria-expanded="true"] .chevron { transform: none; }
 .rb-more { display: flex; padding-inline-end: var(--space-2); flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); margin: 0 0 var(--space-1); }
+.rb-more[hidden] { display: none; }
 .rb-more-label { font-size: 0.875rem; color: var(--muted); }
 .rb-more-value { font-size: 1.25rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
 .rb-text { display: flex; flex-direction: column; min-width: 0; max-width: 1088px; }
@@ -610,12 +611,26 @@ p.error {
 
 /* Tanque: las cifras no se parten en dos líneas; si falta ancho, se parte el nombre de la fila. */
 .tank-out .conv-table td { white-space: nowrap; }
-/* Agua y etanol en teléfonos angostos: el nombre de la fila se parte entre palabras. */
-@media (max-width: 360px) {
-  .fluid-out .conv-table th { white-space: normal; }
-  .fluid-out .conv-table .raw { font-size: 0.6875rem; }
-  .fluid-out .conv-table th, .fluid-out .conv-table td { padding-right: 0.25rem; }
+/* Tanque, Agua y etanol en teléfonos angostos (320 a 379 px): cada fila se apila, con el
+   nombre arriba a lo ancho y debajo las dos cifras, en vez de achicar la letra o partir el
+   nombre en cuatro renglones. Los encabezados de columna quedan sobre las cifras. */
+@media (max-width: 379px) {
+  .tank-out .conv-table tr, .fluid-out .conv-table tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--space-2);
+    border-bottom: 1px solid var(--border); padding-block: 0.25rem;
+  }
+  .tank-out .conv-table th, .tank-out .conv-table td,
+  .fluid-out .conv-table th, .fluid-out .conv-table td { border-bottom: 0; padding: 0; white-space: normal; }
+  .tank-out .conv-table tbody th, .fluid-out .conv-table tbody th { grid-column: 1 / -1; }
+  .tank-out .conv-table thead th:first-child, .fluid-out .conv-table thead th:first-child { display: none; }
+  .tank-out .conv-table td, .fluid-out .conv-table td { overflow-wrap: anywhere; }
+  /* Valor y unidad: la unidad baja a su fila y se ve entera («°API @ 60 °F»). */
+  .unit > select { flex-basis: 100%; }
 }
 
 /* Medidor: las corridas de la prueba van en un área de texto de varias líneas. */
 textarea { padding: var(--space-2) var(--space-3); resize: vertical; }
+/* Aviso de un enlace con datos que no se usaron: se cierra con su botón. */
+.link-warn { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); }
+.link-warn p { margin: 0; }
+.warn-close { font: inherit; font-weight: 600; background: transparent; cursor: pointer; }

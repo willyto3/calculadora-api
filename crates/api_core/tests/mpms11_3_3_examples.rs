@@ -155,3 +155,20 @@ fn annex_e_ctpl_examples() {
     .unwrap();
     assert_eq!(r.ctpl, 0.99469);
 }
+
+/// Volumen 0 da 0; una presión absurda (CPL ≤ 0) es error y no un volumen negativo.
+#[test]
+fn zero_volume_and_huge_pressure() {
+    let mut i = input(
+        EthanolGrade::Plus99,
+        20.0,
+        TempUnit::C,
+        0.0,
+        PressureUnit::Kpa,
+        EthanolBase::C15,
+    );
+    i.volume = Some(0.0);
+    assert_eq!(ethanol(&i).unwrap().volume_base, Some(0.0));
+    i.p = 1.0e9;
+    assert!(ethanol(&i).is_err());
+}

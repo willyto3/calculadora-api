@@ -86,7 +86,6 @@ Conversiones.
 - Teléfonos de 32 bits en el paquete de Play.
 - Web instalable y sin conexión (manifest y service worker).
 - Inglés para equipos en un idioma que la app no tiene.
-- Pasos del cálculo en Probador, Estadística y Medición marina.
 - Botones para limpiar y para copiar el enlace con los datos.
 - Medidor: vuelta a cero del contador.
 - Ficha de Play en inglés y portugués.

@@ -5,9 +5,10 @@
 use crate::form::Screen;
 use crate::i18n::Lang;
 use crate::modules::{
-    Block, Field, Kind, ModForm, Problem, Spec, block, lines, need, need_pos, num, numbers, pick,
-    plain, row,
+    Block, Field, Kind, ModForm, Problem, Spec, block, fx, lines, localize_cite, need, need_pos,
+    num, numbers, pick, plain, row, step,
 };
+use crate::steps::Step;
 use api_core::mpms11_5::round_half_up as r;
 use api_core::mpms12_2_4 as w;
 
@@ -467,6 +468,296 @@ fn bpv(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
     )])
 }
 
+/// Pasos: en una pasada, CTSp, cada llenado (CTS de la medida, BMVa, CCTS y WD) y la pasada
+/// (WDz, CPSp, CPLp y WDzb); en BPV, los viajes, el rango y el BPV. Los valores son los mismos
+/// que da la pantalla; se omiten si el cálculo no sale.
+fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
+    compute(f, lang).ok()?;
+    let sec = |s: &str| localize_cite(lang, s);
+    let mut out = Vec::new();
+    if f.get("modo") == "bpv" {
+        let v = numbers(f.get("volumenes")).ok()?;
+        let bi = f.get("tipo") == "bi";
+        let cpv: Vec<f64> = if bi {
+            v.chunks(2)
+                .enumerate()
+                .map(|(i, c)| {
+                    let x = r(c[0] + c[1], 1e-4);
+                    out.push(step(
+                        &format!(
+                            "{} {}",
+                            pick(lang, &["Viaje redondo", "Round trip", "Viagem redonda"]),
+                            i + 1
+                        ),
+                        &sec("MPMS 12.2.4 §9.2"),
+                        format!("{} + {} in³", fx(lang, c[0], 4), fx(lang, c[1], 4)),
+                        x,
+                        4,
+                        "in³",
+                    ));
+                    x
+                })
+                .collect()
+        } else {
+            v
+        };
+        let max = cpv.iter().copied().fold(f64::MIN, f64::max);
+        let min = cpv.iter().copied().fold(f64::MAX, f64::min);
+        out.push(step(
+            pick(
+                lang,
+                &[
+                    "Rango de repetibilidad",
+                    "Repeatability range",
+                    "Faixa de repetibilidade",
+                ],
+            ),
+            &sec("MPMS 12.2.4 §9.4"),
+            format!(
+                "{} {} in³; {} {} in³",
+                pick(lang, &["máx.", "max.", "máx."]),
+                fx(lang, max, 4),
+                pick(lang, &["mín.", "min.", "mín."]),
+                fx(lang, min, 4)
+            ),
+            w::range_percent(&cpv)?,
+            5,
+            "%",
+        ));
+        let b = w::bpv(&cpv)?;
+        out.push(step(
+            pick(
+                lang,
+                &[
+                    "BPV: promedio de los volúmenes aceptados",
+                    "BPV: average of the accepted volumes",
+                    "BPV: média dos volumes aceitos",
+                ],
+            ),
+            &sec("MPMS 12.2.4 §8.1.12 y Tabla 8"),
+            format!(
+                "{} {}",
+                cpv.len(),
+                pick(lang, &["volúmenes", "volumes", "volumes"])
+            ),
+            b,
+            4,
+            "in³",
+        ));
+        out.push(step(
+            pick(lang, &["BPV en galones", "BPV in gallons", "BPV em galões"]),
+            &sec("MPMS 12.2.4 Tabla 8"),
+            format!("{} in³; 231 in³/gal", fx(lang, b, 4)),
+            b / 231.0,
+            6,
+            "gal",
+        ));
+        out.push(step(
+            pick(
+                lang,
+                &["BPV en barriles", "BPV in barrels", "BPV em barris"],
+            ),
+            &sec("MPMS 12.2.4 Tabla 8"),
+            format!("{} in³; 9702 in³/bbl", fx(lang, b, 4)),
+            b / 9702.0,
+            7,
+            "bbl",
+        ));
+        return Some(out);
+    }
+    let fills = lines(f.get("llenados")).ok()?;
+    let gcm = need(f, "gcm").ok()? * 1e-6;
+    let gc = need(f, "gc").ok()? * 1e-6;
+    let tp = need(f, "tp").ok()?;
+    let pp = num(f, "pp", false).ok()?.unwrap_or(0.0);
+    let double = f.get("pared") == "doble";
+    let ctsp = w::cts(tp, 60.0, gc);
+    out.push(step(
+        pick(
+            lang,
+            &[
+                "CTS del probador, CTSp",
+                "Prover CTS, CTSp",
+                "CTS do provador, CTSp",
+            ],
+        ),
+        &sec("MPMS 12.2.4 §10.2.1.1 y Tabla 7"),
+        format!(
+            "Tp = {} °F; Gc = {} ×10⁻⁶ /°F",
+            fx(lang, tp, 1),
+            crate::i18n::n(lang, f.get("gc").trim())
+        ),
+        1.0 + (tp - 60.0) * gc,
+        9,
+        "",
+    ));
+    let mut wds = Vec::new();
+    for (i, l) in fills.iter().enumerate() {
+        let k = i + 1;
+        let ctstm = w::cts(l[2], 60.0, gcm);
+        out.push(step(
+            &format!(
+                "{} {k}, CTStm",
+                pick(
+                    lang,
+                    &["CTS de la medida", "Test measure CTS", "CTS da medida"]
+                )
+            ),
+            &sec("MPMS 12.2.4 §10.2.1.1"),
+            format!(
+                "Ttm = {} °F; Gcm = {} ×10⁻⁶ /°F",
+                fx(lang, l[2], 1),
+                crate::i18n::n(lang, f.get("gcm").trim())
+            ),
+            1.0 + (l[2] - 60.0) * gcm,
+            9,
+            "",
+        ));
+        let bmva = r(l[0] + l[1], 0.01);
+        out.push(step(
+            &format!("BMVa {k}"),
+            &sec("MPMS 12.2.4 §12.1"),
+            format!(
+                "BMV = {} in³; SR = {} in³",
+                fx(lang, l[0], 2),
+                fx(lang, l[1], 2)
+            ),
+            bmva,
+            2,
+            "in³",
+        ));
+        let ccts = r(ctstm / ctsp, 1e-6);
+        out.push(step(
+            &format!("CCTS {k}"),
+            &sec("MPMS 12.2.4 §12.1"),
+            format!(
+                "CTStm = {}; CTSp = {}",
+                fx(lang, ctstm, 6),
+                fx(lang, ctsp, 6)
+            ),
+            ctstm / ctsp,
+            9,
+            "",
+        ));
+        let wd = r(bmva * r(l[3], 1e-6) * ccts, 1e-4);
+        out.push(step(
+            &format!("WD {k}"),
+            &sec("MPMS 12.2.4 §12.1, paso 3"),
+            format!(
+                "BMVa = {} in³; CTDW = {}; CCTS = {}",
+                fx(lang, bmva, 2),
+                fx(lang, l[3], 6),
+                fx(lang, ccts, 6)
+            ),
+            bmva * r(l[3], 1e-6) * ccts,
+            6,
+            "in³",
+        ));
+        wds.push(wd);
+    }
+    let wdz = r(wds.iter().sum(), 1e-4);
+    out.push(step(
+        pick(
+            lang,
+            &[
+                "Suma de los llenados, WDz",
+                "Sum of the fills, WDz",
+                "Soma dos enchimentos, WDz",
+            ],
+        ),
+        &sec("MPMS 12.2.4 §12.1"),
+        format!(
+            "{} {}",
+            wds.len(),
+            pick(lang, &["llenados", "fills", "enchimentos"])
+        ),
+        wdz,
+        4,
+        "in³",
+    ));
+    let cpsp = if double {
+        out.push(step(
+            "CPSp",
+            &sec("MPMS 12.2.4 §10.2.2.1"),
+            pick(
+                lang,
+                &[
+                    "doble pared: va en 1",
+                    "double wall: it is 1",
+                    "parede dupla: vale 1",
+                ],
+            )
+            .to_string(),
+            1.0,
+            6,
+            "",
+        ));
+        1.0
+    } else {
+        let (id, wt, e) = (
+            need_pos(f, "id").ok()?,
+            need_pos(f, "wt").ok()?,
+            need_pos(f, "e").ok()?,
+        );
+        out.push(step(
+            pick(
+                lang,
+                &[
+                    "CPS del probador, CPSp",
+                    "Prover CPS, CPSp",
+                    "CPS do provador, CPSp",
+                ],
+            ),
+            &sec("MPMS 12.2.4 §10.2.2.1"),
+            format!(
+                "Pp = {} psig; ID = {} in; WT = {} in; E = {} psi",
+                fx(lang, pp, 1),
+                crate::i18n::n(lang, f.get("id").trim()),
+                crate::i18n::n(lang, f.get("wt").trim()),
+                crate::i18n::n(lang, f.get("e").trim())
+            ),
+            1.0 + pp * id / (e * wt),
+            9,
+            "",
+        ));
+        w::cps(pp, id, e, wt)
+    };
+    let cplp = w::cpl_water(pp, w::F_USC);
+    out.push(step(
+        pick(
+            lang,
+            &["CPL del agua, CPLp", "Water CPL, CPLp", "CPL da água, CPLp"],
+        ),
+        &sec("MPMS 12.2.4 §10.1.2"),
+        format!("Pp = {} psig; F = 3,2 ×10⁻⁶ /psi", fx(lang, pp, 1))
+            .replace("3,2", &crate::i18n::n(lang, "3.2")),
+        1.0 / (1.0 - pp * w::F_USC),
+        9,
+        "",
+    ));
+    out.push(step(
+        pick(
+            lang,
+            &[
+                "Pasada a 60 °F y 0 psig, WDzb",
+                "Pass at 60 °F and 0 psig, WDzb",
+                "Passagem a 60 °F e 0 psig, WDzb",
+            ],
+        ),
+        &sec("MPMS 12.2.4 §12.1"),
+        format!(
+            "WDz = {} in³; CPSp = {}; CPLp = {}",
+            fx(lang, wdz, 4),
+            fx(lang, cpsp, 6),
+            fx(lang, cplp, 6)
+        ),
+        wdz / (cpsp * cplp),
+        6,
+        "in³",
+    ));
+    Some(out)
+}
+
 fn cite(f: &ModForm, _lang: Lang) -> String {
     if f.get("modo") == "bpv" {
         "API MPMS 12.2.4 (1997, R2022) §8.1.12, §9 y Tabla 8".to_string()
@@ -491,6 +782,7 @@ pub static SPEC: Spec = Spec {
     compute,
     cite,
     defaults: &[("modo", "pasada"), ("pared", "simple"), ("tipo", "uni")],
+    steps,
 };
 
 /// Ejemplo 1 de §13, pasada 1.
@@ -503,6 +795,48 @@ pub const EJ2_BPV: &str = "?pantalla=probador&modo=bpv&tipo=bi&volumenes=21179.6
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Pasos del ejemplo 1 de §13: cada paso redondeado da lo que imprime la norma.
+    #[test]
+    fn steps_of_example_1_and_example_2() {
+        let (f, _) = SPEC.parse_query(EJ1);
+        let st = steps(&f, Lang::Es).unwrap();
+        let last = st.last().unwrap();
+        assert_eq!(r(last.value, 1e-4), 20869.82);
+        let cps = st.iter().find(|x| x.what.ends_with("CPSp")).unwrap();
+        assert_eq!(r(cps.value, 1e-6), 1.000017);
+        let cpl = st.iter().find(|x| x.what.ends_with("CPLp")).unwrap();
+        assert_eq!(r(cpl.value, 1e-6), 1.000125);
+        assert!(
+            st.iter()
+                .all(|x| !x.section.is_empty() && !x.data.is_empty())
+        );
+        // Inglés: secciones y textos sin español.
+        let en = steps(&f, Lang::En).unwrap();
+        assert!(
+            en.iter()
+                .all(|x| !x.section.contains(" y ") && !x.what.contains("medida"))
+        );
+        // BPV del ejemplo 2: tres viajes redondos y el BPV.
+        let (f, _) = SPEC.parse_query(EJ2_BPV);
+        let st = steps(&f, Lang::Es).unwrap();
+        assert_eq!(
+            st.iter()
+                .filter(|x| x.what.starts_with("Viaje redondo"))
+                .count(),
+            3
+        );
+        let bpv = st.iter().find(|x| x.what.starts_with("BPV:")).unwrap();
+        let b = compute(&f, Lang::Es).unwrap();
+        let shown = b[0].rows.iter().find(|x| x.unit == "BPV (in³)").unwrap();
+        assert_eq!(
+            crate::i18n::n(Lang::Es, format!("{:.4}", bpv.value)),
+            shown.rounded
+        );
+        // Sin resultado no hay pasos.
+        let (f, _) = SPEC.parse_query("?modo=bpv&volumenes=1");
+        assert!(steps(&f, Lang::Es).is_none());
+    }
 
     #[test]
     fn example_1_pass_from_link() {

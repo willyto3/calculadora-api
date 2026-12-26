@@ -96,21 +96,38 @@ const JS_CLOSE_HELP: &str = "if (history.state && history.state.ayuda) { history
     else { window.dispatchEvent(new PopStateEvent('popstate', { state: null })); }";
 /// Avisa a Rust si la cifra del resultado quedó fuera de la pantalla, o si hay un campo
 /// con foco (teclado abierto): en los dos casos la barra fija se oculta o se muestra.
-const JS_WATCH_RESULT: &str = "let last = null; \
-    const check = () => { \
-      const el = document.querySelector('#resultado .big'); \
+const JS_WATCH_RESULT: &str = "let last = null, el = null, inView = true, queued = false; \
+    const send = () => { \
       const a = document.activeElement; \
       const typing = a && (a.tagName === 'INPUT' || a.tagName === 'SELECT' || a.tagName === 'TEXTAREA'); \
-      let off = false; \
-      if (el) { const r = el.getBoundingClientRect(); off = r.bottom <= 0 || r.top >= window.innerHeight; } \
-      const hide = off && !typing; \
+      const hide = !!el && !inView && !typing; \
       if (hide !== last) { last = hide; dioxus.send(hide); } }; \
-    let queued = false; \
-    const soon = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; check(); }); } }; \
-    window.addEventListener('scroll', soon, { passive: true }); \
-    window.addEventListener('resize', soon); \
-    document.addEventListener('focusin', soon); document.addEventListener('focusout', soon); \
-    setInterval(check, 700); check();";
+    const io = new IntersectionObserver((es) => { for (const e of es) inView = e.isIntersecting; send(); }); \
+    const attach = () => { const n = document.querySelector('#resultado .big'); \
+      if (n !== el) { if (el) io.unobserve(el); el = n; inView = true; if (el) io.observe(el); else send(); } }; \
+    new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; attach(); }); } }) \
+      .observe(document.body, { childList: true, subtree: true }); \
+    document.addEventListener('focusin', send); \
+    document.addEventListener('focusout', () => setTimeout(send, 0)); \
+    attach(); send();";
+/// Resumen corto para el lector de pantalla: en vez de releer toda la columna del resultado en
+/// cada tecla, anuncia una línea (el error, la cifra principal o los valores destacados), un
+/// momento después de que se deja de escribir.
+const JS_LIVE_SUMMARY: &str = "const box = document.getElementById('resumen-vivo'); if (!box) return; \
+    let tm = null, prev = ''; \
+    const txt = (e) => (e && e.textContent || '').replace(/\\s+/g, ' ').trim(); \
+    const update = () => { tm = null; let out = ''; \
+      for (const c of document.querySelectorAll('main.app .col.res')) { if (!c.offsetParent) continue; \
+        const err = c.querySelector('.error'); if (err) { out = txt(err); break; } \
+        const big = c.querySelector('.big'); if (big) { out = txt(big); break; } \
+        const st = [...c.querySelectorAll('dd.strong')].slice(0, 3).map((d) => txt(d.previousElementSibling) + ': ' + txt(d)); \
+        if (st.length) { out = st.join('; '); break; } \
+        const row = c.querySelector('tbody tr'); if (row) { out = txt(row); break; } } \
+      if (out !== prev) { prev = out; box.textContent = out; } }; \
+    new MutationObserver((ms) => { if (ms.every((m) => box.contains(m.target))) return; \
+      clearTimeout(tm); tm = setTimeout(update, 800); }) \
+      .observe(document.body, { childList: true, subtree: true, characterData: true }); \
+    update();";
 /// Lleva al resultado completo y le pasa el foco (lector de pantalla).
 const JS_GO_RESULT: &str = "const el = document.getElementById('resultado'); \
     if (el) { const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; \
@@ -391,7 +408,28 @@ pub fn App() -> Element {
             .await
             .unwrap_or_default();
         if q.trim_start_matches('?').split('&').any(|p| p == "ayuda=1") {
-            open_help(help_open, screen());
+            // Con un enlace a otra calculadora, «Volver» lleva a ella (no a Gravedad API): la
+            // pantalla se toma del enlace, que puede no haberse aplicado todavía.
+            let linked = q
+                .trim_start_matches('?')
+                .split('&')
+                .find_map(|p| p.strip_prefix("pantalla="))
+                .and_then(Screen::from_key)
+                .filter(|s| s.active_on(android()));
+            // Se espera a que el enlace abra su pantalla, para que la ayuda quede encima de ella
+            // en el historial.
+            if let Some(to) = linked {
+                for _ in 0..20 {
+                    if *screen.peek() == to {
+                        break;
+                    }
+                    let _ =
+                        document::eval("await new Promise((r) => setTimeout(r, 100)); return 0;")
+                            .join::<i32>()
+                            .await;
+                }
+            }
+            open_help(help_open, linked.unwrap_or(screen()));
         } else if q.trim_start_matches('?').is_empty() {
             // Recarga con la ayuda abierta: su entrada sigue en el historial.
             let state = document::eval(JS_HISTORY_STATE)
@@ -416,6 +454,9 @@ pub fn App() -> Element {
         while let Ok(hidden) = ev.recv::<bool>().await {
             result_hidden.set(hidden);
         }
+    });
+    use_future(move || async move {
+        document::eval(JS_LIVE_SUMMARY);
     });
     // Tema guardado (claro, oscuro o según el dispositivo).
     use_future(move || async move {
@@ -485,8 +526,7 @@ pub fn App() -> Element {
                 div { class: "col",
                     ObservedSection { obs, lang: l }
                 }
-                // Región viva: el lector de pantalla anuncia el resultado y los errores.
-                div { class: "col", aria_live: "polite",
+                div { class: "col res",
                     if incomplete {
                         section { class: "card results empty",
                             h2 { "{t.results_title}" }
@@ -512,7 +552,7 @@ pub fn App() -> Element {
                                 }
                             },
                             Err(e) => rsx! {
-                                section { class: "card error", "{i18n::error_text(l, e)}" }
+                                section { class: "card error", id: "error-api", "{i18n::error_text(l, e)}" }
                             },
                         }
                     }
@@ -523,7 +563,12 @@ pub fn App() -> Element {
     let shows_api = matches!(screen(), Screen::Api | Screen::Home);
 
     rsx! {
-        document::Title { "{t.page_title}" }
+        // Título de la pestaña según la calculadora abierta (lectores de pantalla e historial).
+        if at_home || help_open() {
+            document::Title { "{t.page_title}" }
+        } else {
+            document::Title { "{screen_name(t, screen())} · {t.page_title}" }
+        }
         document::Meta { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" }
         document::Style { "{MAIN_CSS}" }
         // Marca la app de Android para que el CSS reserve la barra de estado.
@@ -534,6 +579,7 @@ pub fn App() -> Element {
             HelpScreen { lang, theme }
         }
         main { class: if at_home { "app at-home" } else { "app" }, hidden: help_open(),
+            p { id: "resumen-vivo", class: "sr-only", role: "status", aria_live: "polite", aria_atomic: "true" }
             if let (true, false, true, Ok(r)) = (shows_api, incomplete, result_hidden(), &result) {
                 div { class: "result-bar",
                     div { class: "rb-main",
@@ -551,11 +597,9 @@ pub fn App() -> Element {
                         }
                         // Abierta: además del °API, la densidad relativa 60/60 °F, la misma del
                         // resultado (ρ60 / 999,016 kg/m³; D1298-24 §10.4, paso 4b).
-                        if bar_open() {
-                            div { id: "barra-mas", class: "rb-more",
-                                span { class: "rb-more-label", "{t.dr60}" }
-                                span { class: "rb-more-value", "{n(l, form::fmt_dr(r.dr60))}" }
-                            }
+                        div { id: "barra-mas", class: "rb-more", hidden: !bar_open(),
+                            span { class: "rb-more-label", "{t.dr60}" }
+                            span { class: "rb-more-value", "{n(l, form::fmt_dr(r.dr60))}" }
                         }
                     }
                     button {
@@ -592,12 +636,21 @@ pub fn App() -> Element {
                 }
             }
             if !link_problems.read().is_empty() {
-                p { class: "warn", role: "alert",
-                    if link_problems.read().contains(&"sin-vidrio") {
-                        "{t.glass_only} "
+                div { class: "warn link-warn", role: "alert",
+                    p {
+                        if link_problems.read().contains(&"sin-vidrio") {
+                            "{t.glass_only} "
+                        }
+                        if !other_problems.is_empty() {
+                            "{t.link_problem}: {other_problems}."
+                        }
                     }
-                    if !other_problems.is_empty() {
-                        "{t.link_problem}: {other_problems}."
+                    // El aviso se cierra al corregir el dato o con este botón.
+                    button {
+                        r#type: "button",
+                        class: "link-btn warn-close",
+                        onclick: move |_| link_problems.write().clear(),
+                        "{t.close_notice}"
                     }
                 }
             }
@@ -658,6 +711,16 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
     let t = lang.tr();
     let f = obs.read().clone();
     let kind = form::kind_from_key(&f.kind);
+    // Campo con error (para aria-invalid y ligarlo al mensaje del resultado).
+    let bad = if f.is_incomplete() {
+        None
+    } else {
+        f.compute().err().and_then(|e| {
+            form::invalid_field(&e, &[("value", &f.value), ("t", &f.t), ("t2", &f.t2)])
+        })
+    };
+    let inv = |k: &str| if bad == Some(k) { "true" } else { "false" };
+    let desc = |k: &str| if bad == Some(k) { "error-api" } else { "" };
     let unit_hint = match kind {
         ReadingKind::Api => "°API",
         ReadingKind::RelativeDensity => t.rd,
@@ -716,6 +779,8 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                         r#type: "text",
                         inputmode: "decimal",
                         value: "{f.value}",
+                        aria_invalid: inv("value"),
+                        aria_describedby: desc("value"),
                         oninput: move |e| obs.write().value = e.value(),
                     }
                 }
@@ -723,6 +788,8 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                     input {
                         r#type: "text",
                         value: "{f.t}",
+                        aria_invalid: inv("t"),
+                        aria_describedby: desc("t"),
                         oninput: move |e| obs.write().t = e.value(),
                     }
                 }
@@ -731,6 +798,8 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                         r#type: "text",
                         placeholder: "{t.same_as_initial}",
                         value: "{f.t2}",
+                        aria_invalid: inv("t2"),
+                        aria_describedby: desc("t2"),
                         oninput: move |e| obs.write().t2 = e.value(),
                     }
                 }
@@ -1187,7 +1256,7 @@ fn ConvScreen(conv: Signal<conv::ConvForm>, lang: Lang) -> Element {
     };
     rsx! {
         div { class: "cols conv",
-            div { class: "col",
+            div { class: "col res",
                 section { class: "card",
                     h2 { id: "pantalla-titulo", tabindex: "-1", "{c.title}" }
                     p { class: "hint", "{c.hint}" }
@@ -1234,7 +1303,7 @@ fn ConvScreen(conv: Signal<conv::ConvForm>, lang: Lang) -> Element {
                     }
                 }
             }
-            div { class: "col",
+            div { class: "col res",
                 section { class: "card",
                     h2 { "{c.density}" }
                     label { "{c.value}"
@@ -1564,7 +1633,7 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                     }
                 }
             }
-            div { class: "col", aria_live: "polite",
+            div { class: "col res",
                 section { class: "card results tank-out",
                     h2 { "{c.results}" }
                     if f.is_empty() {
@@ -1930,7 +1999,7 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                     }
                 }
             }
-            div { class: "col", aria_live: "polite",
+            div { class: "col res",
                 section { class: "card results tank-out",
                     h2 { "{c.results}" }
                     if f.is_empty() {
@@ -2020,7 +2089,7 @@ fn ModuleScreen(
                     }
                 }
             }
-            div { class: "col", aria_live: "polite",
+            div { class: "col res",
                 section { class: "card results tank-out",
                     h2 { "{modules::pick(lang, &RESULT)}" }
                     if empty {
@@ -2036,6 +2105,13 @@ fn ModuleScreen(
                                     }
                                 }
                                 p { class: "cite", "{modules::localize_cite(lang, &(spec.cite)(&f, lang))}" }
+                                if let Some(st) = (spec.steps)(&f, lang).filter(|s| !s.is_empty()) {
+                                    {
+                                        let cite = modules::localize_cite(lang, &(spec.cite)(&f, lang));
+                                        let tsv = steps::to_tsv(lang, VERSION, &cite, &spec.inputs(lang, &f), &st);
+                                        rsx! { StepsPanel { lang, meta: modules::pick(lang, &STEPS_META).to_string(), steps: st, tsv } }
+                                    }
+                                }
                             },
                             Err(modules::Problem::Missing(k)) => rsx! { p { class: "hint", "{modules::pick(lang, &MISSING)}: {spec.label(lang, k)}." } },
                             Err(modules::Problem::NotANumber(s)) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
@@ -2055,6 +2131,11 @@ const EMPTY: modules::T3 = [
     "Escreva os dados para ver o resultado.",
 ];
 const MISSING: modules::T3 = ["Falta", "Missing", "Falta"];
+const STEPS_META: modules::T3 = [
+    "Pasos con las secciones de la norma; los valores intermedios van sin redondear.",
+    "Steps with the standard's sections; intermediate values are unrounded.",
+    "Passos com as seções da norma; os valores intermediários vão sem arredondar.",
+];
 const RESULT: modules::T3 = ["Resultado", "Result", "Resultado"];
 const REPORTED: modules::T3 = ["Reportado", "Reported", "Reportado"];
 
@@ -2236,7 +2317,7 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
                     }
                 }
             }
-            div { class: "col", aria_live: "polite",
+            div { class: "col res",
                 section { class: "card results tank-out fluid-out",
                     h2 { "{c.results}" }
                     if f.is_empty() {
@@ -2304,6 +2385,8 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
                             Err(fluids::FluidsProblem::NotANumber(s)) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
                             Err(fluids::FluidsProblem::BadValues) => rsx! { p { class: "error", "{c.bad_values}" } },
                             Err(fluids::FluidsProblem::Invalid) => rsx! { p { class: "error", "{c.invalid}" } },
+                            Err(fluids::FluidsProblem::Pressure) => rsx! { p { class: "error", "{c.too_much_pressure}" } },
+                            Err(fluids::FluidsProblem::WaterTemperature) => rsx! { p { class: "error", "{c.water_temp}" } },
                         }
                     }
                 }
@@ -2360,7 +2443,10 @@ fn ZoneWarnings(
 #[component]
 fn CopyButton(lang: Lang, tsv: String) -> Element {
     let t = lang.tr();
-    let mut copied = use_signal(|| None::<bool>);
+    // Resultado de la copia junto con lo copiado: si los datos cambian, el aviso se va.
+    let mut copied = use_signal(|| None::<(bool, String)>);
+    let shown = copied().filter(|(_, t)| *t == tsv).map(|(ok, _)| ok);
+    let tsv2 = tsv.clone();
     rsx! {
         button {
             r#type: "button",
@@ -2373,14 +2459,15 @@ fn CopyButton(lang: Lang, tsv: String) -> Element {
                      let ok = false; try {{ ok = document.execCommand('copy'); }} catch (e2) {{}} a.remove(); return ok; }}",
                     steps::js_string(&tsv)
                 );
+                let what = tsv2.clone();
                 spawn(async move {
                     let ok = document::eval(&js).join::<bool>().await.unwrap_or(false);
-                    copied.set(Some(ok));
+                    copied.set(Some((ok, what)));
                 });
             },
             "{t.copy_steps}"
         }
-        match copied() {
+        match shown {
             Some(true) => rsx! { p { class: "hint", role: "status", "{t.copied}" } },
             Some(false) => rsx! { p { class: "error", role: "status", "{t.copy_failed}" } },
             None => rsx! {},
@@ -2459,6 +2546,23 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
     let base = form::base_from_key(&f.base);
     let with_p = f.has_pressure();
     let res = f.compute();
+    // Campo con error (aria-invalid y ligado al mensaje).
+    let bad = match (&res, f.is_incomplete()) {
+        (Err(e), false) => form::invalid_field(
+            e,
+            &[
+                ("value", &f.value),
+                ("t", &f.t),
+                ("p", &f.p),
+                ("mt", &f.mt),
+                ("mp", &f.mp),
+                ("vol", &f.vol),
+            ],
+        ),
+        _ => None,
+    };
+    let inv = |k: &str| if bad == Some(k) { "true" } else { "false" };
+    let desc = |k: &str| if bad == Some(k) { "error-linea" } else { "" };
     let unit_hint = match f.kind.as_str() {
         "api" => "°API",
         "dr" => t.rd,
@@ -2505,6 +2609,8 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                                 r#type: "text",
                                 inputmode: "decimal",
                                 value: "{f.value}",
+                                aria_invalid: inv("value"),
+                                aria_describedby: desc("value"),
                                 oninput: move |e| line.write().value = e.value(),
                             }
                         }
@@ -2526,6 +2632,8 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                                 input {
                                     r#type: "text",
                                     value: "{f.t}",
+                                    aria_invalid: inv("t"),
+                                    aria_describedby: desc("t"),
                                     oninput: move |e| line.write().t = e.value(),
                                 }
                                 select {
@@ -2551,6 +2659,8 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                                     r#type: "text",
                                     inputmode: "decimal",
                                     value: "{f.p}",
+                                    aria_invalid: inv("p"),
+                                    aria_describedby: desc("p"),
                                     oninput: move |e| line.write().p = e.value(),
                                 }
                                 select {
@@ -2595,6 +2705,8 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                                 input {
                                     r#type: "text",
                                     value: "{f.mt}",
+                                    aria_invalid: inv("mt"),
+                                    aria_describedby: desc("mt"),
                                     oninput: move |e| line.write().mt = e.value(),
                                 }
                             }
@@ -2603,6 +2715,8 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                                     r#type: "text",
                                     inputmode: "decimal",
                                     value: "{f.mp}",
+                                    aria_invalid: inv("mp"),
+                                    aria_describedby: desc("mp"),
                                     oninput: move |e| line.write().mp = e.value(),
                                 }
                             }
@@ -2614,6 +2728,8 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                                 r#type: "text",
                                 inputmode: "decimal",
                                 value: "{f.vol}",
+                                aria_invalid: inv("vol"),
+                                aria_describedby: desc("vol"),
                                 oninput: move |e| line.write().vol = e.value(),
                             }
                         }
@@ -2634,7 +2750,7 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                     p { class: "hint", "{t.vol_hint}" }
                 }
             }
-            div { class: "col", aria_live: "polite",
+            div { class: "col res",
                 if f.is_incomplete() {
                     section { class: "card results empty",
                         h2 { "{t.line_results_title}" }
@@ -2738,6 +2854,9 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                                 if !r.converged {
                                     p { class: "warn", "{t.not_converged}" }
                                 }
+                                if [&f.p, &f.mp].iter().any(|x| form::parse_num(x).is_some_and(|x| x < 0.0)) {
+                                    p { class: "warn", "{t.negative_pressure}" }
+                                }
                                 p { class: "cite",
                                     "{t.calc}: {route}"
                                     if let Some(tb) = &table {
@@ -2767,7 +2886,7 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                                 }
                             }
                         },
-                        Err(e) => rsx! { section { class: "card error", "{i18n::error_text(lang, &e)}" } },
+                        Err(e) => rsx! { section { class: "card error", id: "error-linea", "{i18n::error_text(lang, &e)}" } },
                     }
                 }
             }
@@ -2812,6 +2931,16 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
             format!("{cite}, {} {tb}", t.table_word.to_lowercase())
         };
     }
+    // Campo con error (aria-invalid y ligado al mensaje).
+    let bad = match (&res, f.t.trim().is_empty()) {
+        (Err(e), false) => form::invalid_field(
+            e,
+            &[("value", &value), ("t", &f.t), ("p", &f.p), ("vol", &f.vol)],
+        ),
+        _ => None,
+    };
+    let inv = |k: &str| if bad == Some(k) { "true" } else { "false" };
+    let desc = |k: &str| if bad == Some(k) { "error-vcf" } else { "" };
     let fr1 = from_result.clone();
     let fr2 = from_result.clone();
     let fr3 = from_result.clone();
@@ -2827,7 +2956,7 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                                 value: "{kind}",
                                 onchange: move |e| {
                                     let mut w = vcf.write();
-                                    w.unlink(fr1.as_ref());
+                                    w.unlink(fr1.as_ref(), lang);
                                     // Otra escala: el número escrito dejaría de tener sentido.
                                     if w.kind != e.value() {
                                         w.value.clear();
@@ -2846,9 +2975,11 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                                 r#type: "text",
                                 inputmode: "decimal",
                                 value: "{value}",
+                                aria_invalid: inv("value"),
+                                aria_describedby: desc("value"),
                                 oninput: move |e| {
                                     let mut w = vcf.write();
-                                    w.unlink(fr2.as_ref());
+                                    w.unlink(fr2.as_ref(), lang);
                                     w.value = e.value();
                                 },
                             }
@@ -2859,7 +2990,7 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                             value: "{group}",
                             onchange: move |e| {
                                 let mut w = vcf.write();
-                                w.unlink(fr3.as_ref());
+                                w.unlink(fr3.as_ref(), lang);
                                 w.group = e.value();
                             },
                             for g in Group::ALL {
@@ -2889,6 +3020,8 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                                 input {
                                     r#type: "text",
                                     value: "{f.t}",
+                                    aria_invalid: inv("t"),
+                                    aria_describedby: desc("t"),
                                     oninput: move |e| vcf.write().t = e.value(),
                                 }
                                 select {
@@ -2912,6 +3045,8 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                                     r#type: "text",
                                     inputmode: "decimal",
                                     value: "{f.p}",
+                                    aria_invalid: inv("p"),
+                                    aria_describedby: desc("p"),
                                     oninput: move |e| vcf.write().p = e.value(),
                                 }
                                 select {
@@ -2944,6 +3079,8 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                             r#type: "text",
                             inputmode: "decimal",
                             value: "{f.vol}",
+                            aria_invalid: inv("vol"),
+                            aria_describedby: desc("vol"),
                             oninput: move |e| vcf.write().vol = e.value(),
                         }
                     }
@@ -2953,7 +3090,7 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                     p { class: "hint", "{t.vol_hint}" }
                 }
             }
-            div { class: "col", aria_live: "polite",
+            div { class: "col res",
                 section { class: "card results", id: "resultado-vcf",
                     h2 { "{t.vcf_results_title}" }
                     if f.t.trim().is_empty() {
@@ -2992,6 +3129,9 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                                 if !v.converged {
                                     p { class: "warn", "{t.not_converged}" }
                                 }
+                                if form::parse_num(&f.p).is_some_and(|x| x < 0.0) {
+                                    p { class: "warn", "{t.negative_pressure}" }
+                                }
                                 p { class: "cite", "{t.calc}: {cite}, {t.subgroup_word} {i18n::subgroup_label(lang, v.vcf.subgroup)}. {t.vcf_rounding}" }
                                 {
                                     let vb = f.volume(&v.vcf).and_then(|x| x.ok());
@@ -3008,7 +3148,7 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                                 }
                             },
                             Err(form::FormError::MissingBaseDensity) => rsx! { p { class: "hint", "{t.vcf_needs_base}" } },
-                            Err(e) => rsx! { p { class: "error", "{i18n::error_text(lang, &e)}" } },
+                            Err(e) => rsx! { p { class: "error", id: "error-vcf", "{i18n::error_text(lang, &e)}" } },
                         }
                     }
                 }
@@ -3211,7 +3351,6 @@ fn NavBar(screen: Signal<Screen>, lang: Lang) -> Element {
                         id: "mas-btn",
                         r#type: "button",
                         class: if open() { "mod-tab more-btn open" } else { "mod-tab more-btn" },
-                        aria_haspopup: "true",
                         aria_expanded: if open() { "true" } else { "false" },
                         aria_controls: "mas-menu",
                         onclick: move |_| open.toggle(),
@@ -3359,7 +3498,7 @@ fn HelpScreen(lang: Signal<Lang>, theme: Signal<String>) -> Element {
                 section { class: "card notes",
                     h2 { "{t.about}" }
                     p { "{t.notes_assumptions}" }
-                    p { "{t.notes_scope}" }
+                    p { if android() { "{t.notes_scope_android}" } else { "{t.notes_scope}" } }
                     p { class: "version", "Black Dog Solutions · v{VERSION}" }
                 }
                 section { class: "card about",
@@ -3908,6 +4047,9 @@ mod tests {
         assert!(!ok.contains("warn zone"), "sin aviso dentro de los datos");
         let cpl = render(Lang::Es, "30", "100", "800");
         assert!(cpl.contains("CPL es extrapolado") && !cpl.contains("CTL sale"));
+        // Presión negativa: se toma como 0 y se avisa.
+        assert!(render(Lang::Es, "30", "60", "-5").contains("se toma como 0"));
+        assert!(!ok.contains("se toma como 0"));
 
         // Densidad en línea, en el medidor (lubricante con presión).
         #[component]
@@ -4253,6 +4395,11 @@ mod tests {
             dom.rebuild_in_place();
             let html = dioxus_ssr::render(&dom);
             assert!(html.contains(want), "{screen:?} {lang:?}: falta «{want}»");
+            // Con resultado, la pantalla trae sus pasos y «Copiar pasos».
+            assert!(
+                html.contains(lang.tr().steps_summary),
+                "{screen:?} {lang:?}: faltan los pasos"
+            );
         }
     }
 
@@ -4337,7 +4484,7 @@ mod tests {
             "Water and ethanol",
             "0.98496",
             "0.99623",
-            "MPMS 11.3.3 Anexo E",
+            "MPMS 11.3.3 Annex E",
         ] {
             assert!(en.contains(s), "falta «{s}» en inglés");
         }

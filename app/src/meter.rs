@@ -462,24 +462,27 @@ pub fn steel_defaults(
 /// Resultado de una corrida del probador.
 pub fn prove_rows(lang: Lang, r: &m12::ProveResult) -> Vec<Row> {
     let c = texts(lang);
-    let f6 = |name: &str, x: f64| fixed(lang, name, x, 6, x, 6);
-    let v7 = |name: &str, x: f64| Row {
+    // «Sin redondear»: el valor antes de su propio redondeo (Tablas 7 y 8), con 9 decimales en
+    // los factores y 10 cifras en los volúmenes.
+    let f6 = |name: &str, x: f64, raw: f64| fixed(lang, name, x, 6, raw, 9);
+    let v7 = |name: &str, x: f64, raw: f64| Row {
         unit: name.to_string(),
         rounded: n(lang, api_core::mpms11_5::significant(x, 7)),
-        raw: n(lang, api_core::mpms11_5::significant(x, 7)),
+        raw: n(lang, api_core::mpms11_5::significant(raw, 10)),
     };
+    let w = &r.raw;
     vec![
-        f6("CTSp", r.ctsp),
-        f6("CPSp", r.cpsp),
-        f6("CTLp", r.ctlp),
-        f6("CPLp", r.cplp),
-        v7("GSVp", r.gsvp),
-        v7("IVm", r.ivm),
-        f6("CTLm", r.ctlm),
-        f6("CPLm", r.cplm),
-        v7("ISVm", r.isvm),
-        f6(c.imf, r.imf),
-        fixed(lang, c.mf_run, r.mf, 4, r.gsvp / r.isvm, 7),
+        f6("CTSp", r.ctsp, w.ctsp),
+        f6("CPSp", r.cpsp, w.cpsp),
+        f6("CTLp", r.ctlp, w.ctlp),
+        f6("CPLp", r.cplp, w.cplp),
+        v7("GSVp", r.gsvp, w.gsvp),
+        v7("IVm", r.ivm, w.ivm),
+        f6("CTLm", r.ctlm, w.ctlm),
+        f6("CPLm", r.cplm, w.cplm),
+        v7("ISVm", r.isvm, w.isvm),
+        f6(c.imf, r.imf, w.imf),
+        fixed(lang, c.mf_run, r.mf, 4, r.gsvp / r.isvm, 9),
     ]
 }
 
@@ -570,7 +573,8 @@ pub fn density_rows(lang: Lang, f: &MeterForm, r: &TicketResult) -> Vec<Row> {
 /// Repetibilidad: rango en % (a 3 decimales) y, con IMF, el MF promedio a 4 decimales.
 pub fn repeat_rows(lang: Lang, f: &MeterForm, r: &Repeatability) -> Vec<Row> {
     let c = texts(lang);
-    let dec = if f.runs_kind == "pulsos" { 0 } else { 5 };
+    // IMF a 6 decimales (MPMS 12.2, Tablas 7 y 8); los pulsos son enteros.
+    let dec = if f.runs_kind == "pulsos" { 0 } else { 6 };
     let mut rows = vec![
         fixed(lang, c.runs_count, r.runs as f64, 0, r.runs as f64, 0),
         fixed(lang, c.max, r.max, dec, r.max, 6),
@@ -674,22 +678,23 @@ pub fn meter_steps(lang: Lang, f: &MeterForm, r: &TicketResult) -> Vec<Step> {
         ));
     }
     let tp = format!("t = {} {tu}; P = {} {pl}", txt(&f.t), txt(&f.p));
-    s.push(step(
-        c.st_ctl,
-        "MPMS 12.2 §9.2.2 y Tabla 7; MPMS 11.1",
-        tp.clone(),
-        r.ctl,
-        6,
-        "",
-    ));
-    s.push(step(
-        c.st_cpl,
-        "MPMS 12.2 §9.2.3 y Tabla 7; MPMS 11.1",
-        tp,
-        r.cpl,
-        6,
-        "",
-    ));
+    // Un factor que va en 1 dice por qué (§9.6.4 con CMF, §9.2.5 con pulso compensado).
+    let t_comp = matches!(f.comp.as_str(), "t" | "tp");
+    let p_comp = matches!(f.comp.as_str(), "p" | "tp");
+    let (ctl_sec, ctl_data) = if t_comp {
+        ("MPMS 12.2 §9.2.5", format!("CTL {}", c.st_one_pulse))
+    } else {
+        ("MPMS 12.2 §9.2.2 y Tabla 7; MPMS 11.1", tp.clone())
+    };
+    let (cpl_sec, cpl_data) = if f.factor == "cmf" {
+        ("MPMS 12.2 §9.6.4", format!("CPL {}", c.st_one_cmf))
+    } else if p_comp {
+        ("MPMS 12.2 §9.2.5", format!("CPL {}", c.st_one_pulse))
+    } else {
+        ("MPMS 12.2 §9.2.3 y Tabla 7; MPMS 11.1", tp)
+    };
+    s.push(step(c.st_ctl, ctl_sec, ctl_data, r.ctl, 6, ""));
+    s.push(step(c.st_cpl, cpl_sec, cpl_data, r.cpl, 6, ""));
     s.push(step(
         c.st_gsv,
         "MPMS 12.2 Ec. 13 (§10.5) y Tabla 8",
@@ -858,6 +863,8 @@ pub struct MeterTexts {
     pub st_rhob: &'static str,
     pub st_ctl: &'static str,
     pub st_cpl: &'static str,
+    pub st_one_cmf: &'static str,
+    pub st_one_pulse: &'static str,
     pub st_gsv: &'static str,
     pub st_csw: &'static str,
     pub st_nsv: &'static str,
@@ -1007,6 +1014,8 @@ static ES: MeterTexts = MeterTexts {
     st_rhob: "Densidad a la base (RHObWA)",
     st_ctl: "CTL a 6 decimales",
     st_cpl: "CPL a 6 decimales",
+    st_one_cmf: "va en 1: el factor compuesto (CMF) ya lo trae",
+    st_one_pulse: "va en 1: el pulso del medidor ya viene compensado",
     st_gsv: "Volumen bruto estándar (GSV)",
     st_csw: "Corrección por sedimentos y agua (CSW)",
     st_nsv: "Volumen neto estándar (NSV)",
@@ -1120,6 +1129,8 @@ static EN: MeterTexts = MeterTexts {
     st_rhob: "Density at base (RHObWA)",
     st_ctl: "CTL to 6 decimals",
     st_cpl: "CPL to 6 decimals",
+    st_one_cmf: "is 1: the composite meter factor (CMF) already carries it",
+    st_one_pulse: "is 1: the meter pulse is already compensated",
     st_gsv: "Gross standard volume (GSV)",
     st_csw: "Sediment and water correction (CSW)",
     st_nsv: "Net standard volume (NSV)",
@@ -1233,6 +1244,8 @@ static PT: MeterTexts = MeterTexts {
     st_rhob: "Densidade na base (RHObWA)",
     st_ctl: "CTL com 6 decimais",
     st_cpl: "CPL com 6 decimais",
+    st_one_cmf: "vale 1: o fator composto (CMF) já o traz",
+    st_one_pulse: "vale 1: o pulso do medidor já vem compensado",
     st_gsv: "Volume bruto padrão (GSV)",
     st_csw: "Correção de sedimentos e água (CSW)",
     st_nsv: "Volume líquido padrão (NSV)",
@@ -1496,6 +1509,11 @@ pub mod tests {
         let rows = repeat_rows(Lang::Es, &f, &r);
         assert_eq!(rows[3].rounded, "0,024");
         assert_eq!(rows[4].rounded, "0,9933");
+        assert_eq!(rows[1].rounded, "0,993430");
+        // IMF de E.2 (6 decimales): el máximo no pierde la última cifra.
+        let (f2, _) = meter_from_query("?corridas=0.996735;0.996930;0.996719;0.996848;0.996755");
+        let r2 = f2.repeatability().unwrap().unwrap();
+        assert_eq!(repeat_rows(Lang::Es, &f2, &r2)[1].rounded, "0,996930");
         assert_eq!(five_runs_ok(&r), Some(true));
         let (f, _) =
             meter_from_query("?tipo=pulsos&corridas=12234%2012232%2012237%2012237%2012233");
@@ -1537,7 +1555,20 @@ pub mod tests {
         let (f, _) = meter_from_query(
             "?iv=95970&factor=cmf&mf=1.0009&comp=t&ud=hid&d=37.5&td=87&grupo=producto&t=60",
         );
-        assert_eq!(f.compute().unwrap().gsv, 96_056.37);
+        let r = f.compute().unwrap();
+        assert_eq!(r.gsv, 96_056.37);
+        // Los pasos dicen por qué CTL y CPL van en 1.
+        let st = meter_steps(Lang::Es, &f, &r);
+        let ctl = st
+            .iter()
+            .find(|x| x.what == texts(Lang::Es).st_ctl)
+            .unwrap();
+        let cpl = st
+            .iter()
+            .find(|x| x.what == texts(Lang::Es).st_cpl)
+            .unwrap();
+        assert!(ctl.section.contains("§9.2.5") && ctl.data.contains("compensado"));
+        assert!(cpl.section.contains("§9.6.4") && cpl.data.contains("CMF"));
     }
 
     #[test]

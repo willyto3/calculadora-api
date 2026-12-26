@@ -85,3 +85,11 @@ fn relative_density_and_crude_paths_agree() {
     // Una densidad fuera de MPMS 11.1 no tiene VCF.
     assert!(densities(400.0, DensityBasis::Kgm3At15, Group::Crude).is_err());
 }
+
+/// Un valor pequeño negativo redondea a 0,00 sin signo («-0,00» antes).
+#[test]
+fn rounding_has_no_negative_zero() {
+    let z = api_core::mpms11_5::round_half_up(-0.001, 0.01);
+    assert_eq!(format!("{z:.2}"), "0.00");
+    assert_eq!(api_core::mpms11_5::round_half_up(-2.675, 0.01), -2.68);
+}

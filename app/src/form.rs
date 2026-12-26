@@ -23,6 +23,8 @@ pub enum FormError {
     MissingMeasuredDensity,
     /// Falta la temperatura de la medición (pantalla de densidad en línea).
     MissingMeasuredTemp,
+    /// Hay presión del medidor pero falta su temperatura (pantalla de densidad en línea).
+    MissingMeterTemp,
     /// El texto escrito no es un número.
     NotANumber(String),
     /// Volumen negativo.
@@ -62,6 +64,33 @@ pub fn ambiguous_thousands(s: &str) -> bool {
         && (1..=3).contains(&int.len())
         && int.chars().all(|c| c.is_ascii_digit())
         && !int.starts_with('0')
+}
+
+/// Lee un campo obligatorio: vacío da `missing`; con texto que no es número, `NotANumber`, para
+/// no decir que falta un dato que sí se escribió.
+fn parse_req(s: &str, missing: FormError) -> Result<f64, FormError> {
+    if s.trim().is_empty() {
+        Err(missing)
+    } else {
+        parse_num(s).ok_or_else(|| FormError::NotANumber(s.trim().to_string()))
+    }
+}
+
+/// Qué campo causó el error, para marcarlo (aria-invalid) y ligarlo al mensaje. `fields` son
+/// pares (clave, texto escrito); las claves «value» y «t» son la densidad o lectura y la
+/// temperatura.
+pub fn invalid_field(e: &FormError, fields: &[(&'static str, &str)]) -> Option<&'static str> {
+    use FormError::*;
+    match e {
+        MissingReading | MissingBaseDensity | MissingMeasuredDensity => Some("value"),
+        MissingInitialTemp | MissingLiquidTemp | MissingMeasuredTemp => Some("t"),
+        MissingMeterTemp => Some("mt"),
+        NotANumber(txt) => fields
+            .iter()
+            .find(|(_, v)| v.trim() == txt.trim())
+            .map(|(k, _)| *k),
+        _ => None,
+    }
 }
 
 /// Lee un campo opcional: vacío cuenta como 0.
@@ -207,8 +236,8 @@ impl ObservedForm {
     }
 
     pub fn compute(&self) -> Result<BaseDensities, FormError> {
-        let value = parse_num(&self.value).ok_or(FormError::MissingReading)?;
-        let t = parse_num(&self.t).ok_or(FormError::MissingInitialTemp)?;
+        let value = parse_req(&self.value, FormError::MissingReading)?;
+        let t = parse_req(&self.t, FormError::MissingInitialTemp)?;
         let t_final = if self.t2.trim().is_empty() {
             None
         } else {
@@ -485,13 +514,13 @@ impl VcfForm {
         let (rho60, group, converged) = match from.filter(|_| self.linked) {
             Some(f) => (f.r.rho60, f.group, f.r.converged),
             None => {
-                let x = parse_num(&self.value).ok_or(FormError::MissingBaseDensity)?;
+                let x = parse_req(&self.value, FormError::MissingBaseDensity)?;
                 let g = group_from_key(&self.group);
                 let b = calculator::rho60_from_base(base_kind_from_key(&self.kind), x, g)?;
                 (b.rho60, g, b.converged)
             }
         };
-        let t = parse_num(&self.t).ok_or(FormError::MissingLiquidTemp)?;
+        let t = parse_req(&self.t, FormError::MissingLiquidTemp)?;
         let input = VcfInput {
             rho60,
             group,
@@ -528,14 +557,15 @@ impl VcfForm {
         parse_volume(&self.vol).map(|r| r.and_then(|x| Ok(calculator::volume_at_base(x, v.ctpl)?)))
     }
 
-    /// Deja de usar el resultado: copia en los campos lo que se veía, para editar desde ahí.
-    pub fn unlink(&mut self, from: Option<&FromResult>) {
+    /// Deja de usar el resultado: copia en los campos lo que se veía (con el separador decimal
+    /// del idioma, como en pantalla), para editar desde ahí.
+    pub fn unlink(&mut self, from: Option<&FromResult>, lang: crate::i18n::Lang) {
         if self.linked {
             self.linked = false;
             if let Some(f) = from {
                 let (k, v, g) = f.shown();
                 self.kind = k.into();
-                self.value = v;
+                self.value = crate::i18n::n(lang, v);
                 self.group = g.into();
             }
         }
@@ -602,9 +632,10 @@ impl LineForm {
         parse_num(&self.p).is_some_and(|p| p > 0.0)
     }
 
-    /// `true` si se escribió la temperatura del medidor: se calcula también esa condición.
+    /// `true` si se escribió la temperatura o la presión del medidor: se calcula también esa
+    /// condición (sin temperatura del medidor, `compute` lo dice en vez de ignorar la presión).
     pub fn has_meter(&self) -> bool {
-        !self.mt.trim().is_empty()
+        !self.mt.trim().is_empty() || !self.mp.trim().is_empty()
     }
 
     /// Volúmenes del volumen escrito (§11.1.6.3 y §11.1.7.3, paso 3). Sin medidor, el volumen
@@ -639,11 +670,10 @@ impl LineForm {
     }
 
     pub fn compute(&self) -> Result<LineResult, FormError> {
-        let value = parse_num(&self.value).ok_or(FormError::MissingMeasuredDensity)?;
-        let t = parse_num(&self.t).ok_or(FormError::MissingMeasuredTemp)?;
+        let value = parse_req(&self.value, FormError::MissingMeasuredDensity)?;
+        let t = parse_req(&self.t, FormError::MissingMeasuredTemp)?;
         let meter = if self.has_meter() {
-            let mt = parse_num(&self.mt)
-                .ok_or_else(|| FormError::NotANumber(self.mt.trim().to_string()))?;
+            let mt = parse_req(&self.mt, FormError::MissingMeterTemp)?;
             Some(MeterCondition {
                 t: mt,
                 p: parse_opt(&self.mp)?,
@@ -803,6 +833,15 @@ pub fn url_decode(s: &str) -> Option<String> {
     String::from_utf8(out).ok()
 }
 
+/// Unidad de temperatura de un enlace sin `ut`: la de la base de su densidad (°F para °API,
+/// densidad relativa y d60; °C para d15 y d20). La misma regla en Gravedad API y VCF.
+fn default_t_unit(kind: &str) -> &'static str {
+    match kind {
+        "d15" | "d20" => "C",
+        _ => "F",
+    }
+}
+
 /// Lee la parte `?…` de la dirección. `None` si no trae ningún parámetro conocido.
 pub fn from_query(query: &str) -> Option<LinkData> {
     let q = query.trim_start_matches('?');
@@ -821,6 +860,7 @@ pub fn from_query(query: &str) -> Option<LinkData> {
     };
     let mut problems: Vec<&'static str> = Vec::new();
     let mut seen = false;
+    let mut ut_seen = false;
     for pair in q.split('&').filter(|p| !p.is_empty()) {
         let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
         let Some(key) = url_decode(k) else { continue };
@@ -848,6 +888,7 @@ pub fn from_query(query: &str) -> Option<LinkData> {
                 ok
             }
             ("ut", Some(v)) => {
+                ut_seen = true;
                 let v = v.to_uppercase();
                 let ok = v == "F" || v == "C";
                 if ok {
@@ -882,6 +923,9 @@ pub fn from_query(query: &str) -> Option<LinkData> {
     }
     if !seen {
         return None;
+    }
+    if !ut_seen {
+        form.t_unit = default_t_unit(&form.kind).into();
     }
     if !problems.is_empty() {
         // No se calcula con datos a medias: la lectura queda vacía y se avisa.
@@ -932,6 +976,7 @@ pub fn vcf_from_query(query: &str) -> VcfLinkData {
     let mut form = VcfForm::default();
     let mut problems: Vec<&'static str> = Vec::new();
     let mut densities = 0;
+    let mut ut_seen = false;
     for pair in query
         .trim_start_matches('?')
         .split('&')
@@ -954,6 +999,7 @@ pub fn vcf_from_query(query: &str) -> VcfLinkData {
                 ok
             }
             ("ut", Some(v)) => {
+                ut_seen = true;
                 let v = v.to_uppercase();
                 let ok = v == "F" || v == "C";
                 if ok {
@@ -999,6 +1045,9 @@ pub fn vcf_from_query(query: &str) -> VcfLinkData {
         if !ok && !problems.contains(&name) {
             problems.push(name);
         }
+    }
+    if !ut_seen && densities == 1 {
+        form.t_unit = default_t_unit(&form.kind).into();
     }
     if densities > 1 {
         // Dos densidades distintas: no se elige una a escondidas.
@@ -2503,6 +2552,19 @@ mod tests {
             ..ObservedForm::default()
         };
         assert_eq!(f.compute().unwrap_err(), FormError::MissingReading);
+        // Texto que no es número: no se dice que falta, sino que no se entiende.
+        let f = ObservedForm {
+            value: "abc".into(),
+            ..ObservedForm::default()
+        };
+        assert_eq!(
+            f.compute().unwrap_err(),
+            FormError::NotANumber("abc".into())
+        );
+        assert_eq!(
+            invalid_field(&f.compute().unwrap_err(), &[("value", "abc"), ("t", "77")]),
+            Some("value")
+        );
         let f = ObservedForm {
             t: "400".into(),
             ..ObservedForm::default()
@@ -2599,10 +2661,18 @@ mod tests {
         .unwrap();
         assert_eq!(linked.vcf, direct);
         let mut f = VcfForm::default();
-        f.unlink(Some(&from));
+        f.unlink(Some(&from), crate::i18n::Lang::En);
         assert_eq!(
             (f.kind.as_str(), f.value.as_str(), f.linked),
             ("api", "32.0", false)
+        );
+        // En español queda con coma, como se veía en pantalla.
+        let mut es = VcfForm::default();
+        es.unlink(Some(&from), crate::i18n::Lang::Es);
+        assert_eq!(es.value, "32,0");
+        assert_eq!(
+            es.compute(None).unwrap().rho60,
+            f.compute(None).unwrap().rho60
         );
         f.kind = "d15".into();
         f.value = fmt_kgm3(r.rho15);
@@ -2689,10 +2759,15 @@ mod tests {
         let m = d.form.compute().unwrap().meter.unwrap();
         assert_eq!(fmt_factor(m.ctpl_rounded), "0.91242");
         assert_eq!(fmt_kgm3(m.rho), "649.8");
-        // Sin temperatura del medidor no hay condición del medidor.
+        // Sin temperatura ni presión del medidor no hay condición del medidor.
         let mut f = d.form.clone();
         f.mt.clear();
+        f.mp.clear();
         assert!(f.compute().unwrap().meter.is_none());
+        // Con presión del medidor y sin su temperatura: se pide la temperatura, no se ignora.
+        f.mp = "24,35".into();
+        assert_eq!(f.compute().unwrap_err(), FormError::MissingMeterTemp);
+        assert_eq!(invalid_field(&FormError::MissingMeterTemp, &[]), Some("mt"));
         // Medidor fuera de los límites de §11.1.2.3: error, no se calcula.
         f.mt = "150.1".into();
         assert!(f.compute().is_err());
@@ -2711,6 +2786,23 @@ mod tests {
         assert!(!d.form.linked);
         let v = d.form.compute(None).unwrap();
         assert!(v.vcf.ctl < 1.0 && v.vcf.cpl > 1.0);
+        // Sin `ut`: la unidad de la base de la densidad, igual que en Gravedad API.
+        assert_eq!(vcf_from_query("?pantalla=vcf&api=32&t=95").form.t_unit, "F");
+        assert_eq!(
+            vcf_from_query("?pantalla=vcf&d15=865.2&t=40").form.t_unit,
+            "C"
+        );
+        assert_eq!(
+            from_query("?tipo=d15&valor=858.3&t=25")
+                .unwrap()
+                .form
+                .t_unit,
+            "C"
+        );
+        assert_eq!(
+            from_query("?tipo=api&valor=33.2&t=77").unwrap().form.t_unit,
+            "F"
+        );
         let bad = vcf_from_query("?pantalla=vcf&d15=865&api=32&t=x");
         assert_eq!(bad.problems, vec!["t", "api, dr, d60, d15, d20"]);
         assert!(bad.form.value.is_empty());
