@@ -30,6 +30,16 @@ pub const SHOWN: usize = 5;
 
 pub const ITEMS: &[Item] = &[
     Item {
+        version: "0.10.5",
+        place: Where::Web,
+        screen: None,
+        text: [
+            "Probador, Estadística y Medición marina muestran los pasos del cálculo: la sección de la norma, los datos y cada resultado sin redondear, con «Copiar pasos» para pegarlos en Excel.",
+            "Prover, Statistics and Marine show the calculation steps: the standard's section, the data and each unrounded result, with «Copy steps» to paste them into Excel.",
+            "Provador, Estatística e Medição marítima mostram os passos do cálculo: a seção da norma, os dados e cada resultado sem arredondar, com «Copiar passos» para colar no Excel.",
+        ],
+    },
+    Item {
         version: "0.10.4",
         place: Where::Web,
         screen: None,

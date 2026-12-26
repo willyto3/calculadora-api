@@ -4,9 +4,10 @@
 use crate::form::Screen;
 use crate::i18n::Lang;
 use crate::modules::{
-    Block, Field, Kind, ModForm, Problem, Spec, block, lines, need_nonneg, need_pos, numbers,
-    opt_pos, pick, plain, row,
+    Block, Field, Kind, ModForm, Problem, Spec, block, fx, lines, localize_cite, need_nonneg,
+    need_pos, numbers, opt_pos, pick, plain, row, step,
 };
+use crate::steps::Step;
 use api_core::mpms11_5::round_half_up as r;
 use api_core::mpms17_4 as wedge;
 use api_core::mpms17_9 as vef;
@@ -607,6 +608,401 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
     }
 }
 
+/// Pasos de cada modo, sin ecuaciones, con los mismos valores de la pantalla. Se omiten si el
+/// cálculo no sale.
+fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
+    compute(f, lang).ok()?;
+    let mut out = Vec::new();
+    let txt = |k: &str| crate::i18n::n(lang, f.get(k).trim());
+    match f.get("modo") {
+        "alterno" => {
+            let x = numbers(f.get("relaciones")).ok()?;
+            let a = vef::alternate(&x).ok()?;
+            let sec = localize_cite(lang, "MPMS 17.9 Anexo F");
+            for d in &a.steps {
+                let worst = d.low.max(d.high);
+                out.push(step(
+                    &format!(
+                        "{}, n = {}",
+                        pick(
+                            lang,
+                            &[
+                                "Prueba de Dixon al 90 %",
+                                "Dixon test at 90 %",
+                                "Teste de Dixon a 90 %"
+                            ]
+                        ),
+                        d.n
+                    ),
+                    &sec,
+                    format!(
+                        "{} {} / {}; {} {}",
+                        pick(
+                            lang,
+                            &[
+                                "cociente bajo y alto",
+                                "low and high ratio",
+                                "quociente baixo e alto"
+                            ]
+                        ),
+                        fx(lang, d.low, 3),
+                        fx(lang, d.high, 3),
+                        pick(lang, &["crítico", "critical", "crítico"]),
+                        fx(lang, d.critical, 3)
+                    ),
+                    worst,
+                    3,
+                    "",
+                ));
+            }
+            let v = a.vef?;
+            let mean = a.kept.iter().sum::<f64>() / a.kept.len() as f64;
+            out.push(step(
+                pick(
+                    lang,
+                    &[
+                        "Promedio de las relaciones que quedan",
+                        "Mean of the ratios kept",
+                        "Média das relações que ficam",
+                    ],
+                ),
+                &sec,
+                format!(
+                    "{} {}",
+                    a.kept.len(),
+                    pick(lang, &["relaciones", "ratios", "relações"])
+                ),
+                mean,
+                7,
+                "",
+            ));
+            out.push(step(
+                "VEF",
+                &sec,
+                format!(
+                    "{} {}",
+                    pick(
+                        lang,
+                        &[
+                            "promedio a 5 decimales",
+                            "mean to 5 decimals",
+                            "média com 5 decimais"
+                        ]
+                    ),
+                    fx(lang, r(mean, 1e-5), 5)
+                ),
+                v,
+                4,
+                "",
+            ));
+        }
+        "cuna" => {
+            let i = wedge::WedgeInput {
+                u: need_nonneg(f, "u").ok()?,
+                d: need_nonneg(f, "d").ok()?,
+                trim: need_pos(f, "trim").ok()?,
+                lbp: need_pos(f, "lbp").ok()?,
+                s: need_nonneg(f, "s").ok()?,
+                l: need_pos(f, "l").ok()?,
+                table_volume: opt_pos(f, "tv").ok()?,
+                by_head: f.get("proa") == "si",
+            };
+            let w = wedge::wedge(&i)?;
+            let sec = |x: &str| localize_cite(lang, x);
+            out.push(step(
+                pick(
+                    lang,
+                    &[
+                        "Factor del asiento, F",
+                        "Trim factor, F",
+                        "Fator do trim, F",
+                    ],
+                ),
+                &sec("MPMS 17.4 Anexo C.2.1"),
+                format!(
+                    "{} {}; LBP {}",
+                    pick(lang, &["asiento", "trim", "trim"]),
+                    txt("trim"),
+                    txt("lbp")
+                ),
+                w.f,
+                8,
+                "",
+            ));
+            let u_used = if i.by_head { i.l - i.u } else { i.u };
+            out.push(step(
+                pick(
+                    lang,
+                    &[
+                        "Sondeo ajustado en el mamparo de popa, A",
+                        "Adjusted sounding at the aft bulkhead, A",
+                        "Sondagem ajustada na antepara de ré, A",
+                    ],
+                ),
+                &sec("MPMS 17.4 Anexo C.2.1"),
+                format!(
+                    "U = {}{}; D = {}; S = {}; F = {}",
+                    crate::i18n::n(lang, format!("{u_used}")),
+                    if i.by_head {
+                        pick(
+                            lang,
+                            &[
+                                " (por la proa: L − U)",
+                                " (by the head: L − U)",
+                                " (pela proa: L − U)",
+                            ],
+                        )
+                    } else {
+                        ""
+                    },
+                    txt("d"),
+                    txt("s"),
+                    fx(lang, w.f, 8)
+                ),
+                w.a,
+                6,
+                "",
+            ));
+            out.push(step(
+                pick(
+                    lang,
+                    &["Largo de la cuña", "Wedge length", "Comprimento da cunha"],
+                ),
+                &sec("MPMS 17.4 Anexo C.2.2"),
+                format!(
+                    "A = {}; F = {}; L = {}",
+                    fx(lang, w.a, 6),
+                    fx(lang, w.f, 8),
+                    txt("l")
+                ),
+                w.length,
+                6,
+                "",
+            ));
+            out.push(step(
+                pick(
+                    lang,
+                    &[
+                        "Altura para leer la tabla",
+                        "Height to read the table",
+                        "Altura para ler a tabela",
+                    ],
+                ),
+                &sec("MPMS 17.4 Anexo C.2.2"),
+                format!("A = {}", fx(lang, w.a, 6)),
+                w.half_a,
+                6,
+                "",
+            ));
+            if let Some(v) = w.volume {
+                out.push(step(
+                    pick(
+                        lang,
+                        &["Volumen de la cuña", "Wedge volume", "Volume da cunha"],
+                    ),
+                    &sec("MPMS 17.4 Anexo C.2.2 y §7"),
+                    format!(
+                        "{} {}; A = {}; L = {}; F = {}",
+                        pick(
+                            lang,
+                            &["tabla a A / 2:", "table at A / 2:", "tabela em A / 2:"]
+                        ),
+                        txt("tv"),
+                        fx(lang, w.a, 6),
+                        txt("l"),
+                        fx(lang, w.f, 8)
+                    ),
+                    v,
+                    5,
+                    "",
+                ));
+            }
+        }
+        "simple" => {
+            let trim = need_pos(f, "trim").ok()?;
+            let lbp = need_pos(f, "lbp").ok()?;
+            let fq = trim / lbp;
+            let sec = localize_cite(lang, "MPMS 17.4 Anexo C.3");
+            out.push(step(
+                pick(
+                    lang,
+                    &[
+                        "Factor del asiento, F",
+                        "Trim factor, F",
+                        "Fator do trim, F",
+                    ],
+                ),
+                &sec,
+                format!(
+                    "{} {}; LBP {}",
+                    pick(lang, &["asiento", "trim", "trim"]),
+                    txt("trim"),
+                    txt("lbp")
+                ),
+                fq,
+                8,
+                "",
+            ));
+            out.push(step(
+                pick(
+                    lang,
+                    &[
+                        "Volumen con la fórmula simplificada",
+                        "Volume with the simplified formula",
+                        "Volume com a fórmula simplificada",
+                    ],
+                ),
+                &sec,
+                format!(
+                    "A = {}; W = {}; F = {}",
+                    txt("a"),
+                    txt("w"),
+                    fx(lang, fq, 8)
+                ),
+                wedge::wedge_simplified(need_nonneg(f, "a").ok()?, need_pos(f, "w").ok()?, fq),
+                6,
+                "",
+            ));
+        }
+        _ => {
+            let l = lines(f.get("viajes")).ok()?;
+            let v: Vec<vef::Voyage> = l
+                .iter()
+                .map(|x| vef::Voyage {
+                    vessel: x[0],
+                    shore: x[1],
+                })
+                .collect();
+            let p = vef::primary(&v).ok()?;
+            let sec = localize_cite(lang, "MPMS 17.9 §6 y Anexo A");
+            for (i, (x, q)) in v.iter().zip(&p.qualifies).enumerate() {
+                out.push(step(
+                    &format!(
+                        "{} {}",
+                        pick(
+                            lang,
+                            &[
+                                "Relación buque / tierra, viaje",
+                                "Vessel / shore ratio, voyage",
+                                "Relação navio / terra, viagem"
+                            ]
+                        ),
+                        i + 1
+                    ),
+                    &sec,
+                    format!(
+                        "{} {}; {} {}{}",
+                        pick(lang, &["buque", "vessel", "navio"]),
+                        crate::i18n::n(lang, format!("{}", x.vessel)),
+                        pick(lang, &["tierra", "shore", "terra"]),
+                        crate::i18n::n(lang, format!("{}", x.shore)),
+                        if *q {
+                            ""
+                        } else {
+                            pick(
+                                lang,
+                                &[
+                                    " (fuera de la banda)",
+                                    " (outside the band)",
+                                    " (fora da faixa)",
+                                ],
+                            )
+                        }
+                    ),
+                    x.vessel / x.shore,
+                    7,
+                    "",
+                ));
+            }
+            let sv: f64 = v.iter().map(|x| x.vessel).sum();
+            let ss: f64 = v.iter().map(|x| x.shore).sum();
+            out.push(step(
+                pick(lang, &["Relación media", "Mean ratio", "Relação média"]),
+                &sec,
+                format!(
+                    "{} {}",
+                    v.len(),
+                    pick(
+                        lang,
+                        &[
+                            "viajes: suma del buque entre suma de tierra",
+                            "voyages: vessel sum over shore sum",
+                            "viagens: soma do navio sobre soma da terra"
+                        ]
+                    )
+                ),
+                sv / ss,
+                7,
+                "",
+            ));
+            for (name, x) in [
+                (
+                    pick(
+                        lang,
+                        &[
+                            "Límite inferior (−0,30 %)",
+                            "Lower limit (−0.30 %)",
+                            "Limite inferior (−0,30 %)",
+                        ],
+                    ),
+                    p.mean * 0.997,
+                ),
+                (
+                    pick(
+                        lang,
+                        &[
+                            "Límite superior (+0,30 %)",
+                            "Upper limit (+0.30 %)",
+                            "Limite superior (+0,30 %)",
+                        ],
+                    ),
+                    p.mean * 1.003,
+                ),
+            ] {
+                out.push(step(
+                    name,
+                    &sec,
+                    format!(
+                        "{} {}",
+                        pick(lang, &["media", "mean", "média"]),
+                        fx(lang, p.mean, 5)
+                    ),
+                    x,
+                    7,
+                    "",
+                ));
+            }
+            if p.vef.is_some() {
+                let (qv, qs) = v
+                    .iter()
+                    .zip(&p.qualifies)
+                    .filter(|(_, q)| **q)
+                    .fold((0.0, 0.0), |(a, b), (x, _)| (a + x.vessel, b + x.shore));
+                out.push(step(
+                    "VEF",
+                    &sec,
+                    format!(
+                        "{} {}",
+                        p.qualifies.iter().filter(|q| **q).count(),
+                        pick(
+                            lang,
+                            &[
+                                "viajes que califican",
+                                "qualifying voyages",
+                                "viagens qualificadas"
+                            ]
+                        )
+                    ),
+                    qv / qs,
+                    7,
+                    "",
+                ));
+            }
+        }
+    }
+    Some(out)
+}
+
 fn cite(f: &ModForm, _lang: Lang) -> String {
     match f.get("modo") {
         "alterno" => "API MPMS 17.9 (2019) Anexo F".to_string(),
@@ -628,6 +1024,7 @@ pub static SPEC: Spec = Spec {
     compute,
     cite,
     defaults: &[("modo", "primario"), ("proa", "no")],
+    steps,
 };
 
 /// API MPMS 17.9 Anexo A: 15 viajes no rechazados.
@@ -649,6 +1046,33 @@ mod tests {
             .unwrap()
             .rounded
             .clone()
+    }
+
+    /// Pasos del Anexo A y del Anexo F de 17.9 y de A.3.1 de 17.4.
+    #[test]
+    fn steps_of_annexes() {
+        let (f, _) = SPEC.parse_query(ANEXO_A);
+        let st = steps(&f, Lang::Es).unwrap();
+        let vef = st.iter().find(|x| x.what == "VEF").unwrap().value;
+        assert_eq!(r(vef, 1e-4), 0.9986);
+        let mean = st
+            .iter()
+            .find(|x| x.what == "Relación media")
+            .unwrap()
+            .value;
+        assert_eq!(r(mean, 1e-5), 0.99868);
+        assert_eq!(
+            st.iter()
+                .filter(|x| x.data.contains("fuera de la banda"))
+                .count(),
+            2
+        );
+        let (f, _) = SPEC.parse_query("?modo=alterno&relaciones=0.99986%201.01207%201.00105%201.00278%201.00225%201.00548%201.00086%200.99906%200.99755%200.99858");
+        let st = steps(&f, Lang::En).unwrap();
+        assert_eq!(st.last().unwrap().value, 1.0008);
+        let (f, _) = SPEC.parse_query(A31);
+        let st = steps(&f, Lang::Es).unwrap();
+        assert_eq!(r(st.last().unwrap().value, 0.01), 132.12);
     }
 
     #[test]
