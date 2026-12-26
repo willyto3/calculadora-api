@@ -1,0 +1,372 @@
+{
+ "lighthouse": {
+  "compilada-movil": {
+   "cat": {
+    "performance": 73,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 90
+   },
+   "metricas": {
+    "FCP": "4.4 s",
+    "LCP": "4.6 s",
+    "TBT": "60 ms",
+    "CLS": "0",
+    "SI": "4.4 s"
+   },
+   "peso": "Total size was 701 KiB",
+   "failing": [
+    "seo: meta-description (Document does not have a meta description)"
+   ],
+   "opportunities": [
+    "unminified-css (Est savings of 2 KiB)",
+    "modern-image-formats (Est savings of 14 KiB)"
+   ]
+  },
+  "compilada-escritorio": {
+   "cat": {
+    "performance": 99,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 90
+   },
+   "metricas": {
+    "FCP": "0.3 s",
+    "LCP": "0.9 s",
+    "TBT": "0 ms",
+    "CLS": "0",
+    "SI": "0.4 s"
+   },
+   "peso": "Total size was 701 KiB",
+   "failing": [
+    "seo: meta-description (Document does not have a meta description)"
+   ],
+   "opportunities": [
+    "unminified-css (Est savings of 2 KiB)",
+    "modern-image-formats (Est savings of 14 KiB)"
+   ]
+  },
+  "publicada-movil": {
+   "cat": {
+    "performance": 73,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100
+   },
+   "metricas": {
+    "FCP": "4.5 s",
+    "LCP": "4.5 s",
+    "TBT": "0 ms",
+    "CLS": "0",
+    "SI": "4.5 s"
+   },
+   "peso": "Total size was 703 KiB",
+   "failing": [],
+   "opportunities": [
+    "unminified-css (Est savings of 2 KiB)",
+    "modern-image-formats (Est savings of 14 KiB)"
+   ]
+  },
+  "publicada-escritorio": {
+   "cat": {
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100
+   },
+   "metricas": {
+    "FCP": "0.2 s",
+    "LCP": "0.8 s",
+    "TBT": "0 ms",
+    "CLS": "0",
+    "SI": "0.4 s"
+   },
+   "peso": "Total size was 703 KiB",
+   "failing": [],
+   "opportunities": [
+    "unminified-css (Est savings of 2 KiB)",
+    "modern-image-formats (Est savings of 14 KiB)"
+   ]
+  }
+ },
+ "axe": {
+  "compilada": [
+   {
+    "label": "api claro",
+    "violations": []
+   },
+   {
+    "label": "vcf claro",
+    "violations": []
+   },
+   {
+    "label": "linea claro",
+    "violations": []
+   },
+   {
+    "label": "conversiones claro",
+    "violations": []
+   },
+   {
+    "label": "tanque claro",
+    "violations": []
+   },
+   {
+    "label": "agua-etanol claro",
+    "violations": []
+   },
+   {
+    "label": "medidor claro",
+    "violations": []
+   },
+   {
+    "label": "probador claro",
+    "violations": []
+   },
+   {
+    "label": "marina claro",
+    "violations": []
+   },
+   {
+    "label": "estadistica claro",
+    "violations": []
+   },
+   {
+    "label": "menú «Más» claro",
+    "violations": []
+   },
+   {
+    "label": "Ayuda claro",
+    "violations": []
+   },
+   {
+    "label": "inicio del teléfono claro",
+    "violations": []
+   },
+   {
+    "label": "api oscuro",
+    "violations": []
+   },
+   {
+    "label": "vcf oscuro",
+    "violations": []
+   },
+   {
+    "label": "linea oscuro",
+    "violations": []
+   },
+   {
+    "label": "conversiones oscuro",
+    "violations": []
+   },
+   {
+    "label": "tanque oscuro",
+    "violations": []
+   },
+   {
+    "label": "agua-etanol oscuro",
+    "violations": []
+   },
+   {
+    "label": "medidor oscuro",
+    "violations": []
+   },
+   {
+    "label": "probador oscuro",
+    "violations": []
+   },
+   {
+    "label": "marina oscuro",
+    "violations": []
+   },
+   {
+    "label": "estadistica oscuro",
+    "violations": []
+   },
+   {
+    "label": "menú «Más» oscuro",
+    "violations": []
+   },
+   {
+    "label": "Ayuda oscuro",
+    "violations": []
+   },
+   {
+    "label": "inicio del teléfono oscuro",
+    "violations": []
+   }
+  ],
+  "publicada": [
+   {
+    "label": "api claro",
+    "violations": []
+   },
+   {
+    "label": "vcf claro",
+    "violations": []
+   },
+   {
+    "label": "linea claro",
+    "violations": []
+   },
+   {
+    "label": "conversiones claro",
+    "violations": []
+   },
+   {
+    "label": "tanque claro",
+    "violations": []
+   },
+   {
+    "label": "agua-etanol claro",
+    "violations": []
+   },
+   {
+    "label": "medidor claro",
+    "violations": []
+   },
+   {
+    "label": "probador claro",
+    "violations": []
+   },
+   {
+    "label": "marina claro",
+    "violations": []
+   },
+   {
+    "label": "estadistica claro",
+    "violations": []
+   },
+   {
+    "label": "menú «Más» claro",
+    "violations": []
+   },
+   {
+    "label": "Ayuda claro",
+    "violations": []
+   },
+   {
+    "label": "inicio del teléfono claro",
+    "violations": []
+   },
+   {
+    "label": "api oscuro",
+    "violations": []
+   },
+   {
+    "label": "vcf oscuro",
+    "violations": []
+   },
+   {
+    "label": "linea oscuro",
+    "violations": []
+   },
+   {
+    "label": "conversiones oscuro",
+    "violations": []
+   },
+   {
+    "label": "tanque oscuro",
+    "violations": []
+   },
+   {
+    "label": "agua-etanol oscuro",
+    "violations": []
+   },
+   {
+    "label": "medidor oscuro",
+    "violations": []
+   },
+   {
+    "label": "probador oscuro",
+    "violations": []
+   },
+   {
+    "label": "marina oscuro",
+    "violations": []
+   },
+   {
+    "label": "estadistica oscuro",
+    "violations": []
+   },
+   {
+    "label": "menú «Más» oscuro",
+    "violations": []
+   },
+   {
+    "label": "Ayuda oscuro",
+    "violations": []
+   },
+   {
+    "label": "inicio del teléfono oscuro",
+    "violations": []
+   }
+  ]
+ },
+ "teclado": {
+  "compilada": {
+   "escritorio api": {
+    "paradas": 16,
+    "sinFoco": [],
+    "escondidos": []
+   },
+   "escritorio probador": {
+    "paradas": 16,
+    "sinFoco": [],
+    "escondidos": []
+   },
+   "teléfono inicio": {
+    "paradas": 12,
+    "sinFoco": [],
+    "escondidos": []
+   }
+  },
+  "publicada": {
+   "escritorio api": {
+    "paradas": 16,
+    "sinFoco": [],
+    "escondidos": []
+   },
+   "escritorio probador": {
+    "paradas": 16,
+    "sinFoco": [],
+    "escondidos": []
+   },
+   "teléfono inicio": {
+    "paradas": 12,
+    "sinFoco": [],
+    "escondidos": []
+   }
+  }
+ },
+ "reflujo": {
+  "compilada": [],
+  "publicada": []
+ },
+ "movimiento": {
+  "compilada": {
+   "carga": {
+    "moving": [],
+    "n": 0,
+    "rule": true
+   },
+   "abierta": {
+    "moving": [],
+    "n": 0,
+    "rule": true
+   }
+  },
+  "publicada": {
+   "carga": {
+    "moving": [],
+    "n": 0,
+    "rule": true
+   },
+   "abierta": {
+    "moving": [],
+    "n": 0,
+    "rule": true
+   }
+  }
+ }
+}
