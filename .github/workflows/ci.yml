@@ -43,6 +43,20 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Pruebas (ejemplos de las normas + app)
         run: cargo test --workspace
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      # Imágenes de «Compartir» (Android) con el código de la app, para revisarlas con las capturas.
+      - name: Imágenes de «Compartir»
+        run: |
+          COMPARTIR_FIXTURES="$PWD/dist/compartir-js" cargo test -q -p calculadora-api share_card
+          node tools/imagen_compartir.mjs dist/compartir-js dist/compartir
+          cp dist/compartir-js/*.txt dist/compartir/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: imagenes-compartir
+          path: dist/compartir
+          if-no-files-found: error
 
   web:
     name: Web (WASM)
@@ -263,6 +277,10 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: imagenes-compartir
+          path: dist/web/capturas
       # Al recargar, la app debe quedarse en la calculadora abierta y Atrás volver al inicio.
       - name: Prueba de recarga en Chrome (pantalla y datos)
         run: |
