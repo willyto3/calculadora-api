@@ -1,0 +1,3 @@
+Atrás cerró la ayuda y la app sigue abierta
+Atrás desde VCF volvió y la app sigue abierta
+Tocar las tarjetas «Próximamente» dejó la app abierta en el inicio
