@@ -2105,6 +2105,13 @@ fn ModuleScreen(
                                     }
                                 }
                                 p { class: "cite", "{modules::localize_cite(lang, &(spec.cite)(&f, lang))}" }
+                                if let Some(st) = (spec.steps)(&f, lang).filter(|s| !s.is_empty()) {
+                                    {
+                                        let cite = modules::localize_cite(lang, &(spec.cite)(&f, lang));
+                                        let tsv = steps::to_tsv(lang, VERSION, &cite, &spec.inputs(lang, &f), &st);
+                                        rsx! { StepsPanel { lang, meta: modules::pick(lang, &STEPS_META).to_string(), steps: st, tsv } }
+                                    }
+                                }
                             },
                             Err(modules::Problem::Missing(k)) => rsx! { p { class: "hint", "{modules::pick(lang, &MISSING)}: {spec.label(lang, k)}." } },
                             Err(modules::Problem::NotANumber(s)) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
@@ -2124,6 +2131,11 @@ const EMPTY: modules::T3 = [
     "Escreva os dados para ver o resultado.",
 ];
 const MISSING: modules::T3 = ["Falta", "Missing", "Falta"];
+const STEPS_META: modules::T3 = [
+    "Pasos con las secciones de la norma; los valores intermedios van sin redondear.",
+    "Steps with the standard's sections; intermediate values are unrounded.",
+    "Passos com as seções da norma; os valores intermediários vão sem arredondar.",
+];
 const RESULT: modules::T3 = ["Resultado", "Result", "Resultado"];
 const REPORTED: modules::T3 = ["Reportado", "Reported", "Reportado"];
 
@@ -4383,6 +4395,11 @@ mod tests {
             dom.rebuild_in_place();
             let html = dioxus_ssr::render(&dom);
             assert!(html.contains(want), "{screen:?} {lang:?}: falta «{want}»");
+            // Con resultado, la pantalla trae sus pasos y «Copiar pasos».
+            assert!(
+                html.contains(lang.tr().steps_summary),
+                "{screen:?} {lang:?}: faltan los pasos"
+            );
         }
     }
 

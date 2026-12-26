@@ -410,6 +410,11 @@ CPLp y WDzb. Modo `bpv`: los volúmenes aceptados (`volumenes`; `tipo=bi` suma i
 el rango (§9.4), si está dentro de 0,020 % y el BPV en in³, galones y barriles. El CTDW es dato
 (MPMS 11.2.3). Pruebas: ejemplos 1 y 2 de §13 en el núcleo y en la pantalla.
 
+Probador, Estadística y Medición marina muestran también los pasos del cálculo de cada modo, con
+sección, datos y resultado sin redondear, y «Copiar pasos»; las pruebas comprueban que cada paso
+redondeado da lo que imprime la norma (§13 de 12.2.4, §5.5.5.4 y B.1 de 13.3, Anexos A y F de
+17.9 y A.3.1 de 17.4).
+
 **Estadística** (`?pantalla=estadistica`): límites de control de los factores de medidor con API MPMS 13.2 (2018), Anexo C, e incertidumbre con API MPMS 13.3 (2017). Modos: `xmr` (gráfico XmR con los MF en orden, `mf`), `rango` (MF y rango de sus corridas, `mf`, `rr` y `n`), `corridas` (factores de prueba, un MF por renglón, `pruebas`), `tipoa` (valores repetidos, `valores`), `porrango` (rango `w` de `nv` valores, Anexo E) y `combinada` (`componentes`: c, u y grupo de correlación por renglón; `k`, 2 si falta). Pruebas: §5.5.5.4 ejemplos 1 a 3 y Anexo B.1 de 13.3 en la pantalla; el factor de Student de 13.2 en el núcleo; los límites de las Tablas C.4 a C.6 se comprobaron fuera del repositorio, porque salen de la Tabla 3 entera de la norma.
 
 **Medición marina** (`?pantalla=marina`): factor de experiencia del buque con API MPMS 17.9 (2019) y fórmula de cuña con API MPMS 17.4 (2016). Modos: `primario` (`viajes`: TCV del buque y de tierra por renglón; banda de ±0,30 % y al menos 5 viajes que califican), `alterno` (`relaciones` buque / tierra, prueba de Dixon al 90 % del Anexo F), `cuna` (`u`, `d`, `trim`, `lbp`, `s`, `l`, `tv` y `proa`; da F, el sondeo ajustado A, el largo de la cuña, A / 2 para la tabla y el volumen en cadena, §7) y `simple` (`trim`, `lbp`, `a` y `w`, fórmula C.3). Pruebas: Anexos A y F de 17.9 y A.3.1 y C.3 de 17.4 en la pantalla y en el núcleo. En A.3.1 el cálculo en cadena da 132,12 bbl; la norma imprime 131,98 con redondeos intermedios.
