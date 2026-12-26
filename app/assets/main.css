@@ -271,6 +271,7 @@ details[open] > summary { margin-bottom: var(--space-2); }
 .rb-toggle .chevron { transform: rotate(180deg); }
 .rb-toggle[aria-expanded="true"] .chevron { transform: none; }
 .rb-more { display: flex; padding-inline-end: var(--space-2); flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); margin: 0 0 var(--space-1); }
+.rb-more[hidden] { display: none; }
 .rb-more-label { font-size: 0.875rem; color: var(--muted); }
 .rb-more-value { font-size: 1.25rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
 .rb-text { display: flex; flex-direction: column; min-width: 0; max-width: 1088px; }
@@ -619,3 +620,7 @@ p.error {
 
 /* Medidor: las corridas de la prueba van en un área de texto de varias líneas. */
 textarea { padding: var(--space-2) var(--space-3); resize: vertical; }
+/* Aviso de un enlace con datos que no se usaron: se cierra con su botón. */
+.link-warn { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); }
+.link-warn p { margin: 0; }
+.warn-close { font: inherit; font-weight: 600; background: transparent; cursor: pointer; }

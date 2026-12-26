@@ -13,7 +13,7 @@ use crate::form::{parse_num, url_decode};
 use crate::i18n::{Lang, n};
 use crate::steps::Step;
 use api_core::calculator::TempUnit;
-use api_core::mpms11_1::PressureUnit;
+use api_core::mpms11_1::{OutOfRange, PressureUnit, RangeError};
 use api_core::mpms11_3_3::{self as e33, Ethanol, EthanolBase, EthanolGrade, EthanolInput};
 use api_core::mpms11_3_4::{self as e34, BlendFactors, Scenario4};
 use api_core::mpms11_4_1::{
@@ -95,6 +95,10 @@ pub enum FluidsProblem {
     Invalid,
     /// Valores negativos o fuera de sentido (presión negativa, % fuera de 0 a 100…).
     BadValues,
+    /// Presión tan alta que el factor de presión sale cero o negativo.
+    Pressure,
+    /// Agua fuera de 0 a 100 °C.
+    WaterTemperature,
 }
 
 /// Avisos de la mezcla, que no detienen el cálculo.
@@ -276,7 +280,10 @@ impl FluidsForm {
                 };
                 e33::ethanol(&input)
                     .map(FluidsResult::Ethanol)
-                    .map_err(|_| FluidsProblem::Invalid)
+                    .map_err(|e| match e {
+                        OutOfRange(RangeError::Pressure { .. }) => FluidsProblem::Pressure,
+                        _ => FluidsProblem::Invalid,
+                    })
             }
             "mezcla" => self.blend(t, tu, p, v).map(FluidsResult::Blend),
             _ => {
@@ -297,7 +304,12 @@ impl FluidsForm {
                 };
                 w41::water(&input)
                     .map(FluidsResult::Water)
-                    .map_err(|_| FluidsProblem::BadValues)
+                    .map_err(|e| match e {
+                        OutOfRange(RangeError::Temperature { .. }) => {
+                            FluidsProblem::WaterTemperature
+                        }
+                        _ => FluidsProblem::BadValues,
+                    })
             }
         }
     }
@@ -604,8 +616,62 @@ fn step(what: &str, section: &str, data: String, value: f64, digits: usize, unit
     }
 }
 
-/// Pasos del modo Agua.
+/// Los pasos se arman con las citas en español; en inglés y portugués se traducen las palabras
+/// de las citas (Ec., Tabla, Anexo, y, paso) y de los datos.
+fn localize(lang: Lang, mut v: Vec<Step>) -> Vec<Step> {
+    let (eq, table, annex, and, step, steps, to, eth) = match lang {
+        Lang::Es => return v,
+        Lang::En => (
+            "Eq.", "Table", "Annex", "and", "step", "steps", "to", "ethanol",
+        ),
+        Lang::Pt => (
+            "Eq.", "Tabela", "Anexo", "e", "passo", "passos", "a", "etanol",
+        ),
+    };
+    for s in &mut v {
+        s.section = s
+            .section
+            .replace("Ec. 4 a 6", &format!("{eq} 4 {to} 6"))
+            .replace("pasos 3 a 7", &format!("{steps} 3 {to} 7"))
+            .replace("Ec.", eq)
+            .replace("Tabla", table)
+            .replace("Anexo", annex)
+            .replace(" y ", &format!(" {and} "))
+            .replace("paso", step);
+        s.data = s
+            .data
+            .replace(
+                "ρ ajustada",
+                if lang == Lang::En {
+                    "adjusted ρ"
+                } else {
+                    "ρ ajustada"
+                },
+            )
+            .replace("α60 etanol", &format!("α60 {eth}"))
+            .replace("Fs etanol", &format!("Fs {eth}"));
+    }
+    v
+}
+
 pub fn water_steps(lang: Lang, f: &FluidsForm, r: &Water) -> Vec<Step> {
+    localize(lang, water_steps_raw(lang, f, r))
+}
+
+pub fn ctdw_steps(lang: Lang, f: &FluidsForm, r: &Ctdw) -> Vec<Step> {
+    localize(lang, ctdw_steps_raw(lang, f, r))
+}
+
+pub fn ethanol_steps(lang: Lang, f: &FluidsForm, r: &Ethanol) -> Vec<Step> {
+    localize(lang, ethanol_steps_raw(lang, f, r))
+}
+
+pub fn blend_steps(lang: Lang, f: &FluidsForm, r: &Blend) -> Vec<Step> {
+    localize(lang, blend_steps_raw(lang, f, r))
+}
+
+/// Pasos del modo Agua.
+fn water_steps_raw(lang: Lang, f: &FluidsForm, r: &Water) -> Vec<Step> {
     let c = texts(lang);
     let pu = pressure_label(&f.p_unit);
     let txt = |s: &str| {
@@ -696,7 +762,7 @@ pub fn water_steps(lang: Lang, f: &FluidsForm, r: &Water) -> Vec<Step> {
     ]
 }
 
-pub fn ctdw_steps(lang: Lang, f: &FluidsForm, r: &Ctdw) -> Vec<Step> {
+fn ctdw_steps_raw(lang: Lang, f: &FluidsForm, r: &Ctdw) -> Vec<Step> {
     let c = texts(lang);
     let tl = temp_label(&f.t_unit);
     vec![
@@ -727,7 +793,7 @@ pub fn ctdw_steps(lang: Lang, f: &FluidsForm, r: &Ctdw) -> Vec<Step> {
     ]
 }
 
-pub fn ethanol_steps(lang: Lang, f: &FluidsForm, r: &Ethanol) -> Vec<Step> {
+fn ethanol_steps_raw(lang: Lang, f: &FluidsForm, r: &Ethanol) -> Vec<Step> {
     let c = texts(lang);
     let grade = if f.grade == "95" {
         EthanolGrade::From95To99
@@ -787,7 +853,7 @@ pub fn ethanol_steps(lang: Lang, f: &FluidsForm, r: &Ethanol) -> Vec<Step> {
     ]
 }
 
-pub fn blend_steps(lang: Lang, f: &FluidsForm, r: &Blend) -> Vec<Step> {
+fn blend_steps_raw(lang: Lang, f: &FluidsForm, r: &Blend) -> Vec<Step> {
     let c = texts(lang);
     let mut s = Vec::new();
     let num = |x: f64, d: usize| n(lang, format!("{x:.d$}"));
@@ -1062,6 +1128,8 @@ pub struct FluidsTexts {
     pub missing: &'static str,
     pub bad_values: &'static str,
     pub invalid: &'static str,
+    pub too_much_pressure: &'static str,
+    pub water_temp: &'static str,
     pub w_temp: &'static str,
     pub w_bias: &'static str,
     pub w_prange: &'static str,
@@ -1170,6 +1238,8 @@ static ES: FluidsTexts = FluidsTexts {
     missing: "Falta",
     bad_values: "Revisa los datos: la presión, el volumen y las densidades no pueden ser negativos, y el % de etanol va de 0 a 100.",
     invalid: "La norma no define este caso: revisa la temperatura y las densidades.",
+    too_much_pressure: "Con esta presión el factor de presión sale cero o negativo: revisa la presión (el Anexo E de MPMS 11.3.3 llega a 15 MPa).",
+    water_temp: "El agua va de 0 a 100 °C: fuera de ahí no es líquida a presión atmosférica (MPMS 11.4.1, alcance en §5).",
     w_temp: "La ecuación de densidad del agua vale de 1 a 40 °C. Fuera de ese rango la norma recomienda IAPWS-95 (§5).",
     w_bias: "Por encima de unos 800 kPa, el CPL del agua empieza a desviarse frente a IAPWS (§6.4).",
     w_prange: "La corrección por presión del agua vale hasta 10 000 kPa manométricos (§5).",
@@ -1270,6 +1340,8 @@ static EN: FluidsTexts = FluidsTexts {
     missing: "Missing",
     bad_values: "Check the data: pressure, volume and densities cannot be negative, and ethanol % goes from 0 to 100.",
     invalid: "The standard does not define this case: check the temperature and densities.",
+    too_much_pressure: "At this pressure the pressure factor is zero or negative: check the pressure (MPMS 11.3.3 Annex E goes up to 15 MPa).",
+    water_temp: "Water goes from 0 to 100 °C: outside that it is not liquid at atmospheric pressure (MPMS 11.4.1, scope in §5).",
     w_temp: "The water density equation holds from 1 to 40 °C. Outside that range the standard recommends IAPWS-95 (§5).",
     w_bias: "Above about 800 kPa, the water CPL starts to drift from IAPWS (§6.4).",
     w_prange: "The water pressure correction holds up to 10 000 kPa gauge (§5).",
@@ -1370,6 +1442,8 @@ static PT: FluidsTexts = FluidsTexts {
     missing: "Falta",
     bad_values: "Revise os dados: a pressão, o volume e as densidades não podem ser negativos, e o % de etanol vai de 0 a 100.",
     invalid: "A norma não define este caso: revise a temperatura e as densidades.",
+    too_much_pressure: "Com esta pressão o fator de pressão sai zero ou negativo: revise a pressão (o Anexo E da MPMS 11.3.3 vai até 15 MPa).",
+    water_temp: "A água vai de 0 a 100 °C: fora disso não é líquida à pressão atmosférica (MPMS 11.4.1, alcance no §5).",
     w_temp: "A equação de densidade da água vale de 1 a 40 °C. Fora dessa faixa a norma recomenda IAPWS-95 (§5).",
     w_bias: "Acima de uns 800 kPa, o CPL da água começa a se desviar da IAPWS (§6.4).",
     w_prange: "A correção de pressão da água vale até 10 000 kPa manométricos (§5).",
@@ -1592,5 +1666,29 @@ mod tests {
         assert_eq!(f.compute(), Err(FluidsProblem::BadValues));
         let (_, p) = fluids_from_query("?modo=aceite&base=10C&t=abc");
         assert_eq!(p, vec!["modo", "base", "t"]);
+    }
+
+    /// Los pasos en inglés y portugués no llevan palabras en español en las citas ni en los datos.
+    #[test]
+    fn steps_have_no_spanish_words_in_english_or_portuguese() {
+        let (f, _) =
+            fluids_from_query("?modo=agua&base=60F&t=78&ut=F&p=284&up=psi&baro=13.696&v=100");
+        let Ok(FluidsResult::Water(r)) = f.compute() else {
+            panic!("sin resultado")
+        };
+        let (e, _) = fluids_from_query("?modo=etanol&base=60F&t=85&ut=F&p=1500&up=psi&v=10000");
+        let Ok(FluidsResult::Ethanol(er)) = e.compute() else {
+            panic!("sin resultado")
+        };
+        for lang in [Lang::En, Lang::Pt] {
+            let all = water_steps(lang, &f, &r)
+                .into_iter()
+                .chain(ethanol_steps(lang, &e, &er));
+            for st in all {
+                for w in [" y ", "Ec.", "Tabla", "paso"] {
+                    assert!(!st.section.contains(w), "{lang:?}: «{w}» en {}", st.section);
+                }
+            }
+        }
     }
 }

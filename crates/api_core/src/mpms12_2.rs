@@ -359,6 +359,24 @@ pub struct ProveResult {
     pub imf: f64,
     /// GSVp / ISVm a 4 decimales: el MF con el método de datos promedio (Ec. 23).
     pub mf: f64,
+    /// Cada valor antes de su propio redondeo (con los factores anteriores ya redondeados,
+    /// como manda la cadena de la Tabla 8).
+    pub raw: ProveRaw,
+}
+
+/// Valores sin redondear de una corrida, para la columna «Sin redondear».
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ProveRaw {
+    pub ctsp: f64,
+    pub cpsp: f64,
+    pub ctlp: f64,
+    pub cplp: f64,
+    pub gsvp: f64,
+    pub ivm: f64,
+    pub ctlm: f64,
+    pub cplm: f64,
+    pub isvm: f64,
+    pub imf: f64,
 }
 
 /// Siete cifras significativas, la mitad hacia arriba (volúmenes de prueba, Tabla 8).
@@ -380,6 +398,7 @@ pub fn cts(steel: &ProverSteel, tp: f64, td: Option<f64>, tb: f64) -> f64 {
 }
 
 /// CPSp (Ec. 6 y 7) sin redondear, con ID = OD − 2·WT y la presión base 0 manométrica.
+/// `prove_run` rechaza OD ≤ 2·WT (pared más gruesa que el tubo, p. ej. con OD y WT invertidos).
 pub fn cps(steel: &ProverSteel, pp: f64) -> f64 {
     if steel.no_pressure {
         return 1.0;
@@ -401,7 +420,9 @@ pub fn prove_run(input: &ProveInput) -> Result<ProveResult> {
     let prover = input.master.is_none();
     if input.nkf <= 0.0
         || r.pulses <= 0.0
-        || (prover && (r.bpv <= 0.0 || (!s.no_pressure && (s.e <= 0.0 || s.wt <= 0.0))))
+        || (prover
+            && (r.bpv <= 0.0
+                || (!s.no_pressure && (s.e <= 0.0 || s.wt <= 0.0 || s.od <= 2.0 * s.wt))))
     {
         return Err(OutOfRange(RangeError::InvalidReading));
     }
@@ -430,24 +451,39 @@ pub fn prove_run(input: &ProveInput) -> Result<ProveResult> {
     let lm = liquid(r.tm, r.pm)?;
     let (ctlp, cplp) = (f6(lp.ctl), f6(lp.cpl));
     let (ctlm, cplm) = (f6(lm.ctl), f6(lm.cpl));
-    let (ctsp, cpsp, gsvp) = match input.master {
+    let (ctsp_raw, cpsp_raw, gsvp_raw) = match input.master {
         Some(mm) => {
             if !(mm.pulses > 0.0 && mm.nkf > 0.0 && mm.mmf > 0.0) {
                 return Err(OutOfRange(RangeError::InvalidReading));
             }
             let ivmm = sig7(mm.pulses / mm.nkf);
             let mmf = round_half_up(mm.mmf, 1e-4);
-            (1.0, 1.0, sig7(ivmm * mmf * ctlp * cplp))
+            (1.0, 1.0, ivmm * mmf * ctlp * cplp)
         }
         None => {
-            let ctsp = f6(cts(s, r.tp, r.td, tb));
-            let cpsp = f6(cps(s, r.pp));
-            (ctsp, cpsp, sig7(r.bpv * ctsp * cpsp * ctlp * cplp))
+            let (a, b) = (cts(s, r.tp, r.td, tb), cps(s, r.pp));
+            (a, b, r.bpv * f6(a) * f6(b) * ctlp * cplp)
         }
     };
-    let ivm = sig7(r.pulses / input.nkf);
-    let isvm = sig7(ivm * ctlm * cplm);
+    let (ctsp, cpsp, gsvp) = (f6(ctsp_raw), f6(cpsp_raw), sig7(gsvp_raw));
+    let ivm_raw = r.pulses / input.nkf;
+    let ivm = sig7(ivm_raw);
+    let isvm_raw = ivm * ctlm * cplm;
+    let isvm = sig7(isvm_raw);
+    let raw = ProveRaw {
+        ctsp: ctsp_raw,
+        cpsp: cpsp_raw,
+        ctlp: lp.ctl,
+        cplp: lp.cpl,
+        gsvp: gsvp_raw,
+        ivm: ivm_raw,
+        ctlm: lm.ctl,
+        cplm: lm.cpl,
+        isvm: isvm_raw,
+        imf: gsvp / isvm,
+    };
     Ok(ProveResult {
+        raw,
         ctsp,
         cpsp,
         ctlp,

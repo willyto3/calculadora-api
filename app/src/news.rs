@@ -30,6 +30,16 @@ pub const SHOWN: usize = 5;
 
 pub const ITEMS: &[Item] = &[
     Item {
+        version: "0.10.4",
+        place: Where::Web,
+        screen: None,
+        text: [
+            "Mensajes más claros: cada error marca su campo, un dato que no se puede leer se distingue de uno vacío y casos sin sentido (agua fuera de 0 a 100 °C, etanol con una presión absurda, pared del probador más gruesa que el tubo) dan un error en lugar de un número. El Probador muestra el valor antes de redondear y la Densidad en línea pide la temperatura del medidor si solo escribes su presión.",
+            "Clearer messages: each error marks its field, unreadable text is told apart from an empty field, and cases that make no sense (water outside 0 to 100 °C, ethanol at an absurd pressure, a prover wall thicker than the pipe) give an error instead of a number. The Prover shows the value before rounding and In-line density asks for the meter temperature if you only enter its pressure.",
+            "Mensagens mais claras: cada erro marca o seu campo, um dado ilegível se distingue de um vazio e casos sem sentido (água fora de 0 a 100 °C, etanol com pressão absurda, parede do provador mais grossa que o tubo) dão erro em vez de um número. O Provador mostra o valor antes de arredondar e a Densidade em linha pede a temperatura do medidor se você só informar a pressão.",
+        ],
+    },
+    Item {
         version: "0.10.1",
         place: Where::Web,
         screen: Some(Screen::Marine),

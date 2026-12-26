@@ -187,6 +187,13 @@ fn finite(x: f64) -> Result<f64> {
 /// Densidad, CTL, CPL y CTPL del agua (§6.2 a §6.6).
 pub fn water(input: &WaterInput) -> Result<Water> {
     let t_c = temperature_c(finite(input.t)?, input.t_unit);
+    // Fuera de 0 a 100 °C el agua no es líquida a presión atmosférica y la Ec. 1 (pensada para
+    // 1 a 40 °C, §5) ya no describe nada: error, no solo el aviso de temperatura.
+    if !(0.0..=100.0).contains(&t_c) {
+        return Err(OutOfRange(RangeError::Temperature {
+            t_f: t_c * 1.8 + 32.0,
+        }));
+    }
     let unit = input.p_unit;
     let gauge = finite(input.p_gauge)?;
     let baro = match input.p_baro {

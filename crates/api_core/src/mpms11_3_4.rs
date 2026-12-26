@@ -20,7 +20,12 @@
 use crate::calculator::TempUnit;
 use crate::mpms11_1::{self as m, Group, OutOfRange, RangeError, Result};
 use crate::mpms11_3_3;
-use crate::mpms11_5::round_half_up;
+use crate::norm::Norm;
+
+/// Redondeo con la regla anotada para esta norma en [`Norm::rounding`] (la de 11.1).
+fn round_norm(x: f64, inc: f64) -> f64 {
+    Norm::Mpms11_3_4.round(x, inc)
+}
 
 /// Parámetros de la Ec. 6 (Tabla 1).
 pub const EXCESS_A: f64 = 8.624_574;
@@ -202,7 +207,7 @@ pub fn scenario4(
 
 /// CTPL redondeado a 5 decimales (§5.4 y MPMS 11.1 §11.1.5.4).
 pub fn ctpl_rounded(ctpl: f64) -> f64 {
-    round_half_up(ctpl, 1e-5)
+    round_norm(ctpl, 1e-5)
 }
 
 #[cfg(test)]

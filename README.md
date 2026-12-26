@@ -230,6 +230,9 @@ el programa de la skill. Ejemplo: `?tipo=api&valor=40&t=100&ut=F&grupo=crudo` mu
 | `escala` | °C de referencia de la escala del hidrómetro, si no es la de la base (D1298 §10.5, Ec. 10; solo con `d15` o `d20`) |
 | `sin-vidrio` | `0`. Con `1` la página avisa que Gravedad API es solo D1298 (hidrómetro de vidrio) y no calcula |
 
+Sin `ut`, la temperatura va en la unidad de la base de la densidad: °F con `api`, `dr` o `d60`
+y °C con `d15` o `d20` (la misma regla en Gravedad API y VCF).
+
 Los parámetros desconocidos se ignoran. Si alguno trae un valor que no sirve, la página lo nombra
 en un aviso y deja la lectura vacía en lugar de calcular otra cosa.
 

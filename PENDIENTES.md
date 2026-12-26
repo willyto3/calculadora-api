@@ -20,42 +20,13 @@ Estadística y Medición marina, solo en la web.
 
 ## Revisión de la 0.10.0: puntos bajos
 
-Encontrados por la revisión del 24 de diciembre; ninguno cambia un resultado de la norma.
+Encontrados por la revisión del 24 de diciembre; ninguno cambia un resultado de la norma. Los
+de código se cerraron en el PR 48; quedan estos.
 
-- [ ] Ligar cada error a su campo (aria-invalid y aria-describedby) y dar región viva a Conversiones.
-- [ ] Región viva corta con el resultado, en lugar de toda la columna.
-- [ ] Quitar el aviso de un enlace con problema cuando se corrige el dato.
-- [ ] Tipo A: el % con la media sin redondear y aviso con media cero.
-- [ ] Prueba del medidor: error si la pared es más gruesa que el tubo.
-- [ ] Quitar el signo del cero («-0,00») en Tanque y Conversiones.
-- [ ] Etanol con volumen 0: no culpar a la temperatura.
-- [ ] Repetibilidad del Medidor: IMF con 6 decimales.
-- [ ] Redondear el valor en los mensajes de rango.
-- [ ] Distinguir campo vacío de texto ilegible en Gravedad API, VCF y Densidad en línea.
-- [ ] Texto del aviso de `sin-vidrio=1`: la calculadora que nombra ya existe.
-- [ ] Pasos de Agua y etanol en inglés y portugués sin palabras en español.
-- [ ] Un solo nombre en inglés para Densidad en línea.
-- [ ] Tuteo parejo en Tanque.
-- [ ] Mensajes de Estadística y VEF propios de cada modo.
-- [ ] Ayuda de Android con su propio alcance (solo Gravedad API y VCF activas).
-- [ ] VCF: el valor que llega de Gravedad API, con el separador del idioma.
-- [ ] Densidad en línea: pedir la temperatura del medidor si solo hay presión.
-- [ ] Enlace a VCF sin `ut`: misma regla que Gravedad API.
-- [ ] Atributos ARIA del menú «Más» y de la barra del resultado.
 - [ ] Tanque a 320 px y textos largos de desplegables.
-- [ ] Temporizador de la barra del resultado por IntersectionObserver.
 - [ ] Prueba del emulador que compruebe el resultado y toque por texto.
-- [ ] Etanol y mezclas con el redondeo anotado para 11.3.3.
 - [ ] README, DESIGN, guía y decisiones al día con la 0.10.x (tablas y conteos).
 - [ ] Descripción de la web pública con las calculadoras nuevas.
-- [ ] Pasos del Medidor con factor compuesto: decir por qué el CPL es 1.
-- [ ] Etanol con presión enorme y Agua fuera de 0 a 100 °C: error en vez de solo aviso.
-- [ ] Aviso cuando una presión negativa se toma como 0.
-- [ ] Probador: la columna «Sin redondear» con el valor antes de redondear.
-- [ ] Texto de «menos de una parte por millón» en Conversiones.
-- [ ] Con un enlace y `ayuda=1`, «Volver» a la pantalla del enlace.
-- [ ] «Copiado» se borra cuando cambian los datos.
-- [ ] Título de la página según la calculadora.
 - [ ] Agua y etanol a 360 px: apilar en vez de achicar la letra.
 - [ ] Política de privacidad para la ficha de Play (página corta en la web).
 - [ ] Actualizar a mano el identificador de las acciones del CI cuando salga una versión nueva.
