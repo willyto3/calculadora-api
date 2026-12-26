@@ -1,0 +1,6 @@
+Atrás cerró la ayuda y la app sigue abierta
+Atrás desde VCF volvió y la app sigue abierta
+Tocar las tarjetas «Próximamente» dejó la app abierta en el inicio
+12-compartir-api: Compartir abrió el menú de compartir de Android
+13-compartir-vcf: Compartir abrió el menú de compartir de Android
+Después de Compartir la app sigue abierta
