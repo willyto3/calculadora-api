@@ -81,7 +81,8 @@ Conversiones.
 
 - Pruebas de los casos donde estaban los fallos de 13.2.
 - Política de contenido (CSP) y mensaje para quien no tiene JavaScript.
-- Revisión automática de dependencias (Dependabot y cargo-deny).
+- Revisión automática de dependencias (Dependabot y cargo-deny); Dependabot también propondría las versiones nuevas de las acciones fijadas.
+- Quitar `'unsafe-eval'` de la política de contenido de la web: reemplazar las llamadas a `document::eval` de `app/src/main.rs` por `web-sys`, porque Dioxus arma ese código con el constructor `Function`.
 - Teléfonos de 32 bits en el paquete de Play.
 - Web instalable y sin conexión (manifest y service worker).
 - Inglés para equipos en un idioma que la app no tiene.

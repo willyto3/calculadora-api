@@ -22,6 +22,10 @@ if ! grep -q 'enableOnBackInvokedCallback' "$manifest"; then
   sed -i '0,/<application/s#<application#<application android:enableOnBackInvokedCallback="false"#' "$manifest"
 fi
 grep -q 'android:enableOnBackInvokedCallback="false"' "$manifest"
+# La plantilla de dx declara el modo depurable en el manifiesto, y ese valor manda sobre el
+# tipo de compilación: se quita para que decida build.gradle (isDebuggable = false, abajo).
+sed -i 's# android:debuggable="[^"]*"##g' "$manifest"
+if grep -q 'android:debuggable' "$manifest"; then echo "no pude quitar debuggable del manifiesto"; exit 1; fi
 # Versión visible en Ajustes > Apps: versionName sale de Cargo.toml y versionCode
 # sube con cada corrida de CI (dx deja 1 fijo), para que Android instale encima.
 app_version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
@@ -40,27 +44,28 @@ assert m == 1, "no pude poner versionName"
 open(p, "w").write(s)
 PY
 echo "Versión $app_version (código $code)"
-# Firma fija para los APK de prueba: Android solo instala una versión encima de otra si
-# las dos llevan la misma firma. Con los secretos de la llave de subida se usa esa llave;
-# sin ellos, una llave de prueba que CI crea una vez y guarda en caché (ver ci.yml).
-ks=""
+# Firma de los APK: con los secretos de la llave de subida se usa esa llave (la misma firma
+# en todas las versiones, se instala una encima de otra). Sin ellos, una llave nueva de esta
+# corrida, que no se guarda en ningún lado: ese APK no se instala encima del anterior.
 if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
   ks="${RUNNER_TEMP:-/tmp}/upload-apk.jks"
   printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ks"
   echo "APK firmado con la llave de subida"
-elif [ -f "$HOME/.calc-debug/debug.jks" ]; then
-  ks="$HOME/.calc-debug/debug.jks"
-  ANDROID_KEYSTORE_PASSWORD=$(cat "$HOME/.calc-debug/pw")
+else
+  ks="${RUNNER_TEMP:-/tmp}/corrida-apk.jks"
+  rm -f "$ks"
+  ANDROID_KEYSTORE_PASSWORD=$(openssl rand -hex 16)
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::add-mask::$ANDROID_KEYSTORE_PASSWORD"; fi
   ANDROID_KEY_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
   ANDROID_KEY_ALIAS="prueba"
   export ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD ANDROID_KEY_ALIAS
-  echo "APK firmado con la llave de prueba guardada en caché"
-else
-  echo "APK firmado con la llave de depuración de esta corrida (cambia en cada compilación)"
+  keytool -genkeypair -keystore "$ks" -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+    -keypass "$ANDROID_KEY_PASSWORD" -alias prueba -keyalg RSA -keysize 2048 -validity 30 \
+    -dname "CN=Prueba, O=Calculadora API" > /dev/null
+  echo "APK firmado con una llave de esta corrida (no se instala encima de otro APK de prueba)"
 fi
-if [ -n "$ks" ]; then
-  python3 - "$gradle_file" "$ks" <<'PY'
-import sys
+python3 - "$gradle_file" "$ks" <<'PY'
+import re, sys
 p, ks = sys.argv[1], sys.argv[2]
 s = open(p).read()
 signing = f'''    signingConfigs {{
@@ -74,13 +79,40 @@ signing = f'''    signingConfigs {{
     buildTypes {{
         getByName("debug") {{
             signingConfig = signingConfigs.getByName("apk")
+            isDebuggable = false
+            isJniDebuggable = false
         }}'''
 assert s.count("    buildTypes {") == 1, "no encontré buildTypes"
 s = s.replace("    buildTypes {", signing, 1)
+# Si la plantilla de dx declara el modo depurable más abajo, ese valor ganaría: se apaga.
+s = re.sub(r'is(Jni)?Debuggable\s*=\s*true', lambda m: f'is{m.group(1) or ""}Debuggable = false', s)
 open(p, "w").write(s)
 PY
-fi
+# La biblioteca nativa de Rust sale de dx con información de depuración (el perfil release no
+# la quita porque el WASM la necesita); en el APK y el AAB va sin ella.
+strip_bin="${ANDROID_NDK_HOME:-}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+libs=$(find "$gradle_root/app/src/main/jniLibs" -name '*.so' 2>/dev/null || true)
+test -n "$libs" || { echo "no encontré las bibliotecas nativas en jniLibs"; exit 1; }
+test -x "$strip_bin" || { echo "falta llvm-strip del NDK"; exit 1; }
+for so in $libs; do
+  before=$(stat -c %s "$so"); "$strip_bin" --strip-debug "$so"; after=$(stat -c %s "$so")
+  echo "$(basename "$so"): $before -> $after bytes"
+done
 (cd "$gradle_root" && ./gradlew --no-daemon -q assembleDebug)
 rm -f "$out"/*.apk
 cp "$gradle_root"/app/build/outputs/apk/debug/*.apk "$out"/
 ls -la "$out"
+# Comprobaciones del APK armado: sin modo depurable y biblioteca sin secciones de depuración.
+apk=$(readlink -f "$(ls "$out"/*.apk | head -n 1)")
+aapt2=$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/aapt2 | sort -V | tail -n 1)
+if "$aapt2" dump xmltree --file AndroidManifest.xml "$apk" | grep -q 'debuggable.*=true'; then
+  echo "el APK quedó depurable"; exit 1
+fi
+readelf_bin="$(dirname "$strip_bin")/llvm-readelf"
+tmp=$(mktemp -d)
+(cd "$tmp" && unzip -q -o "$apk" 'lib/*')
+for so in $(find "$tmp/lib" -name '*.so'); do
+  if "$readelf_bin" -S "$so" | grep -q '\.debug_'; then echo "$(basename "$so") aún tiene depuración"; exit 1; fi
+done
+rm -rf "$tmp"
+echo "APK sin modo depurable y biblioteca sin información de depuración"

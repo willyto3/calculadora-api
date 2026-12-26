@@ -165,6 +165,8 @@ La llave de subida va en cuatro secretos del repositorio (Settings → Secrets a
 Actions): `ANDROID_KEYSTORE_BASE64` (el `.jks` en base64), `ANDROID_KEYSTORE_PASSWORD`,
 `ANDROID_KEY_ALIAS` y `ANDROID_KEY_PASSWORD`. Sin ellos, CI firma con una llave de prueba
 de un solo uso: el AAB sirve para comprobar que se arma, no para subirlo a Play.
+Los APK de prueba usan la misma regla: con la llave de subida, cada versión se instala encima de
+la anterior; sin ella, cada APK lleva una firma nueva y hay que desinstalar el anterior antes.
 
 ## Pantalla de carga (Android)
 
