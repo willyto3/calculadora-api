@@ -2858,7 +2858,8 @@ fn vcf_card(lang: Lang, v: &form::VcfResult, d: VcfShare) -> share::Card {
     ];
     if let Some(vb) = d.vol_base {
         rows.push((
-            format!("{} ({})", t.vol_base, d.base.label()),
+            // Sin unidad propia: la del volumen medido (la pantalla no la pide).
+            format!("{} ({}), {}", t.vol_base, d.base.label(), t.share_vol_same),
             n(lang, form::fmt_volume(vb)),
         ));
     }
@@ -2875,7 +2876,7 @@ fn vcf_card(lang: Lang, v: &form::VcfResult, d: VcfShare) -> share::Card {
     if let Some(vol) = d.vol {
         // Sin «(opcional)»: en la imagen el volumen ya está escrito.
         let label = t.vol_label.split(" (").next().unwrap_or(t.vol_label);
-        inputs.push((label.to_string(), vol));
+        inputs.push((format!("{label}, {}", t.share_vol_own), vol));
     }
     share::Card {
         lang: lang.code().to_string(),
@@ -4614,6 +4615,17 @@ mod tests {
         assert!(c.rows.iter().any(|(k, _)| k == "CTL"));
         assert!(vb.is_some() && c.rows.len() == 4, "{:?}", c.rows);
         assert!(c.inputs.iter().any(|(_, v)| v == "24,6 bar"));
+        // Los volúmenes dicen su unidad: la del volumen medido.
+        assert!(
+            c.rows
+                .iter()
+                .any(|(k, _)| k.ends_with("misma unidad que el volumen medido"))
+        );
+        assert!(
+            c.inputs
+                .iter()
+                .any(|(k, v)| v == "9885" && k.ends_with("en la unidad en que se midió"))
+        );
         fixture("vcf", &c);
     }
 
