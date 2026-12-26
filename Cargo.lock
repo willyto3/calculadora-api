@@ -402,8 +402,11 @@ name = "calculadora-api"
 version = "0.10.6"
 dependencies = [
  "api_core",
+ "base64 0.22.1",
  "dioxus",
  "dioxus-ssr",
+ "jni 0.21.1",
+ "ndk-context",
  "serde",
  "serde_json",
 ]
