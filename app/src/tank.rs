@@ -968,7 +968,7 @@ static ES: TankTexts = TankTexts {
     kind_vessel: "Buque",
     trim: "Corrección por trimado o escora, con su signo (opcional)",
     trim_short: "Trimado o escora",
-    trim_hint: "En volumen, de las tablas del buque. Déjela vacía si ya corrigió el nivel antes de entrar a la tabla (§9.3, Ec. 4).",
+    trim_hint: "En volumen, de las tablas del buque. Déjala vacía si ya corregiste el nivel antes de entrar a la tabla (§9.3, Ec. 4).",
     tov_trimmed: "TOV con trimado o escora",
     roof_ref: "Ajuste desde la °API de referencia",
     api_ref: "°API observada de referencia de la tabla",

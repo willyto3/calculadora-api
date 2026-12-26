@@ -67,6 +67,16 @@ pub struct Block {
     pub notes: Vec<String>,
 }
 
+impl Block {
+    /// Agrega una nota si se cumple la condición.
+    pub fn with_note_if(mut self, cond: bool, note: &str) -> Self {
+        if cond {
+            self.notes.push(note.to_string());
+        }
+        self
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Problem {
     /// Falta un dato: la clave del campo.

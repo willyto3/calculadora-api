@@ -8,8 +8,8 @@
 //! Las masas pueden ser en vacío (masa verdadera, la que recomienda la norma) o en aire
 //! (peso de báscula). Los volúmenes en barriles y galones son a 60 °F y usan la densidad a
 //! 60 °F (11.5.1 y 11.5.2); los metros cúbicos y litros son a 15 °C y usan la densidad a
-//! 15 °C (11.5.3). En vacío los dos caminos dan la misma masa; en aire difieren en menos de
-//! una parte por millón, porque cada parte de la norma corrige el empuje del aire con su
+//! 15 °C (11.5.3). En vacío los dos caminos dan la misma masa; en aire difieren muy poco, del
+//! orden de una parte por millón, porque cada parte de la norma corrige el empuje del aire con su
 //! propia densidad.
 //!
 //! El cálculo va sin redondear, como pide §5.2; solo el VCF sale redondeado a 5 decimales,
@@ -266,7 +266,8 @@ pub fn round_half_up(x: f64, inc: f64) -> f64 {
     let scale = 10f64.powi(decimals);
     // Corrige el error de representación (p. ej. 2.675 guardado como 2.67499999…).
     let y = (x.abs() * scale * 1e9).round() / 1e9;
-    ((y + 0.5).floor() / scale).copysign(x)
+    // `+ 0.0` quita el signo del cero (-0,001 a 2 decimales da 0,00 y no «-0,00»).
+    ((y + 0.5).floor() / scale).copysign(x) + 0.0
 }
 
 /// Formato con `sig` cifras significativas (para los factores: la norma los da con 10).

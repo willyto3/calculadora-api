@@ -252,20 +252,31 @@ const NOT_ENOUGH: [&str; 3] = [
     "Com menos de 5 viagens qualificadas não há VEF (§6.5).",
 ];
 
-fn err(lang: Lang, e: vef::VefError) -> Problem {
+/// Mensaje de error de VEF, según el modo: viajes (primario) o relaciones (alterno).
+fn err(lang: Lang, e: vef::VefError, alternate: bool) -> Problem {
     Problem::Bad(
         pick(
             lang,
-            match e {
-                vef::VefError::Count => &[
+            match (e, alternate) {
+                (vef::VefError::Count, false) => &[
                     "Hacen falta entre 1 y 20 viajes.",
                     "Between 1 and 20 voyages are needed.",
                     "São precisas entre 1 e 20 viagens.",
                 ],
-                vef::VefError::Value => &[
+                (vef::VefError::Count, true) => &[
+                    "Hacen falta entre 1 y 20 relaciones buque/tierra.",
+                    "Between 1 and 20 vessel/shore ratios are needed.",
+                    "São precisas entre 1 e 20 relações navio/terra.",
+                ],
+                (vef::VefError::Value, false) => &[
                     "Las cantidades deben ser mayores que cero.",
                     "Quantities must be greater than zero.",
                     "As quantidades devem ser maiores que zero.",
+                ],
+                (vef::VefError::Value, true) => &[
+                    "Las relaciones deben ser mayores que cero.",
+                    "Ratios must be greater than zero.",
+                    "As relações devem ser maiores que zero.",
                 ],
             },
         )
@@ -277,7 +288,7 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
     match f.get("modo") {
         "alterno" => {
             let x = numbers(f.get("relaciones"))?;
-            let a = vef::alternate(&x).map_err(|e| err(lang, e))?;
+            let a = vef::alternate(&x).map_err(|e| err(lang, e, true))?;
             let mut rows = Vec::new();
             for s in &a.steps {
                 rows.push(plain(
@@ -506,7 +517,7 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
                     shore: x[1],
                 })
                 .collect();
-            let p = vef::primary(&v).map_err(|e| err(lang, e))?;
+            let p = vef::primary(&v).map_err(|e| err(lang, e, false))?;
             let q = p.qualifies.iter().filter(|x| **x).count();
             let mut b = block(
                 lang,

@@ -109,6 +109,18 @@ async function corrupt() {
   console.log('Datos guardados dañados: la app abre con los valores iniciales');
 }
 
+// Enlace a una calculadora con ayuda=1: «Volver» (Atrás) cierra la ayuda y queda en esa
+// calculadora, no en Gravedad API.
+async function helpFromLink() {
+  await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 800, deviceScaleFactor: 1, mobile: false });
+  const base = url.replace(/\?.*$/, '');
+  await send('Page.navigate', { url: `${base}?pantalla=tanque&tov=1000&ayuda=1` });
+  await waitFor(`!!document.getElementById('ayuda-titulo')?.offsetParent`, 'la ayuda abre con el enlace');
+  await ev('history.back()');
+  await waitFor(`${title}.startsWith('Tanque')`, '«Volver» de la ayuda queda en Tanque');
+  console.log('Ayuda desde un enlace: «Volver» queda en la calculadora del enlace');
+}
+
 let failed = false;
 try {
   await send('Log.enable');
@@ -116,6 +128,7 @@ try {
   await check(412, 915);
   await check(1366, 800);
   await corrupt();
+  await helpFromLink();
   const meta = await ev(`document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || ''`);
   if (!meta) throw new Error('La página no tiene la política de contenido (CSP)');
   if (csp.length) throw new Error(`La política de contenido bloqueó algo:\n${csp.join('\n')}`);

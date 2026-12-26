@@ -219,10 +219,21 @@ fn bad(lang: Lang, t: [&'static str; 3]) -> Problem {
     Problem::Bad(pick(lang, &t).to_string())
 }
 
-const TWO: [&str; 3] = [
-    "Hacen falta al menos dos valores, todos con el mismo número de corridas.",
-    "At least two values are needed, all with the same number of runs.",
-    "São precisos pelo menos dois valores, todos com o mesmo número de corridas.",
+/// Mensajes de datos insuficientes, uno por modo.
+const TWO_TRIALS: [&str; 3] = [
+    "Hacen falta al menos dos pruebas, todas con el mismo número de corridas.",
+    "At least two provings are needed, all with the same number of runs.",
+    "São precisas pelo menos duas provas, todas com o mesmo número de corridas.",
+];
+const TWO_VALUES: [&str; 3] = [
+    "Hacen falta al menos dos valores repetidos.",
+    "At least two repeated values are needed.",
+    "São precisos pelo menos dois valores repetidos.",
+];
+const TWO_MF: [&str; 3] = [
+    "Hacen falta al menos dos factores de medidor.",
+    "At least two meter factors are needed.",
+    "São precisos pelo menos dois fatores do medidor.",
 ];
 
 fn limits_rows(lang: Lang, l: &c2::Limits) -> Vec<crate::conv::Row> {
@@ -317,55 +328,74 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
         }
         "corridas" => {
             let t = lines(f.get("pruebas"))?;
-            let l = c2::limits_from_trials(&t).ok_or_else(|| bad(lang, TWO))?;
+            let l = c2::limits_from_trials(&t).ok_or_else(|| bad(lang, TWO_TRIALS))?;
             Ok(vec![block(lang, &title, limits_rows(lang, &l))])
         }
         "tipoa" => {
             let v = numbers(f.get("valores"))?;
-            let a = c3::type_a(&v).ok_or_else(|| bad(lang, TWO))?;
+            let a = c3::type_a(&v).ok_or_else(|| bad(lang, TWO_VALUES))?;
             let u = c3::round(a.u, 1e-7);
-            Ok(vec![block(
-                lang,
-                &[
-                    "Incertidumbre Tipo A",
-                    "Type A uncertainty",
-                    "Incerteza Tipo A",
-                ],
-                vec![
-                    row(
-                        lang,
-                        pick(lang, &["Promedio", "Mean", "Média"]),
-                        r(a.mean, 1e-5),
-                        5,
-                        a.mean,
-                        8,
-                    ),
-                    row(
-                        lang,
-                        pick(
+            Ok(vec![
+                block(
+                    lang,
+                    &[
+                        "Incertidumbre Tipo A",
+                        "Type A uncertainty",
+                        "Incerteza Tipo A",
+                    ],
+                    vec![
+                        row(
                             lang,
-                            &[
-                                "Desviación estándar, s",
-                                "Standard deviation, s",
-                                "Desvio padrão, s",
-                            ],
+                            pick(lang, &["Promedio", "Mean", "Média"]),
+                            r(a.mean, 1e-5),
+                            5,
+                            a.mean,
+                            8,
                         ),
-                        r(a.s, 1e-6),
-                        6,
-                        a.s,
-                        9,
-                    ),
-                    row(lang, "u = s / √n", u, 7, a.u, 10),
-                    row(
+                        row(
+                            lang,
+                            pick(
+                                lang,
+                                &[
+                                    "Desviación estándar, s",
+                                    "Standard deviation, s",
+                                    "Desvio padrão, s",
+                                ],
+                            ),
+                            r(a.s, 1e-6),
+                            6,
+                            a.s,
+                            9,
+                        ),
+                        row(lang, "u = s / √n", u, 7, a.u, 10),
+                    ]
+                    .into_iter()
+                    // u (%) como en 13.3 §5.5.5.4: u y el promedio ya redondeados (el ejemplo 1 da
+                    // 0,0000927 × 100 / 0,97444 = 0,00951 %). Con promedio cero no hay porcentaje.
+                    .chain((r(a.mean, 1e-5) != 0.0).then(|| {
+                        row(
+                            lang,
+                            "u (%)",
+                            r(u * 100.0 / r(a.mean, 1e-5), 1e-5),
+                            5,
+                            a.u_rel * 100.0,
+                            8,
+                        )
+                    }))
+                    .collect(),
+                )
+                .with_note_if(
+                    r(a.mean, 1e-5) == 0.0,
+                    pick(
                         lang,
-                        "u (%)",
-                        r(u * 100.0 / r(a.mean, 1e-5), 1e-5),
-                        5,
-                        a.u_rel * 100.0,
-                        8,
+                        &[
+                            "Con promedio cero no hay incertidumbre en porcentaje.",
+                            "With a zero mean there is no percentage uncertainty.",
+                            "Com média zero não há incerteza em porcentagem.",
+                        ],
                     ),
-                ],
-            )])
+                ),
+            ])
         }
         "porrango" => {
             let w = need_nonneg(f, "w")?;
@@ -461,7 +491,7 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
         }
         _ => {
             let mfs = numbers(f.get("mf"))?;
-            let l = c2::limits_xmr(&mfs).ok_or_else(|| bad(lang, TWO))?;
+            let l = c2::limits_xmr(&mfs).ok_or_else(|| bad(lang, TWO_MF))?;
             Ok(vec![block(
                 lang,
                 &[
@@ -580,6 +610,16 @@ mod tests {
         let b = compute(&f, Lang::Es).unwrap();
         assert_eq!(get(&b, "U (k = 2)"), "0,0002");
         assert_eq!(sig(0.0996, 1), (0.1, 1));
+    }
+
+    /// Tipo A con promedio cero: sin «inf», con una nota.
+    #[test]
+    fn type_a_with_zero_mean_has_no_percentage() {
+        let (f, _) = SPEC.parse_query("?modo=tipoa&valores=-0.1%200.1%200");
+        let b = compute(&f, Lang::Es).unwrap();
+        assert!(b[0].rows.iter().all(|r| r.unit != "u (%)"));
+        assert!(b[0].rows.iter().all(|r| !r.rounded.contains("inf")));
+        assert_eq!(b[0].notes.len(), 1);
     }
 
     #[test]

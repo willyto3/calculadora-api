@@ -16,7 +16,12 @@
 
 use crate::calculator::TempUnit;
 use crate::mpms11_1::{self as m, Group, OutOfRange, PressureUnit, RangeError, Result};
-use crate::mpms11_5::round_half_up;
+use crate::norm::Norm;
+
+/// Redondeo con la regla anotada para esta norma en [`Norm::rounding`] (la de 11.1).
+fn round_norm(x: f64, inc: f64) -> f64 {
+    Norm::Mpms11_3_3.round(x, inc)
+}
 
 /// Coeficientes del Anexo E.2 en unidades USC: Fs en 10⁻⁵/psi con t en °F.
 pub const FS_USC: [f64; 3] = [0.562_134, 1.922_83e-3, 3.980_02e-6];
@@ -174,6 +179,15 @@ pub struct Ethanol {
     pub outside_annex_e: bool,
 }
 
+/// Cero o más (un volumen de 0 da 0).
+fn non_negative(x: Option<f64>) -> Result<Option<f64>> {
+    match x {
+        Some(v) if v.is_finite() && v >= 0.0 => Ok(Some(v)),
+        Some(_) => Err(OutOfRange(RangeError::InvalidReading)),
+        None => Ok(None),
+    }
+}
+
 fn positive(x: Option<f64>) -> Result<Option<f64>> {
     match x {
         Some(v) if v.is_finite() && v > 0.0 => Ok(Some(v)),
@@ -195,7 +209,11 @@ pub fn ethanol(input: &EthanolInput) -> Result<Ethanol> {
     let fs = fs(input.t, input.t_unit);
     let cpl_raw = cpl(input.t, input.t_unit, p_psig);
     let ctpl_raw = ctl_raw * cpl_raw;
-    let ctpl = round_half_up(ctpl_raw, 1e-5);
+    // Con una presión enorme el CPL deja de tener sentido (cero o negativo): no hay resultado.
+    if cpl_raw.is_nan() || cpl_raw <= 0.0 {
+        return Err(OutOfRange(RangeError::Pressure { p_psig }));
+    }
+    let ctpl = round_norm(ctpl_raw, 1e-5);
     let t_c = input.t_unit.to_c(input.t);
     let outside_annex_e = !(-40.0..=60.0).contains(&t_c) || p_psig * MPA_PER_PSI > 15.0;
     Ok(Ethanol {
@@ -204,12 +222,12 @@ pub fn ethanol(input: &EthanolInput) -> Result<Ethanol> {
             _ => input.grade.alpha60_c() / 1.8,
         },
         ctl_raw,
-        ctl: round_half_up(ctl_raw, 1e-5),
+        ctl: round_norm(ctl_raw, 1e-5),
         fs,
         cpl_raw,
         ctpl_raw,
         ctpl,
-        volume_base: positive(input.volume)?.map(|v| v * ctpl),
+        volume_base: non_negative(input.volume)?.map(|v| v * ctpl),
         density_tp: positive(input.density_base)?.map(|d| d * ctpl),
         density_base: positive(input.density_observed)?.map(|d| d / ctpl),
         outside_annex_e,
