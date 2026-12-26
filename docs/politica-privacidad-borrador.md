@@ -36,7 +36,8 @@ No pide permisos de ubicación, cámara, micrófono, contactos ni archivos.
 
 La web se publica en GitHub Pages. GitHub, como cualquier servidor, puede registrar datos
 técnicos de cada visita (por ejemplo la dirección IP) según su propia política de privacidad.
-La Calculadora API no añade nada a eso.
+La Calculadora API no añade nada a eso. Para que la web funcione sin conexión, tu navegador guarda una copia
+de sus archivos en tu equipo; la puedes borrar desde la configuración del navegador.
 
 ## Menores de edad
 

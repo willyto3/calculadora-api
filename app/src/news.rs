@@ -30,6 +30,16 @@ pub const SHOWN: usize = 5;
 
 pub const ITEMS: &[Item] = &[
     Item {
+        version: "0.10.6",
+        place: Where::Web,
+        screen: None,
+        text: [
+            "La web funciona sin conexión: después de abrirla una vez, abre aunque no haya internet. Con conexión siempre carga la última versión.",
+            "The web works offline: after opening it once, it opens even without internet. When online it always loads the latest version.",
+            "A web funciona sem conexão: depois de abri-la uma vez, abre mesmo sem internet. Com conexão sempre carrega a última versão.",
+        ],
+    },
+    Item {
         version: "0.10.5",
         place: Where::Web,
         screen: None,
