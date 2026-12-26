@@ -84,7 +84,7 @@ Conversiones.
 - Revisión automática de dependencias (Dependabot y cargo-deny); Dependabot también propondría las versiones nuevas de las acciones fijadas.
 - Quitar `'unsafe-eval'` de la política de contenido de la web: reemplazar las llamadas a `document::eval` de `app/src/main.rs` por `web-sys`, porque Dioxus arma ese código con el constructor `Function`.
 - Teléfonos de 32 bits en el paquete de Play.
-- Web instalable y sin conexión (manifest y service worker).
+- Web instalable (manifest e íconos). El uso sin conexión ya está (0.10.6).
 - Inglés para equipos en un idioma que la app no tiene.
 - Botones para limpiar y para copiar el enlace con los datos.
 - Medidor: vuelta a cero del contador.

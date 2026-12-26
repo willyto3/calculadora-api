@@ -58,6 +58,14 @@ Fuera de los límites de MPMS 11.1 (−50 a 150 °C, 0 a 1500 psig, rangos de de
   oscuro, respeta «reducir movimiento» y, si la app no arranca, muestra un aviso con «Volver a
   cargar». `tools/medir_carga.mjs` mide el tamaño y la carga con red lenta en CI.
 
+- **Sin conexión** (solo la web): un service worker (`app/web/sw.js`, preparado por
+  `tools/insertar_sin_conexion.py`) guarda una copia de la web en el equipo la primera vez. La
+  página se pide primero a la red, así con conexión siempre llega la versión publicada; sin
+  conexión se usa la copia. Cada versión tiene su copia, con la huella de los archivos, y al
+  activarse borra la anterior. El script que lo registra entra en la CSP por su huella. La
+  prueba de recarga de CI apaga el servidor, comprueba que la app abre y que una versión nueva
+  reemplaza la copia vieja.
+
 ### Supuestos y redondeo
 
 - Aritmética en `f64` (doble precisión) sin redondear intermedios. Solo el CTPL se redondea,
