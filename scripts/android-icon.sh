@@ -26,6 +26,14 @@ grep -q 'android:enableOnBackInvokedCallback="false"' "$manifest"
 # tipo de compilación: se quita para que decida build.gradle (isDebuggable = false, abajo).
 sed -i 's# android:debuggable="[^"]*"##g' "$manifest"
 if grep -q 'android:debuggable' "$manifest"; then echo "no pude quitar debuggable del manifiesto"; exit 1; fi
+# «Compartir»: la imagen del cálculo se entrega a otras apps con un FileProvider propio
+# (<paquete>.compartir), que solo da acceso de lectura a cacheDir/compartir y solo a la app
+# elegida en el menú de compartir. No pide permisos nuevos.
+if ! grep -q 'androidx.core.content.FileProvider' "$manifest"; then
+  sed -i 's#</application>#    <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.compartir" android:exported="false" android:grantUriPermissions="true">\n            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/compartir_rutas" />\n        </provider>\n    </application>#' "$manifest"
+fi
+grep -q 'android:authorities="${applicationId}.compartir"' "$manifest"
+test -f "$gradle_root/app/src/main/res/xml/compartir_rutas.xml"
 # Versión visible en Ajustes > Apps: versionName sale de Cargo.toml y versionCode
 # sube con cada corrida de CI (dx deja 1 fijo), para que Android instale encima.
 app_version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
@@ -44,6 +52,19 @@ assert m == 1, "no pude poner versionName"
 open(p, "w").write(s)
 PY
 echo "Versión $app_version (código $code)"
+# FileProvider viene en androidx.core; si la plantilla de dx no lo trae, se agrega.
+if ! grep -qE 'androidx\.(core|appcompat)' "$gradle_file"; then
+  python3 - "$gradle_file" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+assert s.count("dependencies {") == 1, "no encontré dependencies"
+s = s.replace("dependencies {", 'dependencies {\n    implementation("androidx.core:core:1.13.1")', 1)
+open(p, "w").write(s)
+PY
+  echo "Agregada androidx.core para el FileProvider"
+fi
+
 # Firma de los APK: con los secretos de la llave de subida se usa esa llave (la misma firma
 # en todas las versiones, se instala una encima de otra). Sin ellos, una llave nueva de esta
 # corrida, que no se guarda en ningún lado: ese APK no se instala encima del anterior.

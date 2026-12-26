@@ -90,6 +90,36 @@ adb shell input tap $card_conv; sleep 3
 adb exec-out screencap -p > "$out/11-conversiones-proximamente.png"
 if adb shell pidof "$pkg" > /dev/null; then echo "Tocar las tarjetas «Próximamente» dejó la app abierta en el inicio" >> "$out/notas.txt"
 else echo "Tocar una tarjeta «Próximamente» cerró la app" >> "$out/notas.txt"; fi
+# «Compartir» en Gravedad API: abre el menú de compartir de Android con la imagen. El botón se
+# busca en el árbol de accesibilidad de la WebView (uiautomator sí ve su texto).
+share_tap() { # nombre de la captura
+  adb shell uiautomator dump /sdcard/ui-compartir.xml > /dev/null 2>&1
+  adb pull /sdcard/ui-compartir.xml "$out/ui-compartir.xml" > /dev/null 2>&1
+  b=$(grep -o 'text="Compartir"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$out/ui-compartir.xml" | head -n 1 | sed 's/.*bounds="//')
+  if [ -z "$b" ]; then echo "$1: no encontré el botón Compartir" >> "$out/notas.txt"; return; fi
+  set -- "$1" $(echo "$b" | sed 's/\]\[/,/; s/[]["]//g' | tr ',' ' ')
+  x=$(( ($2 + $4) / 2 )); y=$(( ($3 + $5) / 2 ))
+  adb shell input tap "$x" "$y"; sleep 4
+  adb exec-out screencap -p > "$out/$1.png"
+  focus=$(adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -n 2 | tr '\n' ' ')
+  if echo "$focus" | grep -qiE 'chooser|resolver|intentresolver'; then
+    echo "$1: Compartir abrió el menú de compartir de Android" >> "$out/notas.txt"
+  else
+    echo "$1: Compartir no abrió el menú ($focus)" >> "$out/notas.txt"
+  fi
+  adb shell input keyevent KEYCODE_BACK; sleep 2
+}
+adb shell input tap $card_api; sleep 3
+adb shell input swipe 540 1600 540 600 600; sleep 2
+share_tap 12-compartir-api
+adb shell input keyevent KEYCODE_BACK; sleep 2
+adb shell input tap $card_vcf; sleep 3
+adb shell input swipe 540 1600 540 300 600; sleep 1
+adb shell input swipe 540 1600 540 300 600; sleep 2
+share_tap 13-compartir-vcf
+adb shell input keyevent KEYCODE_BACK; sleep 2
+if adb shell pidof "$pkg" > /dev/null; then echo "Después de Compartir la app sigue abierta" >> "$out/notas.txt"
+else echo "Compartir cerró la app" >> "$out/notas.txt"; fi
 # Teléfono en inglés: la app debe cambiar sola.
 adb shell cmd locale set-app-locales "$pkg" --locales en-US || true
 adb shell am force-stop "$pkg"

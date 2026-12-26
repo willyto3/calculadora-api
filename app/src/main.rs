@@ -12,6 +12,7 @@ mod meter;
 mod modules;
 mod news;
 mod prover;
+mod share;
 mod stats;
 mod steps;
 mod store;
@@ -863,6 +864,59 @@ fn observed_inputs(lang: Lang, f: &ObservedForm) -> Vec<(String, String)> {
     v
 }
 
+/// Tarjeta de «Compartir» de Gravedad API: lectura y datos, °API a 60 °F en grande, DR, densidad
+/// y VCF observado, y la norma con su tabla.
+fn api_card(
+    lang: Lang,
+    r: &BaseDensities,
+    inputs: &[(String, String)],
+    route: &str,
+    table: &str,
+) -> share::Card {
+    let t = lang.tr();
+    let mut rows = vec![
+        (t.dr60.to_string(), n(lang, form::fmt_dr(r.dr60))),
+        (
+            format!("{} 60 °F", t.density_at),
+            format!("{} kg/m³", n(lang, form::fmt_kgm3(r.rho60))),
+        ),
+        (
+            format!("{} 15 °C", t.density_at),
+            format!("{} kg/m³", n(lang, form::fmt_kgm3(r.rho15))),
+        ),
+        (
+            format!("{} {}", t.vcf_observed, r.base.label()),
+            n(lang, form::fmt_factor(r.vcf_observed_rounded)),
+        ),
+    ];
+    if r.base == Base::C20 {
+        rows.insert(
+            2,
+            (
+                format!("{} 20 °C", t.density_at),
+                format!("{} kg/m³", n(lang, form::fmt_kgm3(r.rho20))),
+            ),
+        );
+    }
+    let cite = if table.is_empty() {
+        route.to_string()
+    } else {
+        format!("{route} · {} {table}", t.table_word)
+    };
+    share::Card {
+        lang: lang.code().to_string(),
+        title: t.nav_api.to_string(),
+        main_label: t.results_title.to_string(),
+        main_value: n(lang, form::fmt_api(r.api60)),
+        main_unit: "°API @ 60 °F".into(),
+        rows,
+        data_title: t.share_data.to_string(),
+        inputs: inputs.to_vec(),
+        cite,
+        footer: format!("Black Dog Solutions · v{VERSION}"),
+    }
+}
+
 /// Resultados a condiciones base.
 #[component]
 fn BaseResults(
@@ -933,6 +987,10 @@ fn BaseResults(
             }
             // Llevar el resultado al VCF: después de los datos del resultado, no junto a la cifra
             // principal, porque no es lo más importante de la tarjeta.
+            // «Compartir» como imagen, solo en Android y en Gravedad API (con datos de entrada).
+            if android() && !inputs.is_empty() {
+                share::ShareButton { lang, card: api_card(lang, &r, &inputs, &route, &table) }
+            }
             if let Some(send) = on_send {
                 button {
                     r#type: "button",
@@ -2775,6 +2833,62 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
     }
 }
 
+/// Datos de VCF para la tarjeta de «Compartir», ya escritos.
+struct VcfShare {
+    density: String,
+    t: String,
+    p: String,
+    base: Base,
+    vol: Option<String>,
+    vol_base: Option<f64>,
+    cite: String,
+}
+
+/// Tarjeta de «Compartir» de VCF: CTPL en grande, CTL, CPL y volumen a la base si lo hay, los
+/// datos de entrada y la norma con su tabla.
+fn vcf_card(lang: Lang, v: &form::VcfResult, d: VcfShare) -> share::Card {
+    let t = lang.tr();
+    let mut rows = vec![
+        ("CTL".to_string(), n(lang, form::fmt_factor(v.vcf.ctl))),
+        ("CPL".to_string(), n(lang, form::fmt_factor(v.vcf.cpl))),
+        (
+            t.density_tp.to_string(),
+            format!("{} kg/m³", n(lang, form::fmt_kgm3(v.vcf.rho_tp))),
+        ),
+    ];
+    if let Some(vb) = d.vol_base {
+        rows.push((
+            format!("{} ({})", t.vol_base, d.base.label()),
+            n(lang, form::fmt_volume(vb)),
+        ));
+    }
+    let mut inputs = vec![
+        (t.base_value.to_string(), d.density),
+        (t.liquid_t.to_string(), d.t),
+        (t.pressure.to_string(), d.p),
+        (
+            t.group.to_string(),
+            i18n::group_label(lang, v.group).to_string(),
+        ),
+        (t.to_base.to_string(), d.base.label().to_string()),
+    ];
+    if let Some(vol) = d.vol {
+        inputs.push((t.vol_label.to_string(), vol));
+    }
+    share::Card {
+        lang: lang.code().to_string(),
+        title: t.nav_vcf.to_string(),
+        main_label: t.vcf_results_title.to_string(),
+        main_value: n(lang, form::fmt_factor(v.vcf.ctpl_rounded)),
+        main_unit: "CTPL (VCF)".into(),
+        rows,
+        data_title: t.share_data.to_string(),
+        inputs,
+        cite: d.cite,
+        footer: format!("Black Dog Solutions · v{VERSION}"),
+    }
+}
+
 /// Pantalla VCF: lleva a la base un volumen medido a t y P (MPMS 11.1-2004 §11.1.6.1,
 /// Tipo 1, y §11.1.7.1, Tipo 1M). Entra con una densidad base escrita (°API, densidad
 /// relativa o kg/m³ a 60 °F, 15 °C o 20 °C) o con el resultado de Gravedad API.
@@ -2993,6 +3107,23 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                                     p { class: "warn", "{t.not_converged}" }
                                 }
                                 p { class: "cite", "{t.calc}: {cite}, {t.subgroup_word} {i18n::subgroup_label(lang, v.vcf.subgroup)}. {t.vcf_rounding}" }
+                                if android() {
+                                    {
+                                        let tu = if f.t_unit == "C" { "°C" } else { "°F" };
+                                        let pu = match f.p_unit.as_str() { "psig" => "psig", "bar" => "bar", _ => "kPa" };
+                                        let vb = f.volume(&v.vcf).and_then(|x| x.ok());
+                                        let card = vcf_card(lang, &v, VcfShare {
+                                            density: format!("{} {}", n(lang, value.trim()), i18n::base_kind_label(lang, form::base_kind_from_key(&kind))),
+                                            t: format!("{} {tu}", n(lang, f.t.trim())),
+                                            p: format!("{} {pu}", n(lang, or_zero(&f.p))),
+                                            base: form::base_from_key(&f.base),
+                                            vol: (!f.vol.trim().is_empty()).then(|| n(lang, f.vol.trim())),
+                                            vol_base: vb,
+                                            cite: format!("API MPMS 11.1-2004, {cite}"),
+                                        });
+                                        rsx! { share::ShareButton { lang, card } }
+                                    }
+                                }
                                 {
                                     let vb = f.volume(&v.vcf).and_then(|x| x.ok());
                                     let st = steps::vcf_steps(lang, &f, &v, vb);
@@ -4413,5 +4544,104 @@ mod tests {
         }
         let empty = render(Lang::Es, "");
         assert!(empty.contains("Escribe el TOV, la densidad y la temperatura"));
+    }
+
+    /// «Compartir» de Gravedad API con el ejemplo de 33,2 °API a 77 °F (32,0 °API a 60 °F).
+    #[test]
+    fn share_card_of_api_gravity() {
+        let d = form::from_query("?tipo=api&valor=33.2&t=77&ut=F").unwrap();
+        let r = d.form.compute().unwrap();
+        let inputs = observed_inputs(Lang::Es, &d.form);
+        let c = api_card(
+            Lang::Es,
+            &r,
+            &inputs,
+            "D1298-24 §10.4 + MPMS 11.1-2004 §11.1.6.2",
+            "5A",
+        );
+        assert_eq!(c.main_value, "32,0");
+        assert_eq!(c.main_unit, "°API @ 60 °F");
+        assert_eq!(c.title, "Gravedad API");
+        assert!(c.rows.iter().any(|(_, v)| v == "0,8657"), "{:?}", c.rows);
+        assert!(c.inputs.iter().any(|(_, v)| v == "33,2 °API"));
+        assert!(c.cite.ends_with("Tabla 5A"), "{}", c.cite);
+        assert!(
+            c.caption()
+                .starts_with("Gravedad API: 32,0 °API @ 60 °F · D1298-24")
+        );
+        let en = api_card(
+            Lang::En,
+            &r,
+            &observed_inputs(Lang::En, &d.form),
+            "D1298",
+            "5A",
+        );
+        assert_eq!(en.main_value, "32.0");
+        assert_eq!(en.lang, "en");
+        fixture("api", &c);
+    }
+
+    /// «Compartir» de VCF con §11.1.7.1 ej. 1 (densidad a 15 °C, −32,8 °C, 24,6 bar y volumen).
+    #[test]
+    fn share_card_of_vcf() {
+        let d = form::vcf_from_query(
+            "?d15=772.3&t=-32.8&ut=C&p=24.6&up=bar&grupo=crudo&base=15C&v=9885",
+        );
+        assert!(d.problems.is_empty(), "{:?}", d.problems);
+        let f = d.form;
+        let v = f.compute(None).unwrap();
+        let vb = f.volume(&v.vcf).and_then(|x| x.ok());
+        let c = vcf_card(
+            Lang::Es,
+            &v,
+            VcfShare {
+                density: "772,3 kg/m³ a 15 °C".into(),
+                t: "-32,8 °C".into(),
+                p: "24,6 bar".into(),
+                base: Base::C15,
+                vol: Some("9885".into()),
+                vol_base: vb,
+                cite: "API MPMS 11.1-2004, §11.1.7.1 (tipo 1M)".into(),
+            },
+        );
+        assert_eq!(
+            c.main_value,
+            n(Lang::Es, form::fmt_factor(v.vcf.ctpl_rounded))
+        );
+        assert_eq!(c.main_unit, "CTPL (VCF)");
+        assert!(c.rows.iter().any(|(k, _)| k == "CTL"));
+        assert!(vb.is_some() && c.rows.len() == 4, "{:?}", c.rows);
+        assert!(c.inputs.iter().any(|(_, v)| v == "24,6 bar"));
+        fixture("vcf", &c);
+    }
+
+    /// El botón «Compartir» sale solo en la app de Android.
+    #[test]
+    fn share_button_only_on_android() {
+        #[component]
+        fn R(lang: Lang) -> Element {
+            let d = form::from_query("?tipo=api&valor=33.2&t=77&ut=F").unwrap();
+            let r = d.form.compute().unwrap();
+            let inputs = observed_inputs(lang, &d.form);
+            rsx! { BaseResults { r, lang, inputs, table: "5A".to_string() } }
+        }
+        for android_app in [false, true] {
+            ANDROID_TEST.with(|c| c.set(android_app));
+            let mut dom = VirtualDom::new_with_props(R, RProps { lang: Lang::Es });
+            dom.rebuild_in_place();
+            let html = dioxus_ssr::render(&dom);
+            assert_eq!(html.contains("share-btn"), android_app);
+        }
+        ANDROID_TEST.with(|c| c.set(false));
+    }
+
+    /// Con `COMPARTIR_FIXTURES`, deja el código que dibuja cada imagen para que CI la genere en
+    /// Chrome (tools/imagen_compartir.mjs) y quede con las capturas.
+    fn fixture(name: &str, c: &share::Card) {
+        if let Ok(dir) = std::env::var("COMPARTIR_FIXTURES") {
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(format!("{dir}/{name}.js"), share::js(c)).unwrap();
+            std::fs::write(format!("{dir}/{name}.txt"), c.caption()).unwrap();
+        }
     }
 }

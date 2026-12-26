@@ -49,6 +49,15 @@ impl Lang {
         }
     }
 
+    /// Código del idioma para el navegador («es», «en», «pt»).
+    pub fn code(self) -> &'static str {
+        match self {
+            Lang::Es => "es",
+            Lang::En => "en",
+            Lang::Pt => "pt",
+        }
+    }
+
     pub fn tr(self) -> &'static Tr {
         match self {
             Lang::Es => &ES,
@@ -182,6 +191,10 @@ pub struct Tr {
     pub copy_steps: &'static str,
     pub copied: &'static str,
     pub copy_failed: &'static str,
+    pub share: &'static str,
+    pub share_title: &'static str,
+    pub share_data: &'static str,
+    pub share_failed: &'static str,
     pub vcf_steps_meta: &'static str,
     pub steps_note: &'static str,
     pub at_meter_prefix: &'static str,
@@ -403,6 +416,10 @@ pub static ES: Tr = Tr {
     copy_steps: "Copiar pasos",
     copied: "Copiado: pégalo en Excel o en un informe",
     copy_failed: "No se pudo copiar en este navegador",
+    share: "Compartir",
+    share_title: "Compartir el cálculo",
+    share_data: "Datos",
+    share_failed: "No se pudo abrir el menú de compartir.",
     vcf_steps_meta: "De la densidad base a t y P",
     steps_note: "Cada paso dice qué se calcula, dónde está en la norma, con qué datos y su resultado sin redondear. Las ecuaciones están en la sección citada.",
     at_meter_prefix: "En el medidor:",
@@ -571,6 +588,10 @@ pub static EN: Tr = Tr {
     copy_steps: "Copy steps",
     copied: "Copied: paste it into Excel or a report",
     copy_failed: "Could not copy in this browser",
+    share: "Share",
+    share_title: "Share the calculation",
+    share_data: "Inputs",
+    share_failed: "Could not open the share menu.",
     vcf_steps_meta: "From base density to t and P",
     steps_note: "Each step says what is calculated, where it is in the standard, with which data, and its unrounded result. The equations are in the cited section.",
     at_meter_prefix: "At the meter:",
@@ -739,6 +760,10 @@ pub static PT: Tr = Tr {
     copy_steps: "Copiar passos",
     copied: "Copiado: cole no Excel ou num relatório",
     copy_failed: "Não foi possível copiar neste navegador",
+    share: "Compartilhar",
+    share_title: "Compartilhar o cálculo",
+    share_data: "Dados",
+    share_failed: "Não foi possível abrir o menu de compartilhar.",
     vcf_steps_meta: "Da densidade base a t e P",
     steps_note: "Cada passo diz o que se calcula, onde está na norma, com quais dados e seu resultado sem arredondar. As equações estão na seção citada.",
     at_meter_prefix: "No medidor:",
