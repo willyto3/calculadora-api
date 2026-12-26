@@ -30,6 +30,16 @@ pub const SHOWN: usize = 5;
 
 pub const ITEMS: &[Item] = &[
     Item {
+        version: "0.10.3",
+        place: Where::Android,
+        screen: None,
+        text: [
+            "Compartir en Gravedad API y VCF: el botón arma una imagen con los datos, el resultado, la norma y la fecha, y abre el menú de compartir del teléfono, por ejemplo para WhatsApp.",
+            "Share in API Gravity and VCF: the button makes an image with the inputs, the result, the standard and the date, and opens the phone's share menu, for example for WhatsApp.",
+            "Compartilhar em Gravidade API e VCF: o botão monta uma imagem com os dados, o resultado, a norma e a data, e abre o menu de compartilhar do telefone, por exemplo para o WhatsApp.",
+        ],
+    },
+    Item {
         version: "0.10.1",
         place: Where::Web,
         screen: Some(Screen::Marine),
