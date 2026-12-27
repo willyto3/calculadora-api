@@ -192,7 +192,7 @@ pub fn mass(x: &Reading, t: &Tank) -> Option<Mass> {
     let head = area * l.head;
     let heel = (t.heel - t.water) * l.density;
     let mass = head + heel - t.roof;
-    (mass > 0.0).then(|| Mass {
+    (mass > 0.0).then_some(Mass {
         area,
         head,
         heel,
