@@ -636,3 +636,14 @@ textarea { padding: var(--space-2) var(--space-3); resize: vertical; }
 .link-warn { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); }
 .link-warn p { margin: 0; }
 .warn-close { font: inherit; font-weight: 600; background: transparent; cursor: pointer; }
+
+/* Pantallas por datos: los números cortos van de a dos por renglón, con los campos alineados
+   abajo aunque un rótulo ocupe dos líneas. En tarjetas muy angostas (o con letra grande) van de
+   a uno. */
+.mod-fields { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--space-3); }
+.mod-fields > label { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
+@container (min-width: 19em) {
+  .mod-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mod-fields > * { grid-column: 1 / -1; }
+  .mod-fields > .half { grid-column: auto; }
+}

@@ -16,6 +16,7 @@ mod share;
 mod stats;
 mod steps;
 mod store;
+mod strapping;
 mod tank;
 
 use api_core::Group;
@@ -54,6 +55,7 @@ const METER_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill
 const PROVER_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h14a4 4 0 0 1 0 8H3"/><path d="M3 5v16"/><path d="M8 13h6"/></svg>"#;
 const MARINE_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15h18l-2 4H5z"/><path d="M6 15V9h8l3 6"/><path d="M9 9V5"/><path d="M2 21c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1 2-1 4-1"/></svg>"#;
 const STATS_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/><path d="M7 7h12" stroke-dasharray="2 2"/></svg>"#;
+const STRAPPING_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5v13c0 1.7 3.1 3 7 3s7-1.3 7-3V5"/><ellipse cx="12" cy="5" rx="7" ry="2.5"/><path d="M2 12c0 2 4.5 3.5 10 3.5S22 14 22 12"/><path d="M8 14.9v2"/><path d="M12 15.5v2"/><path d="M16 14.9v2"/></svg>"#;
 const HOME_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>"#;
 const LINE_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4"/><path d="M17 12h4"/><circle cx="12" cy="12" r="5"/><path d="M12 12l2.5-2.5"/></svg>"#;
 /// Íconos del tema: pantalla (según el dispositivo), sol (claro) y luna (oscuro).
@@ -2120,9 +2122,10 @@ fn ModuleScreen(
                 section { class: "card",
                     h2 { id: "pantalla-titulo", tabindex: "-1", "{modules::pick(lang, &spec.title)}" }
                     p { class: "hint", "{modules::pick(lang, &spec.intro)}" }
+                    div { class: "mod-fields",
                     for x in fields {
-                        label {
-                            "{modules::pick(lang, &x.label)}"
+                        label { class: if x.half { "half" } else { "" },
+                            span { "{modules::pick(lang, &x.label)}" }
                             match x.kind {
                                 modules::Kind::Choice(opts) => rsx! {
                                     select {
@@ -2144,6 +2147,7 @@ fn ModuleScreen(
                         if let Some(h) = x.hint {
                             p { class: "hint", "{modules::pick(lang, &h)}" }
                         }
+                    }
                     }
                 }
             }
@@ -3356,6 +3360,7 @@ fn screen_icon(s: Screen) -> &'static str {
         Screen::Prover => PROVER_ICON,
         Screen::Marine => MARINE_ICON,
         Screen::Stats => STATS_ICON,
+        Screen::Strapping => STRAPPING_ICON,
     }
 }
 
@@ -3373,6 +3378,7 @@ fn screen_name(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Prover => t.nav_prover,
         Screen::Marine => t.nav_marine,
         Screen::Stats => t.nav_stats,
+        Screen::Strapping => t.nav_strapping,
     }
 }
 
@@ -3388,6 +3394,7 @@ fn screen_norm(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Prover => "API MPMS 12.2.4",
         Screen::Stats => "API MPMS 13.2 · 13.3",
         Screen::Marine => "API MPMS 17.9 · 17.4",
+        Screen::Strapping => "API MPMS 2.2A",
     }
 }
 
@@ -3405,6 +3412,7 @@ fn screen_desc(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Prover => t.home_prover,
         Screen::Marine => t.home_marine,
         Screen::Stats => t.home_stats,
+        Screen::Strapping => t.home_strapping,
     }
 }
 

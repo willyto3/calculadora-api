@@ -33,6 +33,8 @@ const fn f(
         optional,
         hint,
         modes,
+        when: None,
+        half: false,
     }
 }
 

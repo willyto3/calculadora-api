@@ -23,7 +23,9 @@ Después, según el plan de una sola app, cálculos de cantidades y medición:
   y etanol).
 - Hechos también: **MPMS 12.2.4** (Probador), **13.2 y 13.3** (Estadística) y **17.9 y 17.4**
   (Medición marina), en 0.10.0.
-- **MPMS 18.2, 23.1, 16.2 y 2.2A**, de uso más específico.
+- Hecho también: **MPMS 2.2A** (Aforo de tanques), en 0.11.0. Queda como idea armar la tabla de
+  aforo completa (fondo, desplazadores y techo) y aceptar datos en unidades SI.
+- **MPMS 18.2, 23.1 y 16.2**, de uso más específico.
 - **MPMS 19.1** (pérdidas) al final: necesita las tablas de propiedades de 19.4.
 - **ASTM D3230 e ISO 13528** · **decisión pendiente**: no son normas API; decidir si entran.
 

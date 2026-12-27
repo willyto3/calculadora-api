@@ -9,6 +9,8 @@
 //!   cifras significativas; eso lo hace la interfaz.
 //! - MPMS 11.3.3 y 11.3.4 dan los decimales del reporte (Tabla 1 de 11.3.3) sin decir cómo
 //!   redondear una mitad: se toma la de 11.1, de la que son aplicaciones especiales (supuesto).
+//! - MPMS 2.2A pide siete cifras (§19.1) y años enteros (A.2.6) sin decir cómo redondear una
+//!   mitad: sube (supuesto).
 //!
 //! Las funciones de redondeo de cada módulo siguen existiendo; [`Norm::round`] es la puerta
 //! única que dice cuál aplica, y da exactamente los mismos números.
@@ -20,6 +22,7 @@ use std::fmt;
 /// Norma, con la edición que implementa el núcleo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Norm {
+    Mpms2_2A,
     D1298,
     D4052,
     Mpms11_1,
@@ -56,7 +59,8 @@ impl Rounding {
 }
 
 impl Norm {
-    pub const ALL: [Norm; 14] = [
+    pub const ALL: [Norm; 15] = [
+        Norm::Mpms2_2A,
         Norm::D1298,
         Norm::D4052,
         Norm::Mpms11_1,
@@ -76,6 +80,7 @@ impl Norm {
     /// Nombre con la edición, como se cita en la app.
     pub fn name(self) -> &'static str {
         match self {
+            Norm::Mpms2_2A => "API MPMS 2.2A (2019)",
             Norm::D1298 => "ASTM D1298-24",
             Norm::D4052 => "ASTM D4052-18a",
             Norm::Mpms11_1 => "API MPMS 11.1-2004",
@@ -96,7 +101,8 @@ impl Norm {
     /// Regla de redondeo de la norma (ver el encabezado del módulo).
     pub fn rounding(self) -> Rounding {
         match self {
-            Norm::Mpms11_4_1
+            Norm::Mpms2_2A
+            | Norm::Mpms11_4_1
             | Norm::Mpms11_5
             | Norm::Mpms12_1_1
             | Norm::Mpms12_2
