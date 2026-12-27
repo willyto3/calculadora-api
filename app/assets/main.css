@@ -640,7 +640,8 @@ textarea { padding: var(--space-2) var(--space-3); resize: vertical; }
 /* Pantallas por datos: los números cortos van de a dos por renglón, con los campos alineados
    abajo aunque un rótulo ocupe dos líneas. En tarjetas muy angostas (o con letra grande) van de
    a uno. */
-.mod-fields { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--space-3); }
+.mod-fields { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--space-3); margin-top: var(--space-3); }
+.mod-fields > .hint { margin: 0 0 var(--space-4); }
 .mod-fields > label { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
 @container (min-width: 19em) {
   .mod-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
