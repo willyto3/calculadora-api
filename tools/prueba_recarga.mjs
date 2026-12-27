@@ -3,6 +3,7 @@
 // un dato guardado dañado no impide abrir la app, y que la política de contenido (CSP) de la página
 // no bloquea nada de la app. Con SIN_CONEXION=<carpeta de la web> prueba además la copia sin
 // conexión: la app abre con el servidor apagado y una versión nueva reemplaza la copia vieja.
+// Revisa también que la web se pueda instalar y que sin JavaScript se vea un aviso.
 // Uso: node tools/prueba_recarga.mjs [url], con la web servida (por omisión en el puerto 8080).
 import { spawn } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -158,6 +159,38 @@ async function offline(dir) {
   }
 }
 
+// Web instalable: el manifiesto se lee sin errores y Chrome no pone ningún impedimento para
+// instalarla (íconos, service worker, alcance).
+async function installable() {
+  await send('Emulation.setDeviceMetricsOverride', { width: 412, height: 915, deviceScaleFactor: 1, mobile: true });
+  await send('Page.navigate', { url });
+  await waitFor('!!navigator.serviceWorker.controller', 'el service worker controla la página', 30000);
+  const m = (await send('Page.getAppManifest')).result || {};
+  if (!m.url || !m.data) throw new Error('La página no enlaza el manifiesto');
+  if (m.errors?.length) throw new Error(`Errores del manifiesto: ${JSON.stringify(m.errors)}`);
+  const i = (await send('Page.getInstallabilityErrors')).result || {};
+  const errs = (i.installabilityErrors || []).map((e) => e.errorId);
+  if (errs.length) throw new Error(`No se puede instalar: ${errs.join(', ')}`);
+  console.log('Web instalable: manifiesto sin errores y sin impedimentos de Chrome');
+}
+
+// Sin JavaScript: se ve el aviso en los tres idiomas en lugar del skeleton.
+async function noScript() {
+  await send('Emulation.setScriptExecutionDisabled', { value: true });
+  try {
+    await send('Page.navigate', { url: url + '?sinjs=1' });
+    await sleep(2000);
+    const r = await ev(`(() => { const t = document.body.innerText;
+      const sk = document.querySelector('#carga .sk-app');
+      return t.includes('necesita JavaScript') && t.includes('needs JavaScript') && t.includes('precisa de JavaScript')
+        && !!sk && getComputedStyle(sk).display === 'none'; })()`);
+    if (!r) throw new Error('Sin JavaScript no se ve el aviso, o sigue el skeleton');
+    console.log('Sin JavaScript: se ve el aviso en los tres idiomas');
+  } finally {
+    await send('Emulation.setScriptExecutionDisabled', { value: false });
+  }
+}
+
 let failed = false;
 try {
   await send('Log.enable');
@@ -166,6 +199,8 @@ try {
   await check(1366, 800);
   await corrupt();
   await helpFromLink();
+  await installable();
+  await noScript();
   if (process.env.SIN_CONEXION) await offline(process.env.SIN_CONEXION);
   const meta = await ev(`document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || ''`);
   if (!meta) throw new Error('La página no tiene la política de contenido (CSP)');

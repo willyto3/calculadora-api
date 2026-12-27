@@ -881,6 +881,15 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                     p { class: "hint", "{t.scale_hint}" }
                 }
             }
+            FormTools {
+                lang,
+                query: f.to_query(),
+                clear_query: f.cleared().to_query(),
+                on_clear: move |_| {
+                    let c = obs.read().cleared();
+                    obs.set(c);
+                },
+            }
         }
     }
 }
@@ -1475,6 +1484,15 @@ fn ConvScreen(conv: Signal<conv::ConvForm>, lang: Lang) -> Element {
                 }
             }
         }
+        FormTools {
+            lang,
+            query: conv.read().to_query(),
+            clear_query: conv.read().cleared().to_query(),
+            on_clear: move |_| {
+                let c = conv.read().cleared();
+                conv.set(c);
+            },
+        }
     }
 }
 
@@ -1688,6 +1706,15 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                         label { "{c.tons}"
                             {pick(f.tons.clone(), vec![("lt", "LT".into()), ("mt", "MT".into()), ("st", "ST".into())], |w, v| w.tons = v)}
                         }
+                    }
+                    FormTools {
+                        lang,
+                        query: tank.read().to_query(),
+                        clear_query: tank.read().cleared().to_query(),
+                        on_clear: move |_| {
+                            let c = tank.read().cleared();
+                            tank.set(c);
+                        },
                     }
                 }
             }
@@ -2055,6 +2082,15 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                         Some(Err(_)) => rsx! { p { class: "error", "{c.bad_values}" } },
                     }
                     }
+                    FormTools {
+                        lang,
+                        query: meter.read().to_query(),
+                        clear_query: meter.read().cleared().to_query(),
+                        on_clear: move |_| {
+                            let c = meter.read().cleared();
+                            meter.set(c);
+                        },
+                    }
                 }
             }
             div { class: "col res",
@@ -2144,6 +2180,16 @@ fn ModuleScreen(
                         if let Some(h) = x.hint {
                             p { class: "hint", "{modules::pick(lang, &h)}" }
                         }
+                    }
+                    FormTools {
+                        lang,
+                        query: spec.to_query(&f),
+                        clear_query: spec.to_query(&spec.cleared(&f)),
+                        on_clear: move |_| {
+                            let mut mods = mods;
+                            let c = spec.cleared(&mods.read().get(key).cloned().unwrap_or_else(|| spec.form()));
+                            mods.write().insert(key.to_string(), c);
+                        },
                     }
                 }
             }
@@ -2373,6 +2419,15 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
                             p { class: "hint", "{c.d_hint}" }
                         }
                     }
+                    FormTools {
+                        lang,
+                        query: fluids.read().to_query(),
+                        clear_query: fluids.read().cleared().to_query(),
+                        on_clear: move |_| {
+                            let c = fluids.read().cleared();
+                            fluids.set(c);
+                        },
+                    }
                 }
             }
             div { class: "col res",
@@ -2497,6 +2552,17 @@ fn ZoneWarnings(
     }
 }
 
+/// Código que copia al portapapeles el texto que da la expresión `text_js` y devuelve si se
+/// pudo (con `execCommand` de respaldo en navegadores sin `navigator.clipboard`).
+fn copy_js(text_js: &str) -> String {
+    format!(
+        "const t = {text_js}; try {{ await navigator.clipboard.writeText(t); return true; }} catch (e) {{ \
+         const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); \
+         a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); \
+         let ok = false; try {{ ok = document.execCommand('copy'); }} catch (e2) {{}} a.remove(); return ok; }}"
+    )
+}
+
 /// Botón que copia los pasos como texto con tabuladores (pega en columnas en Excel).
 #[component]
 fn CopyButton(lang: Lang, tsv: String) -> Element {
@@ -2510,13 +2576,7 @@ fn CopyButton(lang: Lang, tsv: String) -> Element {
             r#type: "button",
             class: "link-btn copy-steps",
             onclick: move |_| {
-                let js = format!(
-                    "const t = {}; try {{ await navigator.clipboard.writeText(t); return true; }} catch (e) {{ \
-                     const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); \
-                     a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); \
-                     let ok = false; try {{ ok = document.execCommand('copy'); }} catch (e2) {{}} a.remove(); return ok; }}",
-                    steps::js_string(&tsv)
-                );
+                let js = copy_js(&steps::js_string(&tsv));
                 let what = tsv2.clone();
                 spawn(async move {
                     let ok = document::eval(&js).join::<bool>().await.unwrap_or(false);
@@ -2529,6 +2589,66 @@ fn CopyButton(lang: Lang, tsv: String) -> Element {
             Some(true) => rsx! { p { class: "hint", role: "status", "{t.copied}" } },
             Some(false) => rsx! { p { class: "error", role: "status", "{t.copy_failed}" } },
             None => rsx! {},
+        }
+    }
+}
+
+/// Dirección pública de la web: en Android el enlace copiado abre la misma pantalla en ella.
+const PUBLIC_WEB: &str = "https://willyto3.github.io/calculadora-api/";
+
+/// Al pie de cada formulario: «Copiar enlace» (la dirección de esta pantalla con sus datos,
+/// `query` = `?…`) y «Limpiar» (borra los datos y deja las opciones). `clear_query` es el enlace
+/// de los datos ya borrados: el aviso «Datos borrados» se ve mientras no se escriba nada.
+#[component]
+fn FormTools(
+    lang: Lang,
+    query: String,
+    clear_query: String,
+    on_clear: EventHandler<()>,
+) -> Element {
+    let t = lang.tr();
+    // Qué pasó con el último botón, junto con el enlace de ese momento: si los datos cambian,
+    // el aviso se va.
+    let mut status = use_signal(|| None::<(u8, String)>);
+    let shown = status().filter(|(_, q)| *q == query).map(|(s, _)| s);
+    let q2 = query.clone();
+    rsx! {
+        div { class: "form-tools",
+            button {
+                r#type: "button",
+                class: "link-btn",
+                onclick: move |_| {
+                    // En la web, la dirección donde está abierta (GitHub Pages o un servidor
+                    // propio); en Android, la web pública.
+                    let text = if android() {
+                        steps::js_string(&format!("{PUBLIC_WEB}{q2}"))
+                    } else {
+                        format!("location.origin + location.pathname + {}", steps::js_string(&q2))
+                    };
+                    let js = copy_js(&text);
+                    let what = q2.clone();
+                    spawn(async move {
+                        let ok = document::eval(&js).join::<bool>().await.unwrap_or(false);
+                        status.set(Some((if ok { 1 } else { 2 }, what)));
+                    });
+                },
+                "{t.copy_link}"
+            }
+            button {
+                r#type: "button",
+                class: "link-btn",
+                onclick: move |_| {
+                    on_clear.call(());
+                    status.set(Some((3, clear_query.clone())));
+                },
+                "{t.clear_form}"
+            }
+        }
+        match shown {
+            Some(1) => rsx! { p { class: "hint", role: "status", "{t.link_copied}" } },
+            Some(2) => rsx! { p { class: "error", role: "status", "{t.copy_failed}" } },
+            Some(3) => rsx! { p { class: "hint", role: "status", "{t.cleared}" } },
+            _ => rsx! {},
         }
     }
 }
@@ -2806,6 +2926,15 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                         }
                     }
                     p { class: "hint", "{t.vol_hint}" }
+                    FormTools {
+                        lang,
+                        query: line.read().to_query(),
+                        clear_query: line.read().cleared().to_query(),
+                        on_clear: move |_| {
+                            let c = line.read().cleared();
+                            line.set(c);
+                        },
+                    }
                 }
             }
             div { class: "col res",
@@ -3061,6 +3190,8 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
     let fr1 = from_result.clone();
     let fr2 = from_result.clone();
     let fr3 = from_result.clone();
+    // Con la densidad de Gravedad API, el enlace lleva la que se ve en pantalla.
+    let linked_pair = from_result.as_ref().filter(|_| linked).map(|fr| fr.shown());
     rsx! {
         div { class: "cols",
             div { class: "col",
@@ -3205,6 +3336,15 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                         p { class: "hint", "{h}" }
                     }
                     p { class: "hint", "{t.vol_hint}" }
+                    FormTools {
+                        lang,
+                        query: vcf.read().to_query(linked_pair.clone()),
+                        clear_query: vcf.read().cleared().to_query(None),
+                        on_clear: move |_| {
+                            let c = vcf.read().cleared();
+                            vcf.set(c);
+                        },
+                    }
                 }
             }
             div { class: "col res",
@@ -3829,6 +3969,45 @@ mod tests {
         let warn = html.find("temps-warn").expect("falta el aviso");
         assert!(grid < warn);
         assert!(!html.contains("se usa el promedio de las dos"));
+    }
+
+    /// Cada pantalla trae «Copiar enlace» y «Limpiar» al pie de su formulario.
+    #[test]
+    fn every_screen_has_copy_link_and_clear() {
+        #[component]
+        fn All(lang: Lang) -> Element {
+            let obs = use_signal(ObservedForm::default);
+            let vcf = use_signal(VcfForm::default);
+            let line = use_signal(form::LineForm::default);
+            let conv = use_signal(conv::ConvForm::default);
+            let tank = use_signal(tank::TankForm::default);
+            let fluids = use_signal(fluids::FluidsForm::default);
+            let meter = use_signal(meter::MeterForm::default);
+            let mods = use_signal(std::collections::BTreeMap::<String, modules::ModForm>::new);
+            rsx! {
+                ObservedSection { obs, lang }
+                VcfScreen { vcf, from_result: None, lang }
+                LineScreen { line, lang }
+                ConvScreen { conv, lang }
+                TankScreen { tank, lang }
+                FluidsScreen { fluids, lang }
+                MeterScreen { meter, lang }
+                for s in [Screen::Prover, Screen::Marine, Screen::Stats] {
+                    ModuleScreen { mods, screen: s, lang }
+                }
+            }
+        }
+        for (lang, copy, clear) in [
+            (Lang::Es, "Copiar enlace", "Limpiar"),
+            (Lang::En, "Copy link", "Clear"),
+            (Lang::Pt, "Copiar link", "Limpar"),
+        ] {
+            let mut dom = VirtualDom::new_with_props(All, AllProps { lang });
+            dom.rebuild_in_place();
+            let html = dioxus_ssr::render(&dom);
+            assert_eq!(html.matches(&format!(">{copy}<")).count(), 10, "{lang:?}");
+            assert_eq!(html.matches(&format!(">{clear}<")).count(), 10, "{lang:?}");
+        }
     }
 
     /// Pantalla de densidad en línea con el ejemplo 2 de MPMS 11.1 §11.1.7.2, en los tres

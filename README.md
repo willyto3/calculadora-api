@@ -261,11 +261,19 @@ dx bundle --platform web --release --out-dir ../dist/web  # producción
 
 El resultado es una carpeta estática (`index.html`, `.wasm`, `.js` y CSS) que se sirve con
 cualquier servidor web.
+En CI, `tools/insertar_carga.py` agrega la pantalla de carga, el aviso para navegadores sin
+JavaScript (`<noscript>`, en tres idiomas) y el manifiesto con los íconos de `app/web`, que
+hacen la web instalable; `tools/prueba_recarga.mjs` revisa en Chrome que se pueda instalar y
+que sin JavaScript se vea el aviso.
 
 ### Enlaces con los datos cargados
 
 La web lee parámetros en la dirección y los carga en el formulario, con los mismos nombres que
 el programa de la skill. Ejemplo: `?tipo=api&valor=40&t=100&ut=F&grupo=crudo` muestra 36.8 °API.
+El botón «Copiar enlace», al pie de cada calculadora, arma esta dirección con lo escrito
+(`to_query` de cada formulario; la prueba `link_round_trip_on_every_screen` comprueba que el
+enlace vuelve a dar los mismos datos). En Android el enlace apunta a la web pública. «Limpiar»
+borra los datos y deja las opciones (unidades, grupo, modo).
 
 | Parámetro | Valores |
 |---|---|

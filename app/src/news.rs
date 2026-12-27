@@ -30,6 +30,26 @@ pub const SHOWN: usize = 5;
 
 pub const ITEMS: &[Item] = &[
     Item {
+        version: "0.10.7",
+        place: Where::Web,
+        screen: None,
+        text: [
+            "La web se puede instalar en el teléfono o el computador como una app, y avisa si el navegador tiene JavaScript apagado.",
+            "The web can be installed on your phone or computer like an app, and it tells you if the browser has JavaScript turned off.",
+            "A web pode ser instalada no telefone ou no computador como um app, e avisa se o navegador está com o JavaScript desligado.",
+        ],
+    },
+    Item {
+        version: "0.10.7",
+        place: Where::Both,
+        screen: None,
+        text: [
+            "Al pie de cada calculadora, «Copiar enlace» copia una dirección que abre la misma pantalla con los mismos datos, y «Limpiar» borra los datos para escribir otro caso.",
+            "At the bottom of each calculator, “Copy link” copies an address that opens the same screen with the same values, and “Clear” erases the values so you can enter another case.",
+            "No rodapé de cada calculadora, «Copiar link» copia um endereço que abre a mesma tela com os mesmos dados, e «Limpar» apaga os dados para escrever outro caso.",
+        ],
+    },
+    Item {
         version: "0.10.6",
         place: Where::Web,
         screen: None,
