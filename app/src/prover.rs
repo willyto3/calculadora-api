@@ -9,6 +9,7 @@ use crate::modules::{
     num, numbers, pick, plain, row, step,
 };
 use crate::steps::Step;
+use api_core::calculator::TempUnit;
 use api_core::mpms11_5::round_half_up as r;
 use api_core::mpms12_2_4 as w;
 
@@ -69,9 +70,9 @@ static FIELDS: [Field; 12] = [
         Kind::Area,
         false,
         Some([
-            "Uno por medida de prueba: volumen base (in³), lectura de la escala con su signo (in³), temperatura del agua (°F) y CTDW (de MPMS 11.2.3).",
-            "One per test measure: base volume (in³), scale reading with its sign (in³), water temperature (°F) and CTDW (from MPMS 11.2.3).",
-            "Um por medida de prova: volume base (in³), leitura da escala com sinal (in³), temperatura da água (°F) e CTDW (da MPMS 11.2.3).",
+            "Uno por medida de prueba: volumen base (in³), lectura de la escala con su signo (in³), temperatura del agua (°F) y CTDW (de MPMS 11.2.3). Sin el CTDW, se calcula con MPMS 11.4.1 §6.7 desde Tp y Ttm.",
+            "One per test measure: base volume (in³), scale reading with its sign (in³), water temperature (°F) and CTDW (from MPMS 11.2.3). Without the CTDW, it is calculated with MPMS 11.4.1 §6.7 from Tp and Ttm.",
+            "Um por medida de prova: volume base (in³), leitura da escala com sinal (in³), temperatura da água (°F) e CTDW (da MPMS 11.2.3). Sem o CTDW, calcula-se com a MPMS 11.4.1 §6.7 a partir de Tp e Ttm.",
         ]),
         PASS,
     ),
@@ -227,6 +228,31 @@ static FIELDS: [Field; 12] = [
     ),
 ];
 
+/// Llenados completos (BMV, SR, Ttm, CTDW). Un renglón de tres números no trae el CTDW: se
+/// calcula con MPMS 11.4.1 §6.7 (agua en la medida de prueba sobre agua en el probador, a
+/// Ttm y Tp) y se marca como calculado.
+fn complete_fills(fills: &[Vec<f64>], tp: f64) -> Option<Vec<([f64; 4], Option<f64>)>> {
+    fills
+        .iter()
+        .map(|l| match l.as_slice() {
+            [b, sr, ttm, ctdw] => Some(([*b, *sr, *ttm, *ctdw], None)),
+            [b, sr, ttm] => {
+                let c = api_core::mpms11_4_1::ctdw(tp, *ttm, TempUnit::F).ok()?;
+                Some(([*b, *sr, *ttm, c.ctdw], Some(c.ctdw_raw)))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// Alguna temperatura de un CTDW calculado queda fuera de 1 a 40 °C (MPMS 11.4.1 §5).
+fn ctdw_out_of_range(full: &[([f64; 4], Option<f64>)], tp: f64) -> bool {
+    full.iter().any(|(l, c)| {
+        c.is_some()
+            && api_core::mpms11_4_1::ctdw(tp, l[2], TempUnit::F).is_ok_and(|x| x.out_of_range)
+    })
+}
+
 fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
     if f.get("modo") == "bpv" {
         return bpv(f, lang);
@@ -235,19 +261,23 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
     if fills.is_empty() {
         return Err(Problem::Missing("llenados"));
     }
-    if fills.iter().any(|l| l.len() != 4) {
+    if fills.iter().any(|l| l.len() != 4 && l.len() != 3) {
         return Err(Problem::Bad(
             pick(
                 lang,
                 &[
-                    "Cada llenado lleva cuatro números: BMV, SR, Ttm y CTDW.",
-                    "Each fill takes four numbers: BMV, SR, Ttm and CTDW.",
-                    "Cada enchimento leva quatro números: BMV, SR, Ttm e CTDW.",
+                    "Cada llenado lleva cuatro números: BMV, SR, Ttm y CTDW (o tres, sin el CTDW, para calcularlo).",
+                    "Each fill takes four numbers: BMV, SR, Ttm and CTDW (or three, without the CTDW, to calculate it).",
+                    "Cada enchimento leva quatro números: BMV, SR, Ttm e CTDW (ou três, sem o CTDW, para calculá-lo).",
                 ],
             )
             .to_string(),
         ));
     }
+    let tp = need(f, "tp")?;
+    let full = complete_fills(&fills, tp).ok_or(Problem::Missing("tp"))?;
+    let computed = full.iter().any(|(_, c)| c.is_some());
+    let fills: Vec<Vec<f64>> = full.iter().map(|(l, _)| l.to_vec()).collect();
     let gcm = need(f, "gcm")? * 1e-6;
     let double = f.get("pared") == "doble";
     let (id, wt, e) = if double {
@@ -292,7 +322,7 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
                 ctdw: l[3],
             })
             .collect(),
-        tp: need(f, "tp")?,
+        tp,
         pp: num(f, "pp", false)?.unwrap_or(0.0),
         gc: need(f, "gc")? * 1e-6,
         id,
@@ -305,12 +335,36 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
     let mut each = Vec::new();
     for (i, x) in p.fills.iter().enumerate() {
         let k = i + 1;
+        if let Some(raw) = full[i].1 {
+            each.push(row(lang, &format!("CTDW {k}"), full[i].0[3], 6, raw, 9));
+        }
         each.push(row(lang, &format!("BMVa {k} (in³)"), x.bmva, 2, x.bmva, 2));
         each.push(row(lang, &format!("CCTS {k}"), x.ccts, 6, x.ccts, 6));
         each.push(row(lang, &format!("WD {k} (in³)"), x.wd, 4, x.wd, 4));
     }
     Ok(vec![
-        block(lang, &["Llenados", "Fills", "Enchimentos"], each),
+        block(lang, &["Llenados", "Fills", "Enchimentos"], each).with_note_if(
+            computed,
+            pick(
+                lang,
+                &[
+                    "CTDW calculado con MPMS 11.4.1 §6.7 donde el renglón no lo trae. Los ejemplos de MPMS 12.2.4 usan los de MPMS 11.2.3, que pueden diferir en la sexta cifra.",
+                    "CTDW calculated with MPMS 11.4.1 §6.7 where the line does not give it. The MPMS 12.2.4 examples use those of MPMS 11.2.3, which may differ in the sixth digit.",
+                    "CTDW calculado com a MPMS 11.4.1 §6.7 onde a linha não o traz. Os exemplos da MPMS 12.2.4 usam os da MPMS 11.2.3, que podem diferir na sexta casa.",
+                ],
+            ),
+        )
+        .with_note_if(
+            ctdw_out_of_range(&full, tp),
+            pick(
+                lang,
+                &[
+                    "Alguna temperatura de un CTDW calculado queda fuera de 1 a 40 °C, el rango de la ecuación de MPMS 11.4.1 (§5).",
+                    "A temperature of a calculated CTDW is outside 1 to 40 °C, the range of the MPMS 11.4.1 equation (§5).",
+                    "Alguma temperatura de um CTDW calculado fica fora de 1 a 40 °C, a faixa da equação da MPMS 11.4.1 (§5).",
+                ],
+            ),
+        ),
         block(
             lang,
             &[
@@ -565,10 +619,11 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
         ));
         return Some(out);
     }
-    let fills = lines(f.get("llenados")).ok()?;
     let gcm = need(f, "gcm").ok()? * 1e-6;
     let gc = need(f, "gc").ok()? * 1e-6;
     let tp = need(f, "tp").ok()?;
+    let full = complete_fills(&lines(f.get("llenados")).ok()?, tp)?;
+    let fills: Vec<Vec<f64>> = full.iter().map(|(l, _)| l.to_vec()).collect();
     let pp = num(f, "pp", false).ok()?.unwrap_or(0.0);
     let double = f.get("pared") == "doble";
     let ctsp = w::cts(tp, 60.0, gc);
@@ -594,6 +649,20 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
     let mut wds = Vec::new();
     for (i, l) in fills.iter().enumerate() {
         let k = i + 1;
+        if let Some(raw) = full[i].1 {
+            out.push(step(
+                &format!("CTDW {k}"),
+                &sec("MPMS 11.4.1 §6.7"),
+                format!(
+                    "Tp = {} °F; Ttm = {} °F",
+                    fx(lang, tp, 1),
+                    fx(lang, l[2], 1)
+                ),
+                raw,
+                9,
+                "",
+            ));
+        }
         let ctstm = w::cts(l[2], 60.0, gcm);
         out.push(step(
             &format!(
@@ -774,9 +843,9 @@ pub static SPEC: Spec = Spec {
         "Volume base do provador",
     ],
     intro: [
-        "Calibración por extracción de agua (waterdraw), en in³, °F y psig. El CTDW de cada llenado se toma de MPMS 11.2.3.",
-        "Waterdraw calibration, in in³, °F and psig. Each fill's CTDW comes from MPMS 11.2.3.",
-        "Calibração por extração de água (waterdraw), em in³, °F e psig. O CTDW de cada enchimento vem da MPMS 11.2.3.",
+        "Calibración por extracción de agua (waterdraw), en in³, °F y psig. El CTDW de cada llenado se toma de MPMS 11.2.3 o, si se deja vacío, se calcula con MPMS 11.4.1. No cubre los probadores de volumen pequeño con detectores externos.",
+        "Waterdraw calibration, in in³, °F and psig. Each fill's CTDW comes from MPMS 11.2.3 or, if left out, is calculated with MPMS 11.4.1. It does not cover small volume provers with external detectors.",
+        "Calibração por extração de água (waterdraw), em in³, °F e psig. O CTDW de cada enchimento vem da MPMS 11.2.3 ou, se ficar vazio, é calculado com a MPMS 11.4.1. Não cobre os provadores de pequeno volume com detectores externos.",
     ],
     fields: &FIELDS,
     compute,
@@ -795,6 +864,51 @@ pub const EJ2_BPV: &str = "?pantalla=probador&modo=bpv&tipo=bi&volumenes=21179.6
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Sin el CTDW en los renglones, se calcula con MPMS 11.4.1 §6.7 desde Tp y Ttm (86 °F con
+    /// 86,4 y 86,5 °F: 0,999939 y 0,999909), con su paso y su nota. El ejemplo de 12.2.4 trae
+    /// 0,999932 y 0,999915 de MPMS 11.2.3: el WDzb cambia un poco, como se avisa.
+    #[test]
+    fn ctdw_from_water_temperatures_when_left_out() {
+        let without = EJ1.replace("%200.999932", "").replace("%200.999915", "");
+        let (f, problems) = SPEC.parse_query(&without);
+        assert!(problems.is_empty(), "{problems:?}");
+        let blocks = compute(&f, Lang::Es).unwrap();
+        let fills = &blocks[0];
+        let ctdw: Vec<&str> = fills
+            .rows
+            .iter()
+            .filter(|x| x.unit.starts_with("CTDW"))
+            .map(|x| x.rounded.as_str())
+            .collect();
+        assert_eq!(ctdw, ["0,999939", "0,999909", "0,999939", "0,999909"]);
+        assert!(fills.notes.iter().any(|n| n.contains("MPMS 11.4.1 §6.7")));
+        let st = steps(&f, Lang::Es).unwrap();
+        let s1 = st.iter().find(|x| x.what == "CTDW 1").unwrap();
+        assert!(s1.section.contains("11.4.1") && s1.data.contains("Ttm = 86,4 °F"));
+        // Fuera de 1 a 40 °C (110 °F), con aviso.
+        let hot = without.replace("tp=86", "tp=110");
+        let (f, _) = SPEC.parse_query(&hot);
+        assert!(
+            compute(&f, Lang::Es).unwrap()[0]
+                .notes
+                .iter()
+                .any(|n| n.contains("1 a 40 °C"))
+        );
+        // Con el CTDW escrito, nada cambia: ni nota ni paso de CTDW.
+        let (f, _) = SPEC.parse_query(EJ1);
+        assert!(compute(&f, Lang::Es).unwrap()[0].notes.is_empty());
+        assert!(
+            steps(&f, Lang::Es)
+                .unwrap()
+                .iter()
+                .all(|x| x.what != "CTDW 1")
+        );
+        // Un renglón de dos números sigue siendo un error.
+        let (f, _) =
+            SPEC.parse_query(&EJ1.replace("6931.27%20-4%2086.4%200.999932", "6931.27%20-4"));
+        assert!(matches!(compute(&f, Lang::Es), Err(Problem::Bad(_))));
+    }
 
     /// Pasos del ejemplo 1 de §13: cada paso redondeado da lo que imprime la norma.
     #[test]
