@@ -75,5 +75,4 @@ Conversiones.
 - Revisión automática de dependencias (Dependabot y cargo-deny); Dependabot también propondría las versiones nuevas de las acciones fijadas.
 - Teléfonos de 32 bits en el paquete de Play.
 - Inglés para equipos en un idioma que la app no tiene.
-- Ficha de Play en inglés y portugués.
 - Emulador de CI con Android 16.
