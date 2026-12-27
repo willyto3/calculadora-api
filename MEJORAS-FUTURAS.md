@@ -40,7 +40,6 @@ implementación, congelar esos resultados como prueba y agregarlo a la app.
 - **Cada resultado con su cita** (norma, edición y sección) desde el núcleo, para que la app y la
   skill citen igual.
 - **Una *feature* de Cargo por módulo,** para publicar en Play solo los módulos autorizados.
-- **Tipos 3 y 3M de MPMS 11.1** (combinan los tipos 2 y 1).
 
 ## α60 medido y su VCF
 
@@ -72,15 +71,13 @@ Conversiones.
 
 ## App
 
-- **Hidrómetro calibrado a otra temperatura** (ASTM D1298-24 Ec. 10): el núcleo ya lo tiene,
-  falta en la pantalla.
 - **Reporte de D4052 a 4 cifras significativas** con la temperatura de ensayo, en Densidad en
   línea.
 
 ## De la revisión de la 0.10.0
 
 - Pruebas de los casos donde estaban los fallos de 13.2.
-- Política de contenido (CSP) y mensaje para quien no tiene JavaScript.
+- Mensaje para quien no tiene JavaScript (la política de contenido ya está, 0.10.2).
 - Revisión automática de dependencias (Dependabot y cargo-deny); Dependabot también propondría las versiones nuevas de las acciones fijadas.
 - Quitar `'unsafe-eval'` de la política de contenido de la web: reemplazar las llamadas a `document::eval` de `app/src/main.rs` por `web-sys`, porque Dioxus arma ese código con el constructor `Function`.
 - Teléfonos de 32 bits en el paquete de Play.

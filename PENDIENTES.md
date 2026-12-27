@@ -4,9 +4,10 @@ Lo que está en curso, lo que espera una decisión de Willy y lo que falta compr
 que no urge están en [MEJORAS-FUTURAS.md](MEJORAS-FUTURAS.md); lo cerrado, en
 [COMPLETADOS.md](COMPLETADOS.md).
 
-**Decisión pendiente** significa que no se toca hasta que Willy decida. Estado al 24 de diciembre
-de 2026, versión 0.10.0 publicada (PR 39 a 42 unidos): botón «Más» y las calculadoras Probador,
-Estadística y Medición marina, solo en la web.
+**Decisión pendiente** significa que no se toca hasta que Willy decida. Estado al 27 de diciembre
+de 2026, versión 0.10.6 publicada (PR 47 a 50 unidos): Compartir en Android, los puntos bajos de
+la revisión de la 0.10.0, pasos del cálculo en Probador, Estadística y Medición marina, y web sin
+conexión. La web tiene diez calculadoras; la app de Android, Gravedad API y VCF.
 
 ---
 
@@ -29,11 +30,6 @@ cerraron en el PR 48; quedan estos.
 
 ## Antes de publicar en Google Play
 
-- [ ] **Licencia de las normas** · **decisión pendiente**. Preguntar a API si una app gratuita, de
-      estudio y con código propio que implementa los procedimientos de MPMS 11.1, sin su texto ni
-      sus tablas, necesita permiso o licencia; si cambia la respuesta cuando lleva una tabla de
-      coeficientes entera (por ejemplo, la Tabla 2 de 11.2.4), y si se puede nombrar la norma en la
-      app y en la ficha de Play.
 - [ ] **Llave de subida.** Paso de Willy: crearla y cargar los cuatro secretos del repo
       (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
       `ANDROID_KEY_PASSWORD`). Sin ellos el AAB se firma con una llave de prueba y no sirve para
@@ -42,9 +38,15 @@ cerraron en el PR 48; quedan estos.
 
 ## Falta comprobar
 
-- [ ] **La app de Android en un teléfono real** (0.8.5: solo Gravedad API y VCF activas, vista
-      compacta y «Copiar pasos» en el WebView). En el emulador de CI abre, las tarjetas
-      «Próximamente» dejan la app en el inicio y Atrás funciona; en la web pública el botón copia
-      bien.
-- [ ] **El programa de línea de comandos de la skill de normas** no está en este repo: vive como
-      parche fuera de él. Decidir si entra, porque sin él otra sesión no puede rehacer la skill.
+- [ ] **La app de Android en un teléfono real** (0.10.6: Gravedad API y VCF activas, vista
+      compacta, «Copiar pasos» y «Compartir»). En el emulador de CI abre, las tarjetas
+      «Próximamente» dejan la app en el inicio, Atrás funciona y «Compartir» abre el menú de
+      compartir del teléfono.
+- [ ] **Compartir por WhatsApp** en un teléfono real: que llegue la imagen con la línea de texto.
+      WhatsApp no está en el emulador de CI. Paso de Willy, con el APK de prueba de la rama
+      `android-build`.
+- [ ] **La skill de normas con el núcleo nuevo.** El programa de la skill ya está en este repo
+      (`crates/api_cli`, `skill/scripts`, `tools/build_cli.sh` y `tools/pack_skill.sh`) y CI lo
+      deja en la rama `cli-build`. La skill activa trae el núcleo de la 0.6.2:
+      `tools/pack_skill.sh --check` dice cuándo hay que armarla de nuevo. Solo cuando Willy lo
+      pida.

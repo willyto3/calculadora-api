@@ -117,8 +117,10 @@ calculadora-api/
 │   ├── assets/main.css
 │   └── src/                   # main.rs (pantallas), form.rs, i18n.rs, una por calculadora
 │                              # y modules.rs (pantallas por datos)
+├── crates/api_cli/            # programa de línea de comandos de la skill de normas
+├── skill/scripts/             # lanzadores de la skill (sh, Node y el puente de Python)
 ├── scripts/                   # Android: ícono, manifiesto y prueba del emulador
-└── tools/cross_check.py       # prueba cruzada contra las calculadoras de Python
+└── tools/                     # prueba cruzada, programa de la skill y utilidades de CI
 ```
 
 ## Pruebas
@@ -142,6 +144,26 @@ python3 -I tools/cross_check.py --scripts /ruta/a/scripts --workspace .
 Compara 8 733 casos (los tres grupos, todo el rango de densidad, −58 a 302 °F, 0 a
 1500 psig, bases 15 y 20 °C). Resultado al 17 dic 2026: diferencia relativa máxima 0 y los
 mismos 116 casos fuera de rango en ambos lados.
+
+## Programa de la skill de normas
+
+`crates/api_cli` es la Calculadora API en la consola: el mismo núcleo, con los comandos
+`lectura`, `vcf`, `linea`, `convertir`, `masa` y `lote`, salida en texto o `--json` y una
+tarjeta PNG con `--imagen`. Lo usa la skill normas-crudo-api-astm para responder densidad, °API
+y VCF sin Rust ni Python.
+
+```bash
+cargo run -p api_cli -- --test           # 29 ejemplos de D1298-24, MPMS 11.1 y 11.5
+cargo run -p api_cli -- lectura --tipo api --valor 33.2 --t 77 --ut F
+tools/build_cli.sh dist/cli               # binario de Linux para esta máquina
+```
+
+Con `CALCULADORA_API_WEB` (la dirección de `skill/scripts/web_base_url.txt`) cada respuesta
+trae el enlace a la misma pantalla de la web con los datos cargados. `SKILL.md` no está en este
+repositorio porque nombra carpetas internas; el zip se arma con
+`tools/pack_skill.sh <SKILL.md> <carpeta de build_cli.sh> <salida.zip>`, y
+`tools/pack_skill.sh --check <zip>` dice si la skill trae un núcleo distinto del de este
+repositorio. La skill activa cambia solo cuando Willy lo pide.
 
 ## Logo
 
@@ -210,6 +232,7 @@ de Android, emulador y Play solo corren a mano o al subir una etiqueta `v*`
 | Pruebas | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test --workspace` | — |
 | Web (WASM) | `dx bundle --platform web --release` | `calculadora-api-web` (carpeta estática) |
 | Android (APK) | `dx bundle --platform android` para arm64, con el SDK y el NDK del runner | `calculadora-api-android` (APK de depuración) |
+| Programa para la skill | `tools/build_cli.sh` para Linux x86_64 y aarch64 (estáticos) y WebAssembly; los prueba con los lanzadores de `skill/scripts` | `calculadora-api-cli` (en `main`, también rama `cli-build`) |
 
 Los artefactos se descargan desde la página de cada ejecución en la pestaña *Actions*.
 En cada push a `main` también quedan copias en dos ramas: `web-build` (la versión web) y
