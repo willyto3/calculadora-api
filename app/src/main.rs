@@ -3882,7 +3882,10 @@ mod tests {
                 TankScreen { tank, lang }
                 FluidsScreen { fluids, lang }
                 MeterScreen { meter, lang }
-                for s in [Screen::Prover, Screen::Marine, Screen::Stats] {
+                for s in [
+                    Screen::Prover, Screen::Marine, Screen::Stats, Screen::Strapping,
+                    Screen::Recon, Screen::Htg, Screen::Truck, Screen::Evap,
+                ] {
                     ModuleScreen { mods, screen: s, lang }
                 }
             }
@@ -3895,8 +3898,8 @@ mod tests {
             let mut dom = VirtualDom::new_with_props(All, AllProps { lang });
             dom.rebuild_in_place();
             let html = dioxus_ssr::render(&dom);
-            assert_eq!(html.matches(&format!(">{copy}<")).count(), 10, "{lang:?}");
-            assert_eq!(html.matches(&format!(">{clear}<")).count(), 10, "{lang:?}");
+            assert_eq!(html.matches(&format!(">{copy}<")).count(), 15, "{lang:?}");
+            assert_eq!(html.matches(&format!(">{clear}<")).count(), 15, "{lang:?}");
         }
     }
 
