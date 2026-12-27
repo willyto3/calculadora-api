@@ -30,6 +30,26 @@ pub const SHOWN: usize = 5;
 
 pub const ITEMS: &[Item] = &[
     Item {
+        version: "0.10.10",
+        place: Where::Web,
+        screen: Some(Screen::Meter),
+        text: [
+            "Medidor: si el contador dio la vuelta (el cierre es menor que la apertura), escribe en qué lectura vuelve a cero y el volumen indicado sale bien.",
+            "Meter: if the counter rolled over (the closing reading is less than the opening one), enter the reading where it goes back to zero and the indicated volume comes out right.",
+            "Medidor: se o contador deu a volta (o fechamento é menor que a abertura), escreva em que leitura volta a zero e o volume indicado sai certo.",
+        ],
+    },
+    Item {
+        version: "0.10.10",
+        place: Where::Web,
+        screen: Some(Screen::Prover),
+        text: [
+            "Probador: si un llenado no trae el CTDW, se calcula con MPMS 11.4.1 desde las temperaturas del agua, con su paso y una nota.",
+            "Prover: if a fill has no CTDW, it is calculated with MPMS 11.4.1 from the water temperatures, with its step and a note.",
+            "Provador: se um enchimento não traz o CTDW, ele é calculado com a MPMS 11.4.1 a partir das temperaturas da água, com seu passo e uma nota.",
+        ],
+    },
+    Item {
         version: "0.10.7",
         place: Where::Web,
         screen: None,

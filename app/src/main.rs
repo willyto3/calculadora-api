@@ -1768,6 +1768,13 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                         for h in [i18n::qty_hint(lang, &f.mro), i18n::qty_hint(lang, &f.mrc)].into_iter().flatten() {
                             p { class: "hint", "{h}" }
                         }
+                        label { "{c.roll} ({vu})"
+                            {input(f.roll.clone(), |w, v| w.roll = v)}
+                        }
+                        p { class: "hint", "{c.roll_hint}" }
+                        if matches!((form::parse_num(&f.mro), form::parse_num(&f.mrc)), (Some(o), Some(c)) if c < o) && !f.rolled_over() {
+                            p { class: "warn", role: "status", "{c.roll_needed}" }
+                        }
                     } else {
                         label { "{c.iv} ({vu})"
                             {input(f.iv.clone(), |w, v| w.iv = v)}

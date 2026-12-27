@@ -1383,6 +1383,16 @@ mod tests {
             ..crate::meter::MeterForm::default()
         };
         assert_eq!(crate::meter::meter_from_query(&m.to_query()).0, m);
+        // Con la vuelta del contador.
+        let m = crate::meter::MeterForm {
+            iv_mode: "lecturas".into(),
+            mro: "999000".into(),
+            mrc: "14892.594".into(),
+            roll: "1000000".into(),
+            ..crate::meter::MeterForm::default()
+        };
+        assert_eq!(crate::meter::meter_from_query(&m.to_query()).0, m);
+        assert!(m.cleared().roll.is_empty());
         for (screen, link, _, _) in crate::modules::EXAMPLES {
             let spec = crate::modules::spec(*screen).unwrap();
             let (f, problems) = spec.parse_query(link);

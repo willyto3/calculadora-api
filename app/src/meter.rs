@@ -23,6 +23,9 @@ pub struct MeterForm {
     pub iv: String,
     pub mro: String,
     pub mrc: String,
+    /// Lectura en la que el contador vuelve a cero (por ejemplo 1000000 en uno de seis
+    /// cifras), opcional: solo se usa si el cierre es menor que la apertura.
+    pub roll: String,
     pub mf: String,
     /// Densidad y su unidad: `api` o `dr` con 60 °F, `d15` o `d20` con base métrica, u `obs`
     /// (densidad observada en kg/m³ a su temperatura y presión).
@@ -84,6 +87,7 @@ impl Default for MeterForm {
             iv: String::new(),
             mro: String::new(),
             mrc: String::new(),
+            roll: String::new(),
             mf: String::new(),
             d: String::new(),
             d_unit: "api".into(),
@@ -255,13 +259,29 @@ impl MeterForm {
         vol && self.d.trim().is_empty() && self.t.trim().is_empty()
     }
 
-    /// Volumen indicado: el escrito o MRc − MRo (Ec. 10).
+    /// El contador dio la vuelta: el cierre es menor que la apertura y hay una vuelta mayor
+    /// que la apertura. Sin vuelta, un cierre menor es un error.
+    pub fn rolled_over(&self) -> bool {
+        let (o, c, r) = (
+            parse_num(&self.mro),
+            parse_num(&self.mrc),
+            parse_num(&self.roll),
+        );
+        matches!((o, c, r), (Some(o), Some(c), Some(r)) if c < o && r > o)
+    }
+
+    /// Volumen indicado: el escrito o MRc − MRo (Ec. 10). Si el contador dio la vuelta, el
+    /// cierre cuenta desde la vuelta: (vuelta − MRo) + MRc.
     pub fn indicated(&self) -> Result<f64, MeterProblem> {
         if self.uses_readings() {
             let o = num(&self.mro, "mro", true)?.unwrap_or(0.0);
             let c = num(&self.mrc, "mrc", true)?.unwrap_or(0.0);
+            let roll = num(&self.roll, "roll", false)?;
             if c < o {
-                return Err(MeterProblem::BadValues);
+                return match roll {
+                    Some(r) if r > o && c >= 0.0 => Ok(r - o + c),
+                    _ => Err(MeterProblem::BadValues),
+                };
             }
             Ok(c - o)
         } else {
@@ -637,7 +657,17 @@ pub fn meter_steps(lang: Lang, f: &MeterForm, r: &TicketResult) -> Vec<Step> {
         s.push(step(
             c.st_iv,
             "MPMS 12.2 Ec. 10 (§10.2)",
-            format!("MRc = {} {vu}; MRo = {} {vu}", txt(&f.mrc), txt(&f.mro)),
+            if f.rolled_over() {
+                format!(
+                    "MRc = {} {vu}; MRo = {} {vu}; {} = {} {vu}",
+                    txt(&f.mrc),
+                    txt(&f.mro),
+                    c.roll_short,
+                    txt(&f.roll)
+                )
+            } else {
+                format!("MRc = {} {vu}; MRo = {} {vu}", txt(&f.mrc), txt(&f.mro))
+            },
             r.iv,
             vd,
             vu,
@@ -747,6 +777,12 @@ pub fn meter_inputs(lang: Lang, f: &MeterForm) -> Vec<(String, String)> {
     if f.uses_readings() {
         v.push(("MRo".into(), format!("{} {vu}", n(lang, f.mro.trim()))));
         v.push(("MRc".into(), format!("{} {vu}", n(lang, f.mrc.trim()))));
+        if f.rolled_over() {
+            v.push((
+                c.roll_short.into(),
+                format!("{} {vu}", n(lang, f.roll.trim())),
+            ));
+        }
     } else {
         v.push(("IV".into(), format!("{} {vu}", n(lang, f.iv.trim()))));
     }
@@ -815,6 +851,10 @@ pub struct MeterTexts {
     pub iv_mode: &'static str,
     pub iv_direct: &'static str,
     pub iv_readings: &'static str,
+    pub roll: &'static str,
+    pub roll_short: &'static str,
+    pub roll_hint: &'static str,
+    pub roll_needed: &'static str,
     pub iv: &'static str,
     pub mro: &'static str,
     pub mrc: &'static str,
@@ -966,6 +1006,10 @@ static ES: MeterTexts = MeterTexts {
     iv_mode: "Volumen indicado",
     iv_direct: "Escribir el IV",
     iv_readings: "Lecturas de apertura y cierre",
+    roll: "Vuelta del contador (opcional)",
+    roll_short: "Vuelta del contador",
+    roll_hint: "Lectura en la que el contador vuelve a cero, por ejemplo 1000000 en uno de seis cifras. Se usa solo si el cierre es menor que la apertura: IV = (vuelta − MRo) + MRc.",
+    roll_needed: "El cierre es menor que la apertura. Si el contador dio la vuelta, escribe la vuelta del contador.",
     iv: "Volumen indicado (IV)",
     mro: "Lectura de apertura (MRo)",
     mrc: "Lectura de cierre (MRc)",
@@ -1081,6 +1125,10 @@ static EN: MeterTexts = MeterTexts {
     iv_mode: "Indicated volume",
     iv_direct: "Type the IV",
     iv_readings: "Opening and closing readings",
+    roll: "Counter rollover (optional)",
+    roll_short: "Counter rollover",
+    roll_hint: "Reading at which the counter goes back to zero, for example 1000000 on a six-digit counter. Used only when the closing reading is less than the opening one: IV = (rollover − MRo) + MRc.",
+    roll_needed: "The closing reading is less than the opening one. If the counter rolled over, enter the counter rollover.",
     iv: "Indicated volume (IV)",
     mro: "Opening reading (MRo)",
     mrc: "Closing reading (MRc)",
@@ -1196,6 +1244,10 @@ static PT: MeterTexts = MeterTexts {
     iv_mode: "Volume indicado",
     iv_direct: "Escrever o IV",
     iv_readings: "Leituras de abertura e fechamento",
+    roll: "Volta do contador (opcional)",
+    roll_short: "Volta do contador",
+    roll_hint: "Leitura em que o contador volta a zero, por exemplo 1000000 num de seis dígitos. Usa-se só se o fechamento for menor que a abertura: IV = (volta − MRo) + MRc.",
+    roll_needed: "O fechamento é menor que a abertura. Se o contador deu a volta, escreva a volta do contador.",
     iv: "Volume indicado (IV)",
     mro: "Leitura de abertura (MRo)",
     mrc: "Leitura de fechamento (MRc)",
@@ -1302,17 +1354,17 @@ static PT: MeterTexts = MeterTexts {
 };
 
 /// Parámetros del enlace (`?pantalla=medidor&…`): `base` (`60F`, `15C`, `20C`), `iv` o `mro` y
-/// `mrc` (lecturas), `mf`, `d`, `ud` (`api`, `dr`, `d15`, `d20`, `obs`), `td` y `pd` (de la
+/// `mrc` (lecturas), `vuelta` (vuelta del contador), `mf`, `d`, `ud` (`api`, `dr`, `d15`, `d20`, `obs`), `td` y `pd` (de la
 /// densidad observada), `grupo`, `t`, `p`, `up` (`psi`, `kpa`, `bar`), `sw`, `corridas` y
 /// `tipo` (`imf`, `pulsos`); `factor` (`mf`, `cmf`), `comp` (`no`, `t`, `p`, `tp`); la prueba con
 /// `prueba` (`rep`, `run`), `probador` (`interno`, `cautivo`, `doble`), `bpv`, `nkf`, `pulsos`,
 /// `tp`, `pp`, `tm`, `pm`, `tdr`, `dp`, `mat` (`carbono`, `inox304`, `inox316`, `17-4ph`, `otro`),
 /// `gl` y `gld` (×10⁻⁶), `e`, `od` y `wt`; con `probador=maestro`, `nmm`, `nkfmm` y `mmf`. Un valor que no sirve se ignora y se reporta por su
 /// nombre.
-pub const METER_LINK_PARAMS: [&str; 38] = [
-    "base", "iv", "mro", "mrc", "mf", "d", "ud", "td", "pd", "grupo", "t", "p", "up", "sw",
-    "corridas", "tipo", "factor", "comp", "prueba", "bpv", "nkf", "pulsos", "tp", "pp", "tm", "pm",
-    "tdr", "dp", "mat", "gl", "gld", "e", "od", "wt", "probador", "nmm", "nkfmm", "mmf",
+pub const METER_LINK_PARAMS: [&str; 39] = [
+    "base", "iv", "mro", "mrc", "vuelta", "mf", "d", "ud", "td", "pd", "grupo", "t", "p", "up",
+    "sw", "corridas", "tipo", "factor", "comp", "prueba", "bpv", "nkf", "pulsos", "tp", "pp", "tm",
+    "pm", "tdr", "dp", "mat", "gl", "gld", "e", "od", "wt", "probador", "nmm", "nkfmm", "mmf",
 ];
 
 impl MeterForm {
@@ -1322,6 +1374,7 @@ impl MeterForm {
             iv: String::new(),
             mro: String::new(),
             mrc: String::new(),
+            roll: String::new(),
             mf: String::new(),
             d: String::new(),
             d_t: String::new(),
@@ -1352,13 +1405,13 @@ impl MeterForm {
     }
 
     /// Enlace con los datos de Medidor (lo lee `meter_from_query`). Con lecturas del contador
-    /// van `mro` y `mrc`; si no, `iv`.
+    /// van `mro`, `mrc` y `vuelta`; si no, `iv`.
     pub fn to_query(&self) -> String {
         let readings = self.iv_mode == "lecturas";
-        let (iv, mro, mrc) = if readings {
-            ("", self.mro.as_str(), self.mrc.as_str())
+        let (iv, mro, mrc, roll) = if readings {
+            ("", self.mro.as_str(), self.mrc.as_str(), self.roll.as_str())
         } else {
-            (self.iv.as_str(), "", "")
+            (self.iv.as_str(), "", "", "")
         };
         build_query(&[
             ("pantalla", "medidor"),
@@ -1366,6 +1419,7 @@ impl MeterForm {
             ("iv", iv),
             ("mro", mro),
             ("mrc", mrc),
+            ("vuelta", roll),
             ("mf", &self.mf),
             ("d", &self.d),
             ("ud", &self.d_unit),
@@ -1477,6 +1531,7 @@ pub fn meter_from_query(query: &str) -> (MeterForm, Vec<&'static str>) {
                             f.mrc = v;
                             f.iv_mode = "lecturas".into();
                         }
+                        "vuelta" => f.roll = v,
                         "mf" => f.mf = v,
                         "d" => f.d = v,
                         "td" => f.d_t = v,
@@ -1591,6 +1646,24 @@ pub mod tests {
         assert!(f.uses_readings());
         assert_eq!(f.compute().unwrap().gsv, 15_793.202);
         let (f, _) = meter_from_query("?mro=10&mrc=5&d=30&t=60");
+        assert_eq!(f.compute(), Err(MeterProblem::BadValues));
+        // Vuelta del contador: el mismo IV de D.1 con un contador de seis cifras que pasó por
+        // cero (999 000 → 14 892,594).
+        let (f, p) = meter_from_query(&format!(
+            "{}&mro=999000&mrc=14892.594&vuelta=1000000",
+            D1.replace("&iv=15892.594", "")
+        ));
+        assert!(p.is_empty(), "{p:?}");
+        assert!(f.rolled_over());
+        assert_eq!(f.compute().unwrap().gsv, 15_793.202);
+        let st = meter_steps(Lang::Es, &f, &f.compute().unwrap());
+        assert!(
+            st[0].data.contains("Vuelta del contador = 1000000"),
+            "{}",
+            st[0].data
+        );
+        // Una vuelta que no pasa la apertura no sirve.
+        let (f, _) = meter_from_query("?mro=10&mrc=5&vuelta=8&d=30&t=60");
         assert_eq!(f.compute(), Err(MeterProblem::BadValues));
         // Tablas F.2 (IMF) y F.1 (pulsos).
         let (f, _) = meter_from_query("?corridas=0.99321;0.99330;0.99337;0.99343;0.99319");

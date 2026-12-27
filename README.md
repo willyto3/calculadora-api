@@ -440,8 +440,9 @@ llevada a la base con MPMS 11.1 Tipo 2 o 2M). CTL y CPL de MPMS 11.1 por separad
 decimales, MF a 4, CSW a 5 y %S&W a 3 (Tabla 7); volúmenes a 0,01 bbl o 0,001 m³ (Tabla 8), cada
 uno redondeado antes del siguiente. RHObWA sin redondear y densidad de precio a 0,1 (§8). Debajo,
 la repetibilidad de una prueba por rango fijo (§12.3) con los IMF o los pulsos de cada corrida y
-el MF promedio de los IMF (Ec. 20). El método continuo no está. Enlace: `base`, `iv` o `mro` y
-`mrc`, `mf`, `d`, `ud` (`api`, `dr`, `d15`, `d20`, `obs`), `td`, `pd`, `grupo`, `t`, `p`, `up`
+el MF promedio de los IMF (Ec. 20). El método continuo no está. Si el contador dio la vuelta
+(cierre menor que la apertura), `vuelta` es la lectura en la que vuelve a cero e IV = vuelta − MRo
++ MRc. Enlace: `base`, `iv` o `mro`, `mrc` y `vuelta`, `mf`, `d`, `ud` (`api`, `dr`, `d15`, `d20`, `obs`), `td`, `pd`, `grupo`, `t`, `p`, `up`
 (`psi`, `kpa`, `bar`), `sw`, `corridas` y `tipo` (`imf`, `pulsos`). Pruebas
 (`crates/api_core/tests/mpms12_2_examples.rs`): el tiquete D.1 (titulado crudo, pero sus números
 salen con las tablas de productos y sin la corrección del vidrio, como anota la ficha), GSV
@@ -449,11 +450,14 @@ discretos de la Tabla B.1 y la repetibilidad de las Tablas F.1 y F.2.
 
 **Probador** (`?pantalla=probador`): volumen base de un probador por extracción de agua con API
 MPMS 12.2.4 (1997, R2022), en in³, °F y psig. Modo `pasada`: los llenados de las medidas de
-prueba (`llenados`, un renglón por medida con BMV, SR, Ttm y CTDW), `gcm`, `tp`, `pp`, `gc`,
+prueba (`llenados`, un renglón por medida con BMV, SR, Ttm y CTDW; sin el CTDW se calcula con
+MPMS 11.4.1 §6.7 desde Tp y Ttm), `gcm`, `tp`, `pp`, `gc`,
 `pared` (`simple`, `doble`), `id`, `wt` y `e` dan BMVa, CCTS y WD de cada llenado y WDz, CPSp,
 CPLp y WDzb. Modo `bpv`: los volúmenes aceptados (`volumenes`; `tipo=bi` suma ida y vuelta) dan
 el rango (§9.4), si está dentro de 0,020 % y el BPV en in³, galones y barriles. El CTDW es dato
-(MPMS 11.2.3). Pruebas: ejemplos 1 y 2 de §13 en el núcleo y en la pantalla.
+(MPMS 11.2.3) o, si se deja vacío, se calcula con MPMS 11.4.1, que puede diferir en la sexta cifra
+(en el ejemplo 1, 0,999939 frente a 0,999932). No cubre los probadores de volumen pequeño con
+detectores externos. Pruebas: ejemplos 1 y 2 de §13 en el núcleo y en la pantalla.
 
 Probador, Estadística y Medición marina muestran también los pasos del cálculo de cada modo, con
 sección, datos y resultado sin redondear, y «Copiar pasos»; las pruebas comprueban que cada paso
