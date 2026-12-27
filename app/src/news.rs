@@ -65,7 +65,7 @@ pub const ITEMS: &[Item] = &[
         screen: Some(Screen::Strapping),
         text: [
             "Calculadora nueva, Aforo de tanques (MPMS 2.2A): años hasta la próxima calibración, circunferencia medida a interior, volumen por pulgada de cada anillo, cinta, lámina e inclinación.",
-            "New calculator, Tank calibration (MPMS 2.2A): years to the next calibration, measured to internal circumference, volume per inch of each ring, tape, shell and tilt.",
+            "New calculator, Tank strapping (MPMS 2.2A): years to the next calibration, measured to internal circumference, volume per inch of each ring, tape, shell and tilt.",
             "Calculadora nova, Arqueação de tanques (MPMS 2.2A): anos até a próxima calibração, circunferência medida para interna, volume por polegada de cada anel, trena, costado e inclinação.",
         ],
     },

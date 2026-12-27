@@ -13,8 +13,8 @@
 //!
 //! No cubre accesorios internos, fondo, techo flotante ni la tabla de capacidad completa.
 //!
-//! Redondeo: cada corrección va a 0,0001 ft y cada volumen por pulgada a 0,0001 bbl, los siete
-//! dígitos de §19.1 c), y con esos valores se suma, como en el Anexo B.
+//! Redondeo: cada corrección va a 0,0001 ft y cada volumen por pulgada a 0,0001 bbl, y con
+//! esos valores se suma, como en el Anexo B.
 
 use crate::norm::{Cite, Cited, Norm};
 use std::f64::consts::PI;
@@ -409,7 +409,7 @@ pub fn shell_correction(
     let finite = [Some(liquid), ambient, table_liquid]
         .iter()
         .flatten()
-        .all(|x| x.is_finite());
+        .all(|x| x.is_finite() && *x > -459.67);
     if !nonneg(volume) || !finite {
         return None;
     }

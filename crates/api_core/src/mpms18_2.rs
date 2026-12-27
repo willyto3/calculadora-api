@@ -6,6 +6,8 @@
 //! IPTS-68; aquí el CTL y el CPL son los de MPMS 11.1 completos, que a cinco decimales dan lo
 //! mismo en los dos ejemplos, y las incertidumbres siguen el Anexo B.
 //!
+//! El GSV se calcula con CTL y CPL sin redondear, como en las demás calculadoras; los ejemplos
+//! escriben los factores a cinco decimales, que puede cambiar el último centésimo de barril.
 //! En los ejemplos el volumen neto sale del GSV ya redondeado a 0,01 bbl, y aquí también.
 //! La norma no dice cómo redondear una mitad: sube (supuesto).
 
@@ -149,7 +151,7 @@ pub fn gross_volume(v: &Volume) -> Option<Uncertain> {
             closing: b,
             meter_factor: m,
         } => {
-            if ![a, b, m].iter().all(|x| x.valid()) || m.value <= 0.0 {
+            if ![a, b, m].iter().all(|x| x.valid() && x.value >= 0.0) {
                 return None;
             }
             let indicated = b.value - a.value;

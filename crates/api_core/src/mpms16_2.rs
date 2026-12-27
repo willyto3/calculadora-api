@@ -109,28 +109,50 @@ impl Cited for Level {
     }
 }
 
-/// Densidad (A.3) y nivel (A.4). `None` si los datos no dan un nivel por encima del sensor P1.
-pub fn level(x: &Reading) -> Option<Level> {
+/// Por qué los datos no dan un resultado.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Problem {
+    /// Un dato imposible: presión, gravedad, altura o densidad.
+    Data,
+    /// La densidad del líquido no pasa de la del vapor o el aire.
+    LightLiquid,
+    /// El líquido no cubre el sensor P2: la densidad ya no se puede medir y se usa la última
+    /// (§5.3 y §6.1.2).
+    P2Uncovered,
+    /// El nivel queda por debajo de P1 o por encima de P3.
+    Level,
+    /// Los volúmenes no caben uno en otro.
+    Volumes,
+    /// El techo pesa más que el líquido.
+    Roof,
+}
+
+/// Densidad (A.3) y nivel (A.4).
+pub fn level(x: &Reading) -> Result<Level, Problem> {
     let n = x.unit.n();
     let base = [x.p1, x.g, x.air, x.hb, x.ho];
-    if base.iter().any(|v| !v.is_finite()) || x.p1 <= 0.0 || x.g <= 0.0 || x.air < 0.0 {
-        return None;
+    if base.iter().any(|v| !v.is_finite()) || x.p1 <= 0.0 || x.g <= 0.0 || x.air < 0.0 || x.hb < 0.0
+    {
+        return Err(Problem::Data);
     }
     let density = match x.density {
         Density::Sensors { p2, h } if h > 0.0 && p2.is_finite() && p2 < x.p1 => {
             n * (x.p1 - p2) / (x.g * h) + x.air
         }
         Density::Manual(d) if d.is_finite() => d,
-        _ => return None,
+        _ => return Err(Problem::Data),
     };
     let (p3, ht, dv) = match x.vapor {
         Some(v) if v.p3.is_finite() && v.ht > 0.0 => (v.p3, v.ht, v.dv.unwrap_or(x.air)),
-        Some(_) => return None,
+        Some(_) => return Err(Problem::Data),
         // Con DV = DA la altura Ht se cancela en A.4 y A.6.
         None => (0.0, 0.0, x.air),
     };
-    if dv.is_nan() || dv < 0.0 || density <= dv {
-        return None;
+    if dv.is_nan() || dv < 0.0 {
+        return Err(Problem::Data);
+    }
+    if density <= dv {
+        return Err(Problem::LightLiquid);
     }
     let pressure = n * (x.p1 - p3) / x.g;
     let above = (pressure - ht * (dv - x.air)) / (density - dv);
@@ -138,10 +160,13 @@ pub fn level(x: &Reading) -> Option<Level> {
     // A.6 escribe la altura del vapor como Ht + Hb − L, es decir con L medido desde el punto de
     // referencia HTG; con Ho distinto de cero hay que descontarlo.
     let head = pressure - dv * (ht - above) + x.air * ht;
-    if above.is_nan() || above <= 0.0 || (x.vapor.is_some() && above > ht) {
-        return None;
+    if above.is_nan() || above <= 0.0 || level <= 0.0 || (x.vapor.is_some() && above > ht) {
+        return Err(Problem::Level);
     }
-    Some(Level {
+    if matches!(x.density, Density::Sensors { h, .. } if above <= h * (1.0 + 1e-9)) {
+        return Err(Problem::P2Uncovered);
+    }
+    Ok(Level {
         density,
         level,
         head,
@@ -181,18 +206,21 @@ impl Cited for Mass {
     }
 }
 
-/// Masa del producto (A.5 a A.9). `None` si los volúmenes no caben uno en otro.
-pub fn mass(x: &Reading, t: &Tank) -> Option<Mass> {
+/// Masa del producto (A.5 a A.9).
+pub fn mass(x: &Reading, t: &Tank) -> Result<Mass, Problem> {
     let l = level(x)?;
     let v = [t.volume, t.heel, t.water, t.roof];
-    if v.iter().any(|a| a.is_nan() || *a < 0.0) || t.volume <= t.heel || t.water > t.heel {
-        return None;
+    if v.iter().any(|a| !a.is_finite() || *a < 0.0) || t.volume <= t.heel || t.water > t.heel {
+        return Err(Problem::Volumes);
     }
     let area = (t.volume - t.heel) / (l.level - x.hb - x.ho);
     let head = area * l.head;
     let heel = (t.heel - t.water) * l.density;
     let mass = head + heel - t.roof;
-    (mass > 0.0).then_some(Mass {
+    if mass <= 0.0 {
+        return Err(Problem::Roof);
+    }
+    Ok(Mass {
         area,
         head,
         heel,
