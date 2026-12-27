@@ -9,7 +9,7 @@
 //!   volumen a la base. Los escenarios 1 a 3 quedan para después.
 
 use crate::conv::Row;
-use crate::form::{parse_num, url_decode};
+use crate::form::{build_query, parse_num, url_decode};
 use crate::i18n::{Lang, n};
 use crate::steps::Step;
 use api_core::calculator::TempUnit;
@@ -1484,6 +1484,50 @@ pub const FLUIDS_LINK_PARAMS: [&str; 18] = [
     "modo", "base", "t", "ut", "p", "up", "v", "calc", "baro", "tp", "tm", "grado", "d", "td",
     "pct", "de", "dm", "conocida",
 ];
+
+impl FluidsForm {
+    /// Datos borrados para escribir otro caso; quedan el modo, las unidades y las opciones.
+    pub fn cleared(&self) -> Self {
+        Self {
+            t: String::new(),
+            p: String::new(),
+            v: String::new(),
+            baro: String::new(),
+            t_prover: String::new(),
+            t_measure: String::new(),
+            d: String::new(),
+            pct: String::new(),
+            rho_e: String::new(),
+            rho_m: String::new(),
+            ..self.clone()
+        }
+    }
+
+    /// Enlace con los datos de Agua y etanol (lo lee `fluids_from_query`).
+    pub fn to_query(&self) -> String {
+        build_query(&[
+            ("pantalla", "agua-etanol"),
+            ("modo", &self.mode),
+            ("base", &self.base),
+            ("t", &self.t),
+            ("ut", &self.t_unit),
+            ("p", &self.p),
+            ("up", &self.p_unit),
+            ("v", &self.v),
+            ("calc", &self.w_calc),
+            ("baro", &self.baro),
+            ("tp", &self.t_prover),
+            ("tm", &self.t_measure),
+            ("grado", &self.grade),
+            ("d", &self.d),
+            ("td", &self.d_kind),
+            ("pct", &self.pct),
+            ("de", &self.rho_e),
+            ("dm", &self.rho_m),
+            ("conocida", &self.known),
+        ])
+    }
+}
 
 pub fn fluids_from_query(query: &str) -> (FluidsForm, Vec<&'static str>) {
     let mut f = FluidsForm::default();

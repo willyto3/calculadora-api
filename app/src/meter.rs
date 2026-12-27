@@ -2,7 +2,7 @@
 //! repetibilidad de una prueba de medidor por rango fijo (§12.3).
 
 use crate::conv::Row;
-use crate::form::{group_from_key, parse_num, url_decode};
+use crate::form::{build_query, group_from_key, parse_num, url_decode};
 use crate::i18n::{self, Lang, n};
 use crate::steps::Step;
 use api_core::PressureUnit;
@@ -1314,6 +1314,95 @@ pub const METER_LINK_PARAMS: [&str; 38] = [
     "corridas", "tipo", "factor", "comp", "prueba", "bpv", "nkf", "pulsos", "tp", "pp", "tm", "pm",
     "tdr", "dp", "mat", "gl", "gld", "e", "od", "wt", "probador", "nmm", "nkfmm", "mmf",
 ];
+
+impl MeterForm {
+    /// Datos borrados para escribir otro caso; quedan la base, las unidades y las opciones.
+    pub fn cleared(&self) -> Self {
+        Self {
+            iv: String::new(),
+            mro: String::new(),
+            mrc: String::new(),
+            mf: String::new(),
+            d: String::new(),
+            d_t: String::new(),
+            d_p: String::new(),
+            t: String::new(),
+            p: String::new(),
+            sw: String::new(),
+            runs: String::new(),
+            bpv: String::new(),
+            nkf: String::new(),
+            pulses: String::new(),
+            tp: String::new(),
+            pp: String::new(),
+            tm: String::new(),
+            pm: String::new(),
+            td_rod: String::new(),
+            dp: String::new(),
+            gl: String::new(),
+            gld: String::new(),
+            e: String::new(),
+            od: String::new(),
+            wt: String::new(),
+            nmm: String::new(),
+            nkfmm: String::new(),
+            mmf: String::new(),
+            ..self.clone()
+        }
+    }
+
+    /// Enlace con los datos de Medidor (lo lee `meter_from_query`). Con lecturas del contador
+    /// van `mro` y `mrc`; si no, `iv`.
+    pub fn to_query(&self) -> String {
+        let readings = self.iv_mode == "lecturas";
+        let (iv, mro, mrc) = if readings {
+            ("", self.mro.as_str(), self.mrc.as_str())
+        } else {
+            (self.iv.as_str(), "", "")
+        };
+        build_query(&[
+            ("pantalla", "medidor"),
+            ("base", &self.base),
+            ("iv", iv),
+            ("mro", mro),
+            ("mrc", mrc),
+            ("mf", &self.mf),
+            ("d", &self.d),
+            ("ud", &self.d_unit),
+            ("td", &self.d_t),
+            ("pd", &self.d_p),
+            ("grupo", &self.group),
+            ("t", &self.t),
+            ("p", &self.p),
+            ("up", &self.p_unit),
+            ("sw", &self.sw),
+            ("corridas", &self.runs),
+            ("tipo", &self.runs_kind),
+            ("factor", &self.factor),
+            ("comp", &self.comp),
+            ("prueba", &self.prove),
+            ("probador", &self.prover),
+            ("bpv", &self.bpv),
+            ("nkf", &self.nkf),
+            ("pulsos", &self.pulses),
+            ("tp", &self.tp),
+            ("pp", &self.pp),
+            ("tm", &self.tm),
+            ("pm", &self.pm),
+            ("tdr", &self.td_rod),
+            ("dp", &self.dp),
+            ("mat", &self.material),
+            ("gl", &self.gl),
+            ("gld", &self.gld),
+            ("e", &self.e),
+            ("od", &self.od),
+            ("wt", &self.wt),
+            ("nmm", &self.nmm),
+            ("nkfmm", &self.nkfmm),
+            ("mmf", &self.mmf),
+        ])
+    }
+}
 
 pub fn meter_from_query(query: &str) -> (MeterForm, Vec<&'static str>) {
     let mut f = MeterForm::default();

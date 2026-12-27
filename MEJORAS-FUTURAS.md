@@ -69,21 +69,13 @@ Conversiones.
 - **Pruebas:** las páginas de ejemplo de tablas que trae la norma sirven para probar el núcleo,
   con pocos valores sueltos por tabla en este repositorio público, nunca páginas enteras.
 
-## App
-
-- **Reporte de D4052 a 4 cifras significativas** con la temperatura de ensayo, en Densidad en
-  línea.
-
 ## De la revisión de la 0.10.0
 
 - Pruebas de los casos donde estaban los fallos de 13.2.
-- Mensaje para quien no tiene JavaScript (la política de contenido ya está, 0.10.2).
 - Revisión automática de dependencias (Dependabot y cargo-deny); Dependabot también propondría las versiones nuevas de las acciones fijadas.
 - Quitar `'unsafe-eval'` de la política de contenido de la web: reemplazar las llamadas a `document::eval` de `app/src/main.rs` por `web-sys`, porque Dioxus arma ese código con el constructor `Function`.
 - Teléfonos de 32 bits en el paquete de Play.
-- Web instalable (manifest e íconos). El uso sin conexión ya está (0.10.6).
 - Inglés para equipos en un idioma que la app no tiene.
-- Botones para limpiar y para copiar el enlace con los datos.
 - Medidor: vuelta a cero del contador.
 - Ficha de Play en inglés y portugués.
 - Emulador de CI con Android 16.
