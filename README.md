@@ -2,8 +2,8 @@
 
 Calculadora de medición de hidrocarburos líquidos de Black Dog Solutions: gravedad API,
 densidad a la base, factor de corrección de volumen (VCF), densidad en línea, conversiones,
-tanques, agua y etanol, medidor, probador, estadística de medición, medición marina y aforo de
-tanques (once calculadoras en la web; en Android están activas Gravedad API y VCF). Para trabajar en el repo, empieza por la
+tanques, agua y etanol, medidor, probador, estadística de medición, medición marina, aforo de
+tanques y conciliación (doce calculadoras en la web; en Android están activas Gravedad API y VCF). Para trabajar en el repo, empieza por la
 [guía del repo](./GUIA-DEL-REPO.md). Todo en Rust: un núcleo de cálculo sin interfaz (`api_core`) y una app
 en [Dioxus 0.7](https://dioxuslabs.com) que compila para **web (WASM)** y **Android**.
 
@@ -13,7 +13,7 @@ Cada calculadora muestra su norma bajo el título: ASTM D1298-24 (API MPMS 9.1) 
 del hidrómetro, API MPMS 11.1-2004 para el paso a la base y el VCF, API MPMS 11.5 para masa y
 volumen, API MPMS 12.1.1 para tanques, API MPMS 11.4.1, 11.3.3 y 11.3.4 para agua y etanol,
 API MPMS 12.2 para el medidor, 12.2.4 para el probador, 13.2 y 13.3 para la estadística, 17.9
-y 17.4 para la medición marina y 2.2A para el aforo de tanques. En el inicio del teléfono la línea es general:
+y 17.4 para la medición marina, 2.2A para el aforo de tanques y 23.1 para la conciliación. En el inicio del teléfono la línea es general:
 «Medición de hidrocarburos líquidos».
 
 | Operación | Norma y sección |
@@ -38,6 +38,7 @@ y 17.4 para la medición marina y 2.2A para el aforo de tanques. En el inicio de
 | Límites de control de factores de medidor: desviación estándar, rango de las corridas y XmR | API MPMS 13.2 (2018) §8.4 y Anexo C |
 | Incertidumbre estándar, Tipo A, por rango, combinada con correlación y expandida | API MPMS 13.3 (2017) §4.17, §5.5 a §5.9 y Anexo E |
 | Aforo de tanques verticales por encintado: intervalo de recalibración, correcciones de la circunferencia, volumen por pulgada de cada anillo, temperatura de la lámina e inclinación | API MPMS 2.2A (2019) §12, §19 y Anexos A, B y D |
+| Conciliación de oleoductos: pérdida o ganancia, porcentajes acumulados, límites de control, tendencia y correlación | API MPMS 23.1 (2016) §4.2, §4.5, §4.10 y Anexo A |
 
 Grupos: crudo (tablas A), productos refinados (tablas B, subgrupo por densidad), lubricantes
 (tablas D). El núcleo también acepta α60 dado (aplicaciones especiales, tablas C), aunque la
@@ -118,6 +119,7 @@ calculadora-api/
 │   ├── src/mpms17_9.rs        # MPMS 17.9: factor de experiencia del buque
 │   ├── src/mpms17_4.rs        # MPMS 17.4: cuña de OBQ y ROB
 │   ├── src/mpms2_2a.rs        # MPMS 2.2A: aforo de tanques por encintado
+│   ├── src/mpms23_1.rs        # MPMS 23.1: conciliación de oleoductos
 │   ├── tests/                 # ejemplos publicados en cada norma (un archivo por norma)
 │   └── examples/cross_check.rs
 ├── app/                       # interfaz Dioxus (web y Android)
@@ -471,6 +473,8 @@ redondeado da lo que imprime la norma (§13 de 12.2.4, §5.5.5.4 y B.1 de 13.3, 
 **Medición marina** (`?pantalla=marina`): factor de experiencia del buque con API MPMS 17.9 (2019) y fórmula de cuña con API MPMS 17.4 (2016). Modos: `primario` (`viajes`: TCV del buque y de tierra por renglón; banda de ±0,30 % y al menos 5 viajes que califican), `alterno` (`relaciones` buque / tierra, prueba de Dixon al 90 % del Anexo F), `cuna` (`u`, `d`, `trim`, `lbp`, `s`, `l`, `tv` y `proa`; da F, el sondeo ajustado A, el largo de la cuña, A / 2 para la tabla y el volumen en cadena, §7) y `simple` (`trim`, `lbp`, `a` y `w`, fórmula C.3). Pruebas: Anexos A y F de 17.9 y A.3.1 y C.3 de 17.4 en la pantalla y en el núcleo. En A.3.1 el cálculo en cadena da 132,12 bbl; la norma imprime 131,98 con redondeos intermedios.
 
 **Aforo de tanques** (`?pantalla=aforo`): API MPMS 2.2A (2019), en ft, in y °F. Modos: `intervalo` (`vl1`, `vh1`, `vl2`, `vh2`: volúmenes de la tabla anterior y la nueva a los mismos dos niveles; da los años hasta la próxima calibración, Tabla A.1), `circunferencia` (`c`, `t`, `cinta`; `salto` = `no`, `platina` o `traslapo` con `ns`, `es`, `as` y `dn`; `g1`, `h1`, `g2`, `h2`), `anillos` (`anillos`: circunferencia interior, espesor y alto por renglón; `g`), `cinta` (`ct`, `cm`, `cert`, `tc`), `lamina` (`v`, `tl`, `ta`, `aislado`, `tt`) e `inclinacion` (`inc`). No arma la tabla de aforo completa: faltan el fondo, los desplazadores y el techo. Pruebas: Tabla A.2, Anexo B y Anexo D en el núcleo y en la pantalla. En B.1.6 la norma imprime 210,4405 ft para un anillo cuyos propios datos suman 210,4403.
+
+**Conciliación** (`?pantalla=conciliacion`): API MPMS 23.1 (2016), en la unidad que se escriba. Modos: `periodo` (`bi`, `r`, `ci`, `d`; `contra` = `recibos` o `entregas`; `signo` = `negativa` o `positiva` para la pérdida), `acumulado` (`periodos`: cantidad y L/G por renglón, en la misma unidad; da la suma acumulada y la móvil), `limites` (`lg` en %, y `nuevos` para comparar periodos nuevos con los límites de la historia), `factores` (`mf`: límites con rangos móviles para menos de 24 factores) y `tendencia` (`xy` por renglón y `x` para proyectar). Avisa los puntos fuera de los límites y cinco seguidos de un lado de la media o en una dirección (§4.5.7). Pruebas: Tablas 1, 2, A.1, A.2 y A.3 y la recta de A.2, en el núcleo y en la pantalla. En la recta la norma imprime 51,9 para el corte porque redondea antes la pendiente; sin redondear da 52,0. Los límites que siguen una tendencia (§4.8.4) no están: la norma no trae ejemplo.
 
 ### Publicación en GitHub Pages
 

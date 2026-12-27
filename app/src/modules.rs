@@ -1,6 +1,6 @@
 //! Calculadoras sencillas descritas por datos: cada una es una lista de campos (número, lista o
 //! elección) y una función que calcula bloques de renglones. Las usan las pantallas de MPMS
-//! 12.2.4, 13.2, 13.3, 17.9, 17.4 y 2.2A, que comparten la misma forma: un modo, unos datos y unas
+//! 12.2.4, 13.2, 13.3, 17.9, 17.4, 2.2A y 23.1, que comparten la misma forma: un modo, unos datos y unas
 //! tablas de resultado. El cálculo está en `api_core`; aquí solo se leen los datos y se
 //! presentan los resultados redondeados como pide cada norma.
 
@@ -115,6 +115,12 @@ impl Field {
         modes: &'static [&'static str],
     ) -> Field {
         Field::new(key, label, Kind::Choice(options), false, modes)
+    }
+
+    /// Puede quedar vacío.
+    pub const fn optional(mut self) -> Field {
+        self.optional = true;
+        self
     }
 
     /// Con un texto de ayuda debajo.
@@ -438,6 +444,22 @@ pub fn row(lang: Lang, unit: &str, x: f64, dec: usize, raw: f64, raw_dec: usize)
     }
 }
 
+/// Decimales para mostrar `x` con cuatro cifras significativas, cuando la escala depende de los
+/// datos.
+pub fn four_figures(x: f64) -> usize {
+    if x == 0.0 || !x.is_finite() {
+        return 2;
+    }
+    (3 - x.abs().log10().floor() as i32).clamp(0, 14) as usize
+}
+
+/// Un renglón con cuatro cifras significativas.
+pub fn figures_row(lang: Lang, label: &str, x: f64) -> Row {
+    let d = four_figures(x);
+    let rounded = api_core::mpms11_5::round_half_up(x, 10f64.powi(-(d as i32)));
+    row(lang, label, rounded, d, x, d + 4)
+}
+
 /// Un renglón de un conteo o de un dato sin redondeo propio.
 pub fn plain(unit: &str, text: String) -> Row {
     Row {
@@ -482,6 +504,7 @@ pub static SPECS: &[&Spec] = &[
     &crate::marine::SPEC,
     &crate::stats::SPEC,
     &crate::strapping::SPEC,
+    &crate::recon::SPEC,
 ];
 
 #[cfg(test)]
@@ -506,6 +529,10 @@ pub const EXAMPLES: &[(Screen, &str, Lang, &str)] = &[
         Lang::Pt,
         "52,1801",
     ),
+    (Screen::Recon, crate::recon::T12, Lang::Es, "0,444"),
+    (Screen::Recon, crate::recon::A1, Lang::Pt, "0,023"),
+    (Screen::Recon, crate::recon::A2, Lang::En, "0.99972"),
+    (Screen::Recon, crate::recon::LINE_A2, Lang::Es, "-63,43"),
 ];
 
 /// Arma un formulario buscando cada campo por lo que dice su rótulo en español, no por su
