@@ -246,6 +246,16 @@ jobs:
           ar='?pantalla=aforo&modo=anillos&g=0.7389&anillos=210.3658%200.5%2095.5%0A210.1874%200.4375%2095.5%0A210.4583%200.3125%2097.5%0A210.4164%200.25%2095.5%0A210.4405%200.25%2095.5%0A210.4347%200.25%2096.5'
           URL="$ar" LENG=en-US shot 1366x650-aforo-anillos-ingles 1366 900 "$desk" --force-dark-mode
           URL="$ar" LENG=pt-BR shot 412-aforo-anillos-portugues 412 2200
+          # Conciliación: Tablas 1 y 2, límites de la Tabla A.1 con un periodo nuevo y recta de A.2 (23.1).
+          cp='?pantalla=conciliacion&modo=periodo&bi=125000&r=480250&ci=118400&d=486120'
+          URL="$cp" shot 1366x650-conciliacion 1366 650 "$desk"
+          URL="$cp&pasos=1" shot 412-conciliacion-pasos 412 2600
+          cc='?pantalla=conciliacion&modo=acumulado&periodos=100%200.100%0A120%200.150%0A110%200.120%0A100%200.110'
+          URL="$cc" LENG=en-US shot 1366x650-conciliacion-acumulado-ingles 1366 900 "$desk" --force-dark-mode
+          cl='?pantalla=conciliacion&modo=limites&lg=0.12%0A0.15%0A0.11%0A0.08%0A0.13&nuevos=0.30'
+          URL="$cl" shot 412-conciliacion-limites 412 1900
+          ct='?pantalla=conciliacion&modo=tendencia&xy=1%20-20%0A2%20-60%0A3%20-140%0A4%20-200%0A5%20-280%0A6%20-320&x=7'
+          URL="$ct" LENG=pt-BR shot 412-conciliacion-tendencia-portugues 412 1900
           # Prueba del medidor E.2, corrida 1 (desplazador cautivo, MPMS 12.2 Figura E.2).
           mp='?pantalla=medidor&grupo=producto&prueba=run&probador=cautivo&bpv=0.7109500&nkf=525&pulsos=374.650&tp=85.41&pp=81.0&tm=85.42&pm=84.2&tdr=75.11&gld=0.8&dp=741.614&mat=inox316&od=20&wt=1.5'
           URL="$mp" shot 1366x650-medidor-prueba 1366 650 "$desk"
@@ -388,7 +398,7 @@ jobs:
           sed -i 's#"/\./assets/#"./assets/#g' site/index.html site/assets/*.js
           if grep -q '"/\./assets/' site/index.html site/assets/*.js; then echo "quedan rutas absolutas"; exit 1; fi
           sed -i 's#<html>#<html lang="es">#' site/index.html
-          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF y densidad en línea (API MPMS 11.1), masa y volumen (11.5), tanques (12.1.1), agua y etanol (11.4.1, 11.3.3 y 11.3.4), medidor y probador (12.2 y 12.2.4), estadística (13.2 y 13.3), medición marina (17.9 y 17.4) y aforo de tanques (2.2A).">#' site/index.html
+          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF y densidad en línea (API MPMS 11.1), masa y volumen (11.5), tanques (12.1.1), agua y etanol (11.4.1, 11.3.3 y 11.3.4), medidor y probador (12.2 y 12.2.4), estadística (13.2 y 13.3), medición marina (17.9 y 17.4), aforo de tanques (2.2A) y conciliación (23.1).">#' site/index.html
           touch site/.nojekyll
           # Los cambios de arriba no deben tocar los scripts del HTML: sus huellas están en la CSP.
           python3 - site/index.html <<'PY'

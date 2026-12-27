@@ -1,6 +1,6 @@
 //! Calculadoras sencillas descritas por datos: cada una es una lista de campos (número, lista o
 //! elección) y una función que calcula bloques de renglones. Las usan las pantallas de MPMS
-//! 12.2.4, 13.2, 13.3, 17.9, 17.4 y 2.2A, que comparten la misma forma: un modo, unos datos y unas
+//! 12.2.4, 13.2, 13.3, 17.9, 17.4, 2.2A y 23.1, que comparten la misma forma: un modo, unos datos y unas
 //! tablas de resultado. El cálculo está en `api_core`; aquí solo se leen los datos y se
 //! presentan los resultados redondeados como pide cada norma.
 
@@ -108,6 +108,12 @@ impl Field {
         modes: &'static [&'static str],
     ) -> Field {
         Field::new(key, label, Kind::Choice(options), false, modes)
+    }
+
+    /// Puede quedar vacío.
+    pub const fn optional(mut self) -> Field {
+        self.optional = true;
+        self
     }
 
     /// Con un texto de ayuda debajo.
@@ -445,6 +451,7 @@ pub static SPECS: &[&Spec] = &[
     &crate::marine::SPEC,
     &crate::stats::SPEC,
     &crate::strapping::SPEC,
+    &crate::recon::SPEC,
 ];
 
 #[cfg(test)]
@@ -469,6 +476,10 @@ pub const EXAMPLES: &[(Screen, &str, Lang, &str)] = &[
         Lang::Pt,
         "52,1801",
     ),
+    (Screen::Recon, crate::recon::T12, Lang::Es, "0,444"),
+    (Screen::Recon, crate::recon::A1, Lang::Pt, "0,023"),
+    (Screen::Recon, crate::recon::A2, Lang::En, "0.99972"),
+    (Screen::Recon, crate::recon::LINE_A2, Lang::Es, "-63,43"),
 ];
 
 /// Arma un formulario buscando cada campo por lo que dice su rótulo en español, no por su

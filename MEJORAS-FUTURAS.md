@@ -25,7 +25,9 @@ Después, según el plan de una sola app, cálculos de cantidades y medición:
   (Medición marina), en 0.10.0.
 - Hecho también: **MPMS 2.2A** (Aforo de tanques), en 0.11.0. Queda como idea armar la tabla de
   aforo completa (fondo, desplazadores y techo) y aceptar datos en unidades SI.
-- **MPMS 18.2, 23.1 y 16.2**, de uso más específico.
+- Hecho también: **MPMS 23.1** (Conciliación), en 0.11.0. Queda como idea el gráfico de control
+  dibujado y los límites que siguen la tendencia (§4.8.4), que no traen ejemplo.
+- **MPMS 18.2 y 16.2**, de uso más específico.
 - **MPMS 19.1** (pérdidas) al final: necesita las tablas de propiedades de 19.4.
 - **ASTM D3230 e ISO 13528** · **decisión pendiente**: no son normas API; decidir si entran.
 
