@@ -12,7 +12,7 @@ request o en el commit. Fechas de los commits (UTC).
 
 | Fecha | Qué quedó | Versión | Referencia |
 |---|---|---|---|
-| 26 dic | Calculadora 12, Conciliación de oleoductos (MPMS 23.1, 2016): pérdida o ganancia de un periodo, suma acumulada y suma móvil, límites de control con las señales de §4.5, límites con rangos móviles para pocos factores de medidor y recta de mínimos cuadrados con correlación; pasan en la pantalla las Tablas 1, 2, A.1, A.2 y A.3 y la recta de A.2 | 0.11.0 | PR {PR} |
+| 26 dic | Calculadora 12, Conciliación de oleoductos (MPMS 23.1, 2016): pérdida o ganancia de un periodo, suma acumulada y suma móvil, límites de control con las señales de §4.5, límites con rangos móviles para pocos factores de medidor y recta de mínimos cuadrados con correlación; pasan en la pantalla las Tablas 1, 2, A.1, A.2 y A.3 y la recta de A.2 | 0.11.0 | PR 53 |
 | 26 dic | Calculadora 11, Aforo de tanques (MPMS 2.2A, 2019): intervalo de recalibración, circunferencia medida a interior, volumen por pulgada de cada anillo, cinta de trabajo, temperatura de la lámina e inclinación; pasan en la pantalla la Tabla A.2, el Anexo B (B.1.1 a B.1.8 y Tabla B.2) y los dos casos del Anexo D | 0.11.0 | PR 52 |
 | 26 dic | Web sin conexión: service worker con una copia por versión (la página por la red primero, los archivos desde la copia), que borra la copia anterior al activarse; registrado con un script que entra en la CSP por su huella; prueba en CI con el servidor apagado y con una versión nueva | 0.10.6 | PR 50 |
 | 26 dic | Pasos del cálculo en Probador, Estadística y Medición marina (todos los modos), con sección, datos, resultado sin redondear y «Copiar pasos»; cada paso redondeado da lo que imprime la norma | 0.10.5 | PR 49 |
