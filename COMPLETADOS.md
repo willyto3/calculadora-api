@@ -8,10 +8,11 @@ request o en el commit. Fechas de los commits (UTC).
 
 ---
 
-## Del 17 al 24 de diciembre de 2026
+## Del 17 al 26 de diciembre de 2026
 
 | Fecha | Qué quedó | Versión | Referencia |
 |---|---|---|---|
+| 26 dic | Calculadora 11, Aforo de tanques (MPMS 2.2A, 2019): intervalo de recalibración, circunferencia medida a interior, volumen por pulgada de cada anillo, cinta de trabajo, temperatura de la lámina e inclinación; pasan en la pantalla la Tabla A.2, el Anexo B (B.1.1 a B.1.8 y Tabla B.2) y los dos casos del Anexo D | 0.11.0 | PR 52 |
 | 27 dic | Pruebas de MPMS 13.2 en los casos de la revisión de la 0.10.0: t de Student al 99,7 % con forma cerrada (ν = 2), decreciente hasta la normal, límites por rango con tres MF y con n = 2, y en la pantalla el factor con dos MF (94,90097), n fuera de 2 a 10, un MF sin rango y una prueba de una sola corrida | — | PR 59 |
 | 27 dic | Ficha de Play en inglés y portugués (nombre, descripción breve dentro de 80 caracteres y completa) y gráfico destacado en los dos idiomas; la ficha en español suma «Compartir» y las calculadoras que vienen | — | PR 58 |
 | 27 dic | Medidor: vuelta del contador (IV = vuelta − MRo + MRc cuando el cierre es menor), con aviso si falta y su dato en los pasos. Probador: CTDW calculado con MPMS 11.4.1 §6.7 cuando el renglón trae tres números, con paso, nota y aviso fuera de 1 a 40 °C; la introducción dice que no cubre los de volumen pequeño con detectores externos | 0.10.10 | PR 57 |

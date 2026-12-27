@@ -301,6 +301,16 @@ jobs:
           URL="$mv" shot 412-marina 412 2000
           mc='?pantalla=marina&modo=cuna&u=4.90&d=20.18&trim=5.30&lbp=220&s=0.19&l=35.35&tv=379.68'
           URL="$mc" LENG=en-US shot 1366x650-marina-cuna-ingles 1366 650 "$desk" --force-dark-mode
+          # Aforo de tanques: Tabla A.2, circunferencia de B.1.6 y anillos de B.1.7 y B.1.8 (2.2A).
+          af='?pantalla=aforo&modo=intervalo&vl1=14382.68&vh1=187931.69&vl2=15098.44&vh2=188807.28'
+          URL="$af" shot 1366x650-aforo 1366 650 "$desk"
+          URL="$af" shot 412-aforo 412 1800
+          ac='?pantalla=aforo&modo=circunferencia&c=210.665&t=0.4375&cinta=0.0154&salto=platina&ns=14&es=0.75&as=10&dn=67&g1=1&h1=31.2917&g2=0.7389&h2=7.9583'
+          URL="$ac" shot 1366x650-aforo-circunferencia 1366 900 "$desk"
+          URL="$ac&pasos=1" shot 412-aforo-circunferencia-pasos 412 4200
+          ar='?pantalla=aforo&modo=anillos&g=0.7389&anillos=210.3658%200.5%2095.5%0A210.1874%200.4375%2095.5%0A210.4583%200.3125%2097.5%0A210.4164%200.25%2095.5%0A210.4405%200.25%2095.5%0A210.4347%200.25%2096.5'
+          URL="$ar" LENG=en-US shot 1366x650-aforo-anillos-ingles 1366 900 "$desk" --force-dark-mode
+          URL="$ar" LENG=pt-BR shot 412-aforo-anillos-portugues 412 2200
           # Prueba del medidor E.2, corrida 1 (desplazador cautivo, MPMS 12.2 Figura E.2).
           mp='?pantalla=medidor&grupo=producto&prueba=run&probador=cautivo&bpv=0.7109500&nkf=525&pulsos=374.650&tp=85.41&pp=81.0&tm=85.42&pm=84.2&tdr=75.11&gld=0.8&dp=741.614&mat=inox316&od=20&wt=1.5'
           URL="$mp" shot 1366x650-medidor-prueba 1366 650 "$desk"
@@ -443,7 +453,7 @@ jobs:
           sed -i 's#"/\./assets/#"./assets/#g' site/index.html site/assets/*.js
           if grep -q '"/\./assets/' site/index.html site/assets/*.js; then echo "quedan rutas absolutas"; exit 1; fi
           sed -i 's#<html>#<html lang="es">#' site/index.html
-          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF y densidad en línea (API MPMS 11.1), masa y volumen (11.5), tanques (12.1.1), agua y etanol (11.4.1, 11.3.3 y 11.3.4), medidor y probador (12.2 y 12.2.4), estadística (13.2 y 13.3) y medición marina (17.9 y 17.4).">#' site/index.html
+          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF y densidad en línea (API MPMS 11.1), masa y volumen (11.5), tanques (12.1.1), agua y etanol (11.4.1, 11.3.3 y 11.3.4), medidor y probador (12.2 y 12.2.4), estadística (13.2 y 13.3), medición marina (17.9 y 17.4) y aforo de tanques (2.2A).">#' site/index.html
           touch site/.nojekyll
           # Los cambios de arriba no deben tocar los scripts del HTML: sus huellas están en la CSP.
           python3 - site/index.html <<'PY'

@@ -1,6 +1,6 @@
 //! Calculadoras sencillas descritas por datos: cada una es una lista de campos (número, lista o
 //! elección) y una función que calcula bloques de renglones. Las usan las pantallas de MPMS
-//! 12.2.4, 13.2, 13.3, 17.9 y 17.4, que comparten la misma forma: un modo, unos datos y unas
+//! 12.2.4, 13.2, 13.3, 17.9, 17.4 y 2.2A, que comparten la misma forma: un modo, unos datos y unas
 //! tablas de resultado. El cálculo está en `api_core`; aquí solo se leen los datos y se
 //! presentan los resultados redondeados como pide cada norma.
 
@@ -57,6 +57,101 @@ pub struct Field {
     pub hint: Option<T3>,
     /// Solo se ve con estos valores del campo `modo`.
     pub modes: &'static [&'static str],
+    /// Solo se ve si otro campo de opciones tiene uno de estos valores.
+    pub when: Option<(&'static str, &'static [&'static str])>,
+    /// Media fila: dos campos cortos seguidos comparten renglón.
+    pub half: bool,
+    /// Puede ser negativo (temperaturas, correcciones): sin teclado decimal, que en el iPhone no
+    /// trae el signo menos.
+    pub signed: bool,
+    /// Cantidad que se puede escribir con separador de miles: dice al lado cómo se leyó.
+    pub qty: bool,
+}
+
+impl Field {
+    const fn new(
+        key: &'static str,
+        label: T3,
+        kind: Kind,
+        half: bool,
+        modes: &'static [&'static str],
+    ) -> Field {
+        Field {
+            key,
+            label,
+            kind,
+            optional: false,
+            hint: None,
+            modes,
+            when: None,
+            half,
+            signed: false,
+            qty: false,
+        }
+    }
+
+    /// Un número obligatorio, a media fila.
+    pub const fn num(key: &'static str, label: T3, modes: &'static [&'static str]) -> Field {
+        Field::new(key, label, Kind::Num, true, modes)
+    }
+
+    /// Un número que puede quedar vacío, a media fila.
+    pub const fn opt(key: &'static str, label: T3, modes: &'static [&'static str]) -> Field {
+        let mut f = Field::num(key, label, modes);
+        f.optional = true;
+        f
+    }
+
+    /// Varios números o renglones.
+    pub const fn area(key: &'static str, label: T3, modes: &'static [&'static str]) -> Field {
+        Field::new(key, label, Kind::Area, false, modes)
+    }
+
+    /// Una opción de una lista.
+    pub const fn choice(
+        key: &'static str,
+        label: T3,
+        options: &'static [(&'static str, T3)],
+        modes: &'static [&'static str],
+    ) -> Field {
+        Field::new(key, label, Kind::Choice(options), false, modes)
+    }
+
+    /// Con un texto de ayuda debajo.
+    pub const fn hint(mut self, h: T3) -> Field {
+        self.hint = Some(h);
+        self
+    }
+
+    /// Visible solo con estos valores de otro campo.
+    pub const fn when(mut self, key: &'static str, values: &'static [&'static str]) -> Field {
+        self.when = Some((key, values));
+        self
+    }
+
+    /// Admite valores negativos.
+    pub const fn signed(mut self) -> Field {
+        self.signed = true;
+        self
+    }
+
+    /// Volumen, peso o lectura de contador.
+    pub const fn qty(mut self) -> Field {
+        self.qty = true;
+        self
+    }
+
+    /// A lo ancho aunque sea un número.
+    pub const fn wide(mut self) -> Field {
+        self.half = false;
+        self
+    }
+
+    /// A media fila aunque sea una lista.
+    pub const fn narrow(mut self) -> Field {
+        self.half = true;
+        self
+    }
 }
 
 /// Un bloque de resultados con su título.
@@ -123,6 +218,7 @@ impl Spec {
         self.fields
             .iter()
             .filter(|x| x.modes.is_empty() || x.modes.contains(&mode))
+            .filter(|x| x.when.is_none_or(|(k, vals)| vals.contains(&f.get(k))))
             .collect()
     }
 
@@ -385,6 +481,7 @@ pub static SPECS: &[&Spec] = &[
     &crate::prover::SPEC,
     &crate::marine::SPEC,
     &crate::stats::SPEC,
+    &crate::strapping::SPEC,
 ];
 
 #[cfg(test)]
@@ -401,6 +498,14 @@ pub const EXAMPLES: &[(Screen, &str, Lang, &str)] = &[
     (Screen::Marine, crate::marine::ANEXO_A, Lang::Es, "0,9986"),
     (Screen::Marine, crate::marine::A31, Lang::Es, "132,12"),
     (Screen::Stats, crate::stats::B1, Lang::Es, "0,0339"),
+    (Screen::Strapping, crate::strapping::A2, Lang::Es, "15 años"),
+    (Screen::Strapping, crate::strapping::B, Lang::En, "210.2371"),
+    (
+        Screen::Strapping,
+        crate::strapping::RINGS,
+        Lang::Pt,
+        "52,1801",
+    ),
 ];
 
 /// Arma un formulario buscando cada campo por lo que dice su rótulo en español, no por su

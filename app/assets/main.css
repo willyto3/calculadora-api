@@ -411,7 +411,7 @@ p.error {
   background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-control);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
   /* En un teléfono horizontal (412 px de alto) el menú no cabía: se desplaza por dentro. */
-  max-height: calc(100dvh - 120px); overflow-y: auto;
+  max-height: calc(100dvh - 140px); overflow-y: auto;
 }
 .more-item {
   display: flex; align-items: center; gap: var(--space-2); min-height: var(--target);
@@ -424,6 +424,11 @@ p.error {
 .more-item { padding-block: var(--space-2); }
 .more-text { display: flex; flex-direction: column; gap: 2px; }
 .more-desc { font-size: 0.8125rem; font-weight: 400; color: var(--muted); }
+/* Con más de diez calculadoras el menú va en dos columnas, para que quepa a 650 px de alto. */
+@media (min-width: 900px) {
+  .more-menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 520px; }
+  .more-item { white-space: normal; }
+}
 .more-item.soon { cursor: default; color: var(--muted); }
 .more-item .soon-badge { margin-top: 0; margin-inline-start: auto; font-weight: 500; }
 /* Pantalla ancha: con siete calculadoras las pestañas van más juntas, para que quepan todas
@@ -639,3 +644,15 @@ textarea { padding: var(--space-2) var(--space-3); resize: vertical; }
 .link-warn { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); }
 .link-warn p { margin: 0; }
 .warn-close { font: inherit; font-weight: 600; background: transparent; cursor: pointer; }
+
+/* Pantallas por datos: los números cortos van de a dos por renglón, con los campos alineados
+   abajo aunque un rótulo ocupe dos líneas. En tarjetas muy angostas (o con letra grande) van de
+   a uno. */
+.mod-fields { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--space-3); margin-top: var(--space-3); }
+.mod-fields > .hint { margin: 0 0 var(--space-4); }
+.mod-fields > label { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
+@container (min-width: 19em) {
+  .mod-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mod-fields > * { grid-column: 1 / -1; }
+  .mod-fields > .half { grid-column: auto; }
+}

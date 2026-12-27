@@ -298,6 +298,8 @@ pub enum Screen {
     Stats,
     /// Factor de experiencia del buque (MPMS 17.9) y fórmula de cuña (MPMS 17.4).
     Marine,
+    /// Aforo de tanques verticales: recalibración, circunferencias y anillos (MPMS 2.2A).
+    Strapping,
 }
 
 /// Calculadoras activas en la app de Android. Para activar otra, basta con agregarla aquí; las
@@ -335,7 +337,7 @@ impl Screen {
     }
 
     /// Las calculadoras, en el orden de las pestañas y de las tarjetas del inicio.
-    pub const ALL: [Screen; 10] = [
+    pub const ALL: [Screen; 11] = [
         Screen::Api,
         Screen::Vcf,
         Screen::Line,
@@ -346,6 +348,7 @@ impl Screen {
         Screen::Prover,
         Screen::Stats,
         Screen::Marine,
+        Screen::Strapping,
     ];
 
     pub fn key(self) -> &'static str {
@@ -361,6 +364,7 @@ impl Screen {
             Screen::Prover => "probador",
             Screen::Marine => "marina",
             Screen::Stats => "estadistica",
+            Screen::Strapping => "aforo",
         }
     }
 
