@@ -134,7 +134,7 @@ async function axe(label) {
   return { label, violations: r || [] };
 }
 
-const SCREENS = ['api', 'vcf', 'linea', 'conversiones', 'tanque', 'agua-etanol', 'medidor', 'probador', 'marina', 'estadistica', 'aforo', 'conciliacion', 'masa-presion'];
+const SCREENS = ['api', 'vcf', 'linea', 'conversiones', 'tanque', 'agua-etanol', 'medidor', 'probador', 'marina', 'estadistica', 'aforo', 'conciliacion', 'masa-presion', 'camion'];
 const BASES = [['compilada', local], ...(published ? [['publicada', published]] : [])];
 json.axe = {};
 for (const [name, base] of BASES) {

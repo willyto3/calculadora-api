@@ -3,7 +3,8 @@
 Calculadora de medición de hidrocarburos líquidos de Black Dog Solutions: gravedad API,
 densidad a la base, factor de corrección de volumen (VCF), densidad en línea, conversiones,
 tanques, agua y etanol, medidor, probador, estadística de medición, medición marina, aforo de
-tanques, conciliación y masa por presión hidrostática (trece calculadoras en la web; en Android están activas Gravedad API y VCF). Para trabajar en el repo, empieza por la
+tanques, conciliación, masa por presión hidrostática y
+carga de crudo a camión (catorce calculadoras en la web; en Android están activas Gravedad API y VCF). Para trabajar en el repo, empieza por la
 [guía del repo](./GUIA-DEL-REPO.md). Todo en Rust: un núcleo de cálculo sin interfaz (`api_core`) y una app
 en [Dioxus 0.7](https://dioxuslabs.com) que compila para **web (WASM)** y **Android**.
 
@@ -14,7 +15,7 @@ del hidrómetro, API MPMS 11.1-2004 para el paso a la base y el VCF, API MPMS 11
 volumen, API MPMS 12.1.1 para tanques, API MPMS 11.4.1, 11.3.3 y 11.3.4 para agua y etanol,
 API MPMS 12.2 para el medidor, 12.2.4 para el probador, 13.2 y 13.3 para la estadística, 17.9
 y 17.4 para la medición marina, 2.2A para el aforo de tanques, 23.1 para la
-conciliación y 16.2 para la masa por presión hidrostática. En el inicio del teléfono la línea es general:
+conciliación, 16.2 para la masa por presión hidrostática y 18.2 para la carga a camión. En el inicio del teléfono la línea es general:
 «Medición de hidrocarburos líquidos».
 
 | Operación | Norma y sección |
@@ -41,6 +42,7 @@ conciliación y 16.2 para la masa por presión hidrostática. En el inicio del t
 | Aforo de tanques verticales por encintado: intervalo de recalibración, correcciones de la circunferencia, volumen por pulgada de cada anillo, temperatura de la lámina e inclinación | API MPMS 2.2A (2019) §12, §19 y Anexos A, B y D |
 | Conciliación de oleoductos: pérdida o ganancia, porcentajes acumulados, límites de control, tendencia y correlación | API MPMS 23.1 (2016) §4.2, §4.5, §4.10 y Anexo A |
 | Masa de un tanque vertical por presión hidrostática (HTG): densidad, nivel, masa y exactitud | API MPMS 16.2 (1994, R2012) Apéndice A |
+| Crudo de tanque a camión: volumen neto por niveles o con medidor y su incertidumbre | API MPMS 18.2 (2016) §13.2 y Anexo B |
 
 Grupos: crudo (tablas A), productos refinados (tablas B, subgrupo por densidad), lubricantes
 (tablas D). El núcleo también acepta α60 dado (aplicaciones especiales, tablas C), aunque la
@@ -117,6 +119,7 @@ calculadora-api/
 │   ├── src/mpms2_2a.rs        # MPMS 2.2A: aforo de tanques por encintado
 │   ├── src/mpms23_1.rs        # MPMS 23.1: conciliación de oleoductos
 │   ├── src/mpms16_2.rs        # MPMS 16.2: masa por presión hidrostática (HTG)
+│   ├── src/mpms18_2.rs        # MPMS 18.2: crudo de tanque a camión y su incertidumbre
 │   ├── tests/                 # ejemplos publicados en cada norma (un archivo por norma)
 │   └── examples/cross_check.rs
 ├── app/                       # interfaz Dioxus (web y Android)
@@ -462,6 +465,8 @@ redondeado da lo que imprime la norma (§13 de 12.2.4, §5.5.5.4 y B.1 de 13.3, 
 **Conciliación** (`?pantalla=conciliacion`): API MPMS 23.1 (2016), en la unidad que se escriba. Modos: `periodo` (`bi`, `r`, `ci`, `d`; `contra` = `recibos` o `entregas`; `signo` = `negativa` o `positiva` para la pérdida), `acumulado` (`periodos`: cantidad y L/G por renglón, en la misma unidad; da la suma acumulada y la móvil), `limites` (`lg` en %, y `nuevos` para comparar periodos nuevos con los límites de la historia), `factores` (`mf`: límites con rangos móviles para menos de 24 factores) y `tendencia` (`xy` por renglón y `x` para proyectar). Avisa los puntos fuera de los límites y cinco seguidos de un lado de la media o en una dirección (§4.5.7). Pruebas: Tablas 1, 2, A.1, A.2 y A.3 y la recta de A.2, en el núcleo y en la pantalla. En la recta la norma imprime 51,9 para el corte porque redondea antes la pendiente; sin redondear da 52,0. Los límites que siguen una tendencia (§4.8.4) no están: la norma no trae ejemplo.
 
 **Masa por presión** (`?pantalla=masa-presion`): API MPMS 16.2 (1994, R2012). La unidad de presión, `up` (`pa`, `kpa`, `mbar`, `bar`; `inh2o`, `psi`), decide el sistema: m, m³, kg/m³ y kg, o ft, ft³, lb/ft³ y lb. Modo `masa`: `p1`; `dens` = `p2` (con `p2` y `h`) o `dato` (con `d`); `techo` = `fijo` (con `p3`, `ht` y `dv`) o `flotante` (con `wr`); opcionales `da`, `g`, `hb`, `ho`; y los volúmenes de la tabla de aforo `v`, `yb` y `vw` (`uv` = `ft3` o `bbl`). Sin `v` da la densidad y el nivel, con los que se lee la tabla. Modo `exactitud`: `ep`, `ea` y `eg`. Pruebas: ejemplo D.2 en Pa y en pulgadas de agua y Tabla A-2, en el núcleo y en la pantalla. Erratas de la norma: imprime 10,000 kg donde sus datos dan 1 000 000 kg, y 1067.391 ft² en la lista de datos donde el cálculo usa 1076.391 ft².
+
+**Carga a camión** (`?pantalla=camion`): API MPMS 18.2 (2016), solo crudo, en bbl, °F y psig. Modo `estatico`: `lo`, `lc` y `dl` (niveles y su ±), `lt`, `ltc` y `dlt` (tabla de aforo en bbl por unidad de nivel), `lw` y `dlw` (agua libre). Modo `dinamico`: `ivo`, `ivc`, `div`, `mf` y `dmf`. Los dos: `api`, `t`, `p` y `sw` con sus ± `dapi`, `dt`, `dp` y `dsw`, y `meta` para comparar con un máximo en %. CTL y CPL salen de MPMS 11.1-2004; las incertidumbres, del Anexo B. Pruebas: ejemplos 1 y 2 de §13.2, en el núcleo y en la pantalla. La ecuación impresa para el ± del GOV no lleva la lectura del agua libre, pero el ±0,42 bbl del ejemplo 1 solo sale con ella: se incluye, y con `dlw=0` queda la ecuación impresa. Erratas de la norma: 10.010147 ft donde 10 ft 1 1/4 in son 10,104167 ft, y 178.38 bbl donde sus factores dan 174,38.
 
 ### Publicación en GitHub Pages
 
