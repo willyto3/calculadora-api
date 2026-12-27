@@ -13,6 +13,7 @@
 //! - API MPMS 12.2 (2021): tiquete de medidor y repetibilidad de pruebas ([`mpms12_2`]).
 //! - API MPMS 2.2A (2019): aforo de tanques verticales ([`mpms2_2a`]).
 //! - API MPMS 23.1 (2016): conciliación en oleoductos ([`mpms23_1`]).
+//! - API MPMS 16.2 (1994, R2012): masa por presión hidrostática ([`mpms16_2`]).
 //! - API MPMS 11.4.1 (2018): densidad del agua, CTL, CPL, CTPL y CTDW ([`mpms11_4_1`]).
 //! - API MPMS 11.3.3 (2019): etanol combustible desnaturalizado ([`mpms11_3_3`]).
 //! - API MPMS 11.3.4 (2019): mezclas de gasolina y etanol, escenario 4 ([`mpms11_3_4`]).
@@ -37,6 +38,7 @@ pub mod mpms12_2;
 pub mod mpms12_2_4;
 pub mod mpms13_2;
 pub mod mpms13_3;
+pub mod mpms16_2;
 pub mod mpms17_4;
 pub mod mpms17_9;
 pub mod mpms23_1;

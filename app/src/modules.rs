@@ -1,6 +1,6 @@
 //! Calculadoras sencillas descritas por datos: cada una es una lista de campos (número, lista o
 //! elección) y una función que calcula bloques de renglones. Las usan las pantallas de MPMS
-//! 12.2.4, 13.2, 13.3, 17.9, 17.4, 2.2A y 23.1, que comparten la misma forma: un modo, unos datos y unas
+//! 12.2.4, 13.2, 13.3, 17.9, 17.4, 2.2A, 23.1 y 16.2, que comparten la misma forma: un modo, unos datos y unas
 //! tablas de resultado. El cálculo está en `api_core`; aquí solo se leen los datos y se
 //! presentan los resultados redondeados como pide cada norma.
 
@@ -431,11 +431,17 @@ pub fn localize_cite(lang: Lang, s: &str) -> String {
         Lang::En => &[
             (" y ", " and "),
             ("Anexo", "Annex"),
+            ("Apéndice", "Appendix"),
             ("Tabla", "Table"),
             ("Ec.", "Eq."),
             (" a ", " to "),
         ],
-        Lang::Pt => &[(" y ", " e "), ("Tabla", "Tabela"), ("Ec.", "Eq.")],
+        Lang::Pt => &[
+            (" y ", " e "),
+            ("Apéndice", "Apêndice"),
+            ("Tabla", "Tabela"),
+            ("Ec.", "Eq."),
+        ],
     };
     pairs
         .iter()
@@ -452,6 +458,7 @@ pub static SPECS: &[&Spec] = &[
     &crate::stats::SPEC,
     &crate::strapping::SPEC,
     &crate::recon::SPEC,
+    &crate::htg::SPEC,
 ];
 
 #[cfg(test)]
@@ -480,6 +487,8 @@ pub const EXAMPLES: &[(Screen, &str, Lang, &str)] = &[
     (Screen::Recon, crate::recon::A1, Lang::Pt, "0,023"),
     (Screen::Recon, crate::recon::A2, Lang::En, "0.99972"),
     (Screen::Recon, crate::recon::LINE_A2, Lang::Es, "-63,43"),
+    (Screen::Htg, crate::htg::D2, Lang::Es, "1000000"),
+    (Screen::Htg, crate::htg::D2_USC, Lang::En, "62.428"),
 ];
 
 /// Arma un formulario buscando cada campo por lo que dice su rótulo en español, no por su

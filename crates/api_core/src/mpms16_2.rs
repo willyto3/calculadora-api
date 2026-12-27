@@ -1,0 +1,210 @@
+//! API MPMS 16.2 (1994, R2012): masa de líquido en tanques cilíndricos verticales por presión
+//! hidrostática (HTG), Apéndice A. La biblioteca de normas la anota como retirada por API en 2023.
+//!
+//! P1 es el sensor cerca del fondo, P2 el de más arriba, dentro del líquido, y P3 el del vapor,
+//! bajo el techo. La diferencia P1 − P2 da la densidad; P1 − P3, la masa por unidad de área.
+//!
+//! La unidad de presión decide el sistema (Tabla A-1): con Pa, kPa, mbar o bar, el nivel va en
+//! m, el volumen en m³, la densidad en kg/m³ y la masa en kg; con in H2O (a 68 °F) o psig, en
+//! ft, ft³, lb/ft³ y lb.
+
+use crate::norm::{Cite, Cited, Norm};
+
+const N: Norm = Norm::Mpms16_2;
+
+/// Pies cúbicos en un barril: 42 gal de 231 in³.
+pub const FT3_PER_BBL: f64 = 42.0 * 231.0 / 1728.0;
+
+/// Unidad de las presiones manométricas.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pressure {
+    Pa,
+    KPa,
+    Mbar,
+    Bar,
+    /// Pulgadas de agua a 68 °F.
+    InH2O,
+    Psig,
+}
+
+impl Pressure {
+    /// Constante N de la Tabla A-1.
+    pub fn n(self) -> f64 {
+        match self {
+            Pressure::Pa => 1.0,
+            Pressure::KPa => 1000.0,
+            Pressure::Mbar => 100.0,
+            Pressure::Bar => 100_000.0,
+            Pressure::InH2O => 167.0791,
+            Pressure::Psig => 4633.063,
+        }
+    }
+
+    pub fn is_si(self) -> bool {
+        !matches!(self, Pressure::InH2O | Pressure::Psig)
+    }
+
+    /// Gravedad estándar en el sistema de la unidad (D.1), m/s² o ft/s².
+    pub fn standard_gravity(self) -> f64 {
+        if self.is_si() { 9.80665 } else { 32.17404856 }
+    }
+
+    /// Densidad del aire del ejemplo D.2: 1,2 kg/m³ o su equivalente en lb/ft³.
+    pub fn example_air(self) -> f64 {
+        if self.is_si() { 1.2 } else { 0.074914 }
+    }
+}
+
+/// De dónde sale la densidad del líquido (A.3 y Nota 9).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Density {
+    /// Con P2 y la distancia vertical H entre los sensores P1 y P2.
+    Sensors {
+        p2: f64,
+        h: f64,
+    },
+    Manual(f64),
+}
+
+/// Presión y vapor bajo un techo fijo.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Vapor {
+    pub p3: f64,
+    /// Distancia vertical entre los sensores P1 y P3, Ht.
+    pub ht: f64,
+    /// Densidad del vapor, DV. Sin ella vale la del aire (Notas 10 y 11).
+    pub dv: Option<f64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Reading {
+    pub unit: Pressure,
+    pub p1: f64,
+    pub density: Density,
+    /// Sin P3 (techo flotante o venteo abierto): el vapor es aire.
+    pub vapor: Option<Vapor>,
+    /// Gravedad local.
+    pub g: f64,
+    /// Densidad del aire ambiente, DA.
+    pub air: f64,
+    /// Altura del sensor P1 sobre el punto de referencia HTG, Hb.
+    pub hb: f64,
+    /// Altura del punto de referencia HTG sobre el de la tabla de aforo, Ho.
+    pub ho: f64,
+}
+
+/// Densidad y nivel, que no necesitan la tabla de aforo.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Level {
+    pub density: f64,
+    /// Nivel desde el punto de referencia de la tabla de aforo, L.
+    pub level: f64,
+    /// Masa por unidad de área sobre el sensor P1 (el corchete de A.6).
+    pub head: f64,
+}
+
+impl Cited for Level {
+    fn cite(&self) -> Cite {
+        N.at("Apéndice A, A.3 y A.4")
+    }
+}
+
+/// Densidad (A.3) y nivel (A.4). `None` si los datos no dan un nivel por encima del sensor P1.
+pub fn level(x: &Reading) -> Option<Level> {
+    let n = x.unit.n();
+    let base = [x.p1, x.g, x.air, x.hb, x.ho];
+    if base.iter().any(|v| !v.is_finite()) || x.p1 <= 0.0 || x.g <= 0.0 || x.air < 0.0 {
+        return None;
+    }
+    let density = match x.density {
+        Density::Sensors { p2, h } if h > 0.0 && p2.is_finite() && p2 < x.p1 => {
+            n * (x.p1 - p2) / (x.g * h) + x.air
+        }
+        Density::Manual(d) if d.is_finite() => d,
+        _ => return None,
+    };
+    let (p3, ht, dv) = match x.vapor {
+        Some(v) if v.p3.is_finite() && v.ht > 0.0 => (v.p3, v.ht, v.dv.unwrap_or(x.air)),
+        Some(_) => return None,
+        // Con DV = DA la altura Ht se cancela en A.4 y A.6.
+        None => (0.0, 0.0, x.air),
+    };
+    if dv.is_nan() || dv < 0.0 || density <= dv {
+        return None;
+    }
+    let pressure = n * (x.p1 - p3) / x.g;
+    let above = (pressure - ht * (dv - x.air)) / (density - dv);
+    let level = x.ho + x.hb + above;
+    // A.6 escribe la altura del vapor como Ht + Hb − L, es decir con L medido desde el punto de
+    // referencia HTG; con Ho distinto de cero hay que descontarlo.
+    let head = pressure - dv * (ht - above) + x.air * ht;
+    if above.is_nan() || above <= 0.0 || (x.vapor.is_some() && above > ht) {
+        return None;
+    }
+    Some(Level {
+        density,
+        level,
+        head,
+    })
+}
+
+/// Volúmenes de la tabla de aforo y masa del techo flotante.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Tank {
+    /// Volumen de la tabla al nivel L, V.
+    pub volume: f64,
+    /// Volumen por debajo del sensor P1 (a Hb + Ho), Yb.
+    pub heel: f64,
+    /// Agua libre, VW.
+    pub water: f64,
+    /// Masa del techo flotante, WR.
+    pub roof: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Mass {
+    /// Área equivalente, AE.
+    pub area: f64,
+    /// Masa sobre el sensor P1, Mt.
+    pub head: f64,
+    /// Masa por debajo del sensor P1, Mb.
+    pub heel: f64,
+    /// Masa del producto, M.
+    pub mass: f64,
+    /// Masa aparente en aire, Ma.
+    pub in_air: f64,
+}
+
+impl Cited for Mass {
+    fn cite(&self) -> Cite {
+        N.at("Apéndice A, A.5 a A.9")
+    }
+}
+
+/// Masa del producto (A.5 a A.9). `None` si los volúmenes no caben uno en otro.
+pub fn mass(x: &Reading, t: &Tank) -> Option<Mass> {
+    let l = level(x)?;
+    let v = [t.volume, t.heel, t.water, t.roof];
+    if v.iter().any(|a| a.is_nan() || *a < 0.0) || t.volume <= t.heel || t.water > t.heel {
+        return None;
+    }
+    let area = (t.volume - t.heel) / (l.level - x.hb - x.ho);
+    let head = area * l.head;
+    let heel = (t.heel - t.water) * l.density;
+    let mass = head + heel - t.roof;
+    (mass > 0.0).then(|| Mass {
+        area,
+        head,
+        heel,
+        mass,
+        in_air: mass * (1.0 - x.air / l.density),
+    })
+}
+
+/// Exactitud de la masa en ± % de la lectura (A.10), con las de P1, la gravedad local y el área.
+pub fn accuracy(p1: f64, g: f64, area: f64) -> Option<f64> {
+    [p1, g, area]
+        .iter()
+        .all(|x| *x >= 0.0 && x.is_finite())
+        .then(|| (p1 * p1 + g * g + area * area).sqrt())
+}

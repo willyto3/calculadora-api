@@ -256,6 +256,14 @@ jobs:
           URL="$cl" shot 412-conciliacion-limites 412 1900
           ct='?pantalla=conciliacion&modo=tendencia&xy=1%20-20%0A2%20-60%0A3%20-140%0A4%20-200%0A5%20-280%0A6%20-320&x=7'
           URL="$ct" LENG=pt-BR shot 412-conciliacion-tendencia-portugues 412 1900
+          # Masa por presión: ejemplo D.2 en Pa y en pulgadas de agua (16.2).
+          hp='?pantalla=masa-presion&up=pa&p1=101537.1275&p2=77029.0725&h=2.5&p3=3500&ht=20&dv=1.25&da=1.2&g=9.815&v=1000'
+          URL="$hp" shot 1366x650-masa-presion 1366 1000 "$desk"
+          URL="$hp" shot 412-masa-presion 412 2600
+          URL="$hp&pasos=1" shot 412-masa-presion-pasos 412 4600
+          hu='?pantalla=masa-presion&up=inh2o&p1=408.3683&p2=309.8003&h=8.2021&p3=14.07646&ht=65.6168&dv=0.078035&da=0.074914&g=32.20144&uv=ft3&v=35314.667'
+          URL="$hu" LENG=en-US shot 1366x650-masa-presion-ingles 1366 1000 "$desk" --force-dark-mode
+          URL='?pantalla=masa-presion&up=kpa&dens=dato&d=850&techo=flotante&p1=80&v=2000&yb=50&vw=10&wr=30000&hb=0.3' LENG=pt-BR shot 412-masa-presion-flotante-portugues 412 2600
           # Prueba del medidor E.2, corrida 1 (desplazador cautivo, MPMS 12.2 Figura E.2).
           mp='?pantalla=medidor&grupo=producto&prueba=run&probador=cautivo&bpv=0.7109500&nkf=525&pulsos=374.650&tp=85.41&pp=81.0&tm=85.42&pm=84.2&tdr=75.11&gld=0.8&dp=741.614&mat=inox316&od=20&wt=1.5'
           URL="$mp" shot 1366x650-medidor-prueba 1366 650 "$desk"
@@ -398,7 +406,7 @@ jobs:
           sed -i 's#"/\./assets/#"./assets/#g' site/index.html site/assets/*.js
           if grep -q '"/\./assets/' site/index.html site/assets/*.js; then echo "quedan rutas absolutas"; exit 1; fi
           sed -i 's#<html>#<html lang="es">#' site/index.html
-          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF y densidad en línea (API MPMS 11.1), masa y volumen (11.5), tanques (12.1.1), agua y etanol (11.4.1, 11.3.3 y 11.3.4), medidor y probador (12.2 y 12.2.4), estadística (13.2 y 13.3), medición marina (17.9 y 17.4), aforo de tanques (2.2A) y conciliación (23.1).">#' site/index.html
+          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF y densidad en línea (API MPMS 11.1), masa y volumen (11.5), tanques (12.1.1), agua y etanol (11.4.1, 11.3.3 y 11.3.4), medidor y probador (12.2 y 12.2.4), estadística (13.2 y 13.3), medición marina (17.9 y 17.4), aforo de tanques (2.2A), conciliación (23.1) y masa por presión hidrostática (16.2).">#' site/index.html
           touch site/.nojekyll
           # Los cambios de arriba no deben tocar los scripts del HTML: sus huellas están en la CSP.
           python3 - site/index.html <<'PY'
