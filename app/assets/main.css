@@ -618,6 +618,8 @@ p.error {
 
 /* Tanque: las cifras no se parten en dos líneas; si falta ancho, se parte el nombre de la fila. */
 .tank-out .conv-table td { white-space: nowrap; }
+/* En el teléfono, «valor ± incertidumbre» sin redondear baja el ± a otra línea (Carga a camión). */
+@media (max-width: 599px) { .tank-out .conv-table .raw { white-space: normal; overflow-wrap: break-word; } }
 /* Tanque, Agua y etanol en teléfonos angostos (320 a 379 px): cada fila se apila, con el
    nombre arriba a lo ancho y debajo las dos cifras, en vez de achicar la letra o partir el
    nombre en cuatro renglones. Los encabezados de columna quedan sobre las cifras. */

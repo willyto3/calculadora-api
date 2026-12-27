@@ -282,7 +282,8 @@ fn delivery(f: &ModForm, lang: Lang) -> Result<c::Delivery, Problem> {
 /// «valor ± incertidumbre», redondeado y sin redondear.
 fn pm(lang: Lang, label: &str, x: c::Uncertain, d: usize) -> Row {
     let inc = 10f64.powi(-(d as i32));
-    let text = |v: f64, e: f64, d: usize| n(lang, format!("{v:.d$} ± {e:.d$}"));
+    // Con espacio duro, el ± no se separa de su número al partir la línea.
+    let text = |v: f64, e: f64, d: usize| n(lang, format!("{v:.d$} ±\u{a0}{e:.d$}"));
     Row {
         unit: label.to_string(),
         rounded: text(r(x.value, inc), r(x.delta, inc), d),
@@ -615,12 +616,12 @@ mod tests {
             ],
         );
         let b = compute(&f, Lang::Es).unwrap();
-        assert_eq!(get(&b, NET[0]), "178,66 ± 0,43");
-        assert_eq!(get(&b, GSV[0]), "179,02 ± 0,43");
-        assert_eq!(get(&b, GROSS_S[0]), "177,92 ± 0,42");
+        assert_eq!(get(&b, NET[0]), "178,66 ±\u{a0}0,43");
+        assert_eq!(get(&b, GSV[0]), "179,02 ±\u{a0}0,43");
+        assert_eq!(get(&b, GROSS_S[0]), "177,92 ±\u{a0}0,42");
         assert_eq!(get(&b, NET_PCT[0]), "0,24");
-        assert_eq!(get(&b, "CTL"), "1,00619 ± 0,00033");
-        assert_eq!(get(&b, "Densidad a 60 °F (kg/m³)"), "812,41 ± 0,47");
+        assert_eq!(get(&b, "CTL"), "1,00619 ±\u{a0}0,00033");
+        assert_eq!(get(&b, "Densidad a 60 °F (kg/m³)"), "812,41 ±\u{a0}0,47");
         assert!(b[0].notes.is_empty());
         assert_eq!(steps(&f, Lang::Es).unwrap().len(), 10);
     }
@@ -628,11 +629,11 @@ mod tests {
     #[test]
     fn example_2_and_target() {
         let b = run(EX2, Lang::En);
-        assert_eq!(get(&b, NET[1]), "174.38 ± 0.28");
-        assert_eq!(get(&b, GSV[1]), "174.73 ± 0.28");
-        assert_eq!(get(&b, GROSS_D[1]), "176.89 ± 0.27");
+        assert_eq!(get(&b, NET[1]), "174.38 ±\u{a0}0.28");
+        assert_eq!(get(&b, GSV[1]), "174.73 ±\u{a0}0.28");
+        assert_eq!(get(&b, GROSS_D[1]), "176.89 ±\u{a0}0.27");
         assert_eq!(get(&b, NET_PCT[1]), "0.16");
-        assert_eq!(get(&b, "CPL"), "1.00030 ± 0.00002");
+        assert_eq!(get(&b, "CPL"), "1.00030 ±\u{a0}0.00002");
         let b = run(&format!("{EX2}&meta=0.2"), Lang::Es);
         assert_eq!(b[0].notes, ["Cumple el máximo de ± 0,2 %."]);
         let b = run(&format!("{EX1}&meta=0.2"), Lang::Es);
@@ -644,7 +645,7 @@ mod tests {
     fn blanks_and_problems() {
         let q = "?lo=19&lc=10&lt=20&api=42.5&t=60&sw=0";
         let b = run(q, Lang::Es);
-        assert_eq!(get(&b, NET[0]), "180,00 ± 0,00");
+        assert_eq!(get(&b, NET[0]), "180,00 ±\u{a0}0,00");
         assert_eq!(b.len(), 2);
         assert_eq!(b[0].notes.len(), 1);
         let b = run(
@@ -653,7 +654,7 @@ mod tests {
         );
         assert!(b[0].notes[0].starts_with("El nivel subió"));
         let b = run(&format!("{q}&lw=0.5"), Lang::Es);
-        assert_eq!(get(&b, GROSS_S[0]), "170,00 ± 0,00");
+        assert_eq!(get(&b, GROSS_S[0]), "170,00 ±\u{a0}0,00");
         let err = |q: &str| compute(&SPEC.parse_query(q).0, Lang::Es).unwrap_err();
         assert_eq!(err("?lo=19&lc=10&lt=20&t=60&sw=0"), Problem::Missing("api"));
         assert!(matches!(
