@@ -18,6 +18,13 @@ jni = "0.21"
 ndk-context = "0.1"
 base64 = "0.22"
 
+# Puente con la página en la web (app/src/puente.rs): las mismas versiones que ya usa Dioxus.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4.80"
+futures-channel = "0.3.34"
+futures-util = "0.3.34"
+
 [dev-dependencies]
 dioxus-ssr = "0.7"
 

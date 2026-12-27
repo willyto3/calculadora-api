@@ -87,20 +87,6 @@ pub fn dump(f: &Forms) -> String {
     Value::Object(m).to_string()
 }
 
-/// JavaScript que lee lo guardado (texto vacío si no hay o no se puede).
-pub fn js_read() -> String {
-    format!(
-        "let s = null; try {{ s = sessionStorage.getItem('{KEY}'); }} catch (e) {{}} return s || '';"
-    )
-}
-
-/// JavaScript que guarda el JSON dado.
-pub fn js_write(json: &str) -> String {
-    // Un texto JSON es también un literal de cadena válido en JavaScript.
-    let lit = serde_json::to_string(json).unwrap_or_else(|_| "\"\"".into());
-    format!("try {{ sessionStorage.setItem('{KEY}', {lit}); }} catch (e) {{}}")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -188,11 +174,5 @@ mod tests {
         let f = s.fluids.unwrap();
         assert_eq!(f.pct, "15");
         assert_eq!(f.mode, FluidsForm::default().mode);
-    }
-
-    #[test]
-    fn write_script_quotes_the_json() {
-        let js = js_write(r#"{"a":"it's \"x\""}"#);
-        assert!(js.contains(r#""{\"a\":\"it's \\\"x\\\"\"}""#), "{js}");
     }
 }

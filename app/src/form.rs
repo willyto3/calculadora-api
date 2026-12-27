@@ -823,6 +823,141 @@ pub const LINK_PARAMS: [&str; 11] = [
     "escala",
 ];
 
+/// Codifica un valor para la dirección: deja letras, cifras y `-._~` y pasa lo demás a `%XX`
+/// (espacios, saltos de línea, comas, `&`, `=`), para que `url_decode` lo lea igual.
+pub fn url_encode(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+/// Arma la parte `?…` de un enlace con los pares que tienen valor (los vacíos no van).
+pub fn build_query(pairs: &[(&str, &str)]) -> String {
+    let parts: Vec<String> = pairs
+        .iter()
+        .filter(|(_, v)| !v.trim().is_empty())
+        .map(|(k, v)| format!("{k}={}", url_encode(v.trim())))
+        .collect();
+    format!("?{}", parts.join("&"))
+}
+
+impl ObservedForm {
+    /// Datos borrados para escribir otro caso: quedan el tipo de lectura, la unidad y el grupo.
+    pub fn cleared(&self) -> Self {
+        Self {
+            value: String::new(),
+            t: String::new(),
+            t2: String::new(),
+            meniscus: String::new(),
+            cert: String::new(),
+            therm: String::new(),
+            scale: String::new(),
+            ..self.clone()
+        }
+    }
+
+    /// Enlace con los datos de Gravedad API (lo lee `from_query`).
+    pub fn to_query(&self) -> String {
+        build_query(&[
+            ("tipo", &self.kind),
+            ("valor", &self.value),
+            ("t", &self.t),
+            ("t2", &self.t2),
+            ("ut", &self.t_unit),
+            ("grupo", &self.group),
+            ("menisco", &self.meniscus),
+            ("cert-hidrometro", &self.cert),
+            ("cert-termometro", &self.therm),
+            ("escala", &self.scale),
+        ])
+    }
+}
+
+impl VcfForm {
+    /// Datos borrados para escribir otro caso: quedan las unidades, el grupo y la base; la
+    /// densidad deja de venir de Gravedad API.
+    pub fn cleared(&self) -> Self {
+        Self {
+            linked: false,
+            value: String::new(),
+            t: String::new(),
+            p: String::new(),
+            vol: String::new(),
+            ..self.clone()
+        }
+    }
+
+    /// Enlace con los datos de VCF (lo lee `vcf_from_query`). Si la densidad viene de
+    /// Gravedad API, `linked` lleva la de ese resultado (tipo, valor y grupo), que el enlace no
+    /// puede traer de otro modo.
+    pub fn to_query(&self, linked: Option<(&str, String, &str)>) -> String {
+        let (kind, value, group) = match (self.linked, linked) {
+            (true, Some((k, v, g))) => (k.to_string(), v, g.to_string()),
+            (true, None) => (String::new(), String::new(), self.group.clone()),
+            (false, _) => (self.kind.clone(), self.value.clone(), self.group.clone()),
+        };
+        let base = if self.base_manual {
+            self.base.as_str()
+        } else {
+            ""
+        };
+        let mut pairs: Vec<(&str, &str)> = vec![("pantalla", "vcf")];
+        if !kind.is_empty() {
+            pairs.push((kind.as_str(), value.as_str()));
+        }
+        pairs.extend([
+            ("grupo", group.as_str()),
+            ("t", &self.t),
+            ("ut", &self.t_unit),
+            ("p", &self.p),
+            ("up", &self.p_unit),
+            ("base", base),
+            ("v", &self.vol),
+        ]);
+        build_query(&pairs)
+    }
+}
+
+impl LineForm {
+    /// Datos borrados para escribir otro caso: quedan las unidades, el grupo y la base.
+    pub fn cleared(&self) -> Self {
+        Self {
+            value: String::new(),
+            t: String::new(),
+            p: String::new(),
+            mt: String::new(),
+            mp: String::new(),
+            vol: String::new(),
+            ..self.clone()
+        }
+    }
+
+    /// Enlace con los datos de Densidad en línea (lo lee `line_from_query`).
+    pub fn to_query(&self) -> String {
+        build_query(&[
+            ("pantalla", "linea"),
+            ("tipo", &self.kind),
+            ("valor", &self.value),
+            ("t", &self.t),
+            ("ut", &self.t_unit),
+            ("p", &self.p),
+            ("up", &self.p_unit),
+            ("grupo", &self.group),
+            ("base", &self.base),
+            ("tm", &self.mt),
+            ("pm", &self.mp),
+            ("v", &self.vol),
+            ("ven", &self.vol_at),
+        ])
+    }
+}
+
 /// Decodifica `%XX` y `+` de un componente de la dirección. Devuelve `None` si queda texto
 /// que no es UTF-8 válido.
 pub fn url_decode(s: &str) -> Option<String> {
@@ -1192,6 +1327,103 @@ mod tests {
         assert!(!more.contains(&Screen::Meter) && more.contains(&Screen::Tank));
         let (shown, _) = Screen::tabs(Screen::Vcf);
         assert_eq!(shown, Screen::FIXED.to_vec());
+    }
+
+    /// El enlace de cada pantalla vuelve a dar los mismos datos (botón «Copiar enlace»).
+    #[test]
+    fn link_round_trip_on_every_screen() {
+        let o = ObservedForm::default();
+        assert_eq!(from_query(&o.to_query()).unwrap().form, o);
+        let o = ObservedForm {
+            kind: "d15".into(),
+            value: "858,3".into(),
+            t: "25".into(),
+            t2: "25.2".into(),
+            t_unit: "C".into(),
+            meniscus: "0.7".into(),
+            therm: "-0.1".into(),
+            scale: "20".into(),
+            ..ObservedForm::default()
+        };
+        let d = from_query(&o.to_query()).unwrap();
+        assert!(d.problems.is_empty(), "{:?}", d.problems);
+        assert_eq!(d.form, o);
+
+        let v = VcfForm::default();
+        assert_eq!(vcf_from_query(&v.to_query(None)).form, v);
+        let v = VcfForm {
+            linked: false,
+            kind: "api".into(),
+            value: "32".into(),
+            base: "15C".into(),
+            base_manual: true,
+            vol: "1000".into(),
+            ..VcfForm::default()
+        };
+        assert_eq!(vcf_from_query(&v.to_query(None)).form, v);
+        // Con la densidad de Gravedad API, el enlace lleva ese valor.
+        let q = VcfForm::default().to_query(Some(("api", "32.0".into(), "producto")));
+        let d = vcf_from_query(&q);
+        assert!(!d.form.linked && d.form.kind == "api" && d.form.value == "32.0");
+        assert_eq!(d.form.group, "producto");
+
+        let l = LineForm::default();
+        assert_eq!(line_from_query(&l.to_query()).form, l);
+        let l = LineForm {
+            value: "823.7".into(),
+            t: "26.8".into(),
+            mt: "30".into(),
+            mp: "200".into(),
+            vol: "50".into(),
+            vol_at: "medidor".into(),
+            ..LineForm::default()
+        };
+        assert_eq!(line_from_query(&l.to_query()).form, l);
+
+        let c = crate::conv::ConvForm::default();
+        assert_eq!(crate::conv::conv_from_query(&c.to_query()).0, c);
+        let t = crate::tank::TankForm::default();
+        assert_eq!(crate::tank::tank_from_query(&t.to_query()).0, t);
+        let f = crate::fluids::FluidsForm::default();
+        assert_eq!(crate::fluids::fluids_from_query(&f.to_query()).0, f);
+        let m = crate::meter::MeterForm::default();
+        assert_eq!(crate::meter::meter_from_query(&m.to_query()).0, m);
+        let m = crate::meter::MeterForm {
+            iv_mode: "lecturas".into(),
+            mro: "1000".into(),
+            mrc: "1500".into(),
+            ..crate::meter::MeterForm::default()
+        };
+        assert_eq!(crate::meter::meter_from_query(&m.to_query()).0, m);
+        // Con la vuelta del contador.
+        let m = crate::meter::MeterForm {
+            iv_mode: "lecturas".into(),
+            mro: "999000".into(),
+            mrc: "14892.594".into(),
+            roll: "1000000".into(),
+            ..crate::meter::MeterForm::default()
+        };
+        assert_eq!(crate::meter::meter_from_query(&m.to_query()).0, m);
+        assert!(m.cleared().roll.is_empty());
+        for (screen, link, _, _) in crate::modules::EXAMPLES {
+            let spec = crate::modules::spec(*screen).unwrap();
+            let (f, problems) = spec.parse_query(link);
+            assert!(problems.is_empty(), "{link}: {problems:?}");
+            let q = spec.to_query(&f);
+            assert_eq!(screen_from_query(&q), Ok(Some(*screen)));
+            assert_eq!(spec.parse_query(&q).0, f, "{q}");
+        }
+    }
+
+    #[test]
+    fn url_encode_keeps_values_readable() {
+        for v in ["865,2", "1 2 3\n4;5", "a&b=c", "°API", "-0.1"] {
+            assert_eq!(url_decode(&url_encode(v)).as_deref(), Some(v));
+        }
+        assert_eq!(
+            build_query(&[("a", "1"), ("b", " "), ("c", "x y")]),
+            "?a=1&c=x%20y"
+        );
     }
 
     #[test]
