@@ -1,0 +1,17 @@
+[package]
+name = "api_cli"
+description = "Línea de comandos sobre api_core: ASTM D1298-24 §10 y API MPMS 11.1-2004"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "calculadora-api"
+path = "src/main.rs"
+
+[dependencies]
+api_core = { path = "../api_core" }
+# Solo para la tarjeta PNG (`--imagen`): dibujo y lectura de la fuente.
+tiny-skia = "0.12"
+ttf-parser = "0.25"
