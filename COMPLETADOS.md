@@ -12,6 +12,7 @@ request o en el commit. Fechas de los commits (UTC).
 
 | Fecha | Qué quedó | Versión | Referencia |
 |---|---|---|---|
+| 27 dic | Web sin `'unsafe-eval'` en la política de contenido: historial, almacenamiento, foco, portapapeles, tema y título pasan por `app/src/puente.js`, que wasm-bindgen importa como módulo (en Android corre con `document::eval`); una prueba impide `document::eval` y `document::Title` fuera del puente | 0.10.9 | PR 60 |
 | 27 dic | «Copiar enlace» y «Limpiar» al pie de las diez calculadoras (el enlace vuelve a dar los mismos datos en cada pantalla; en Android apunta a la web pública), web instalable (manifiesto e íconos) y aviso en tres idiomas cuando el navegador no tiene JavaScript; la prueba de Chrome en CI revisa que se pueda instalar y el aviso | 0.10.7 | PR 55 |
 | 27 dic | Programa de línea de comandos de la skill de normas en el repo (`crates/api_cli`, lanzadores, `build_cli.sh` y `pack_skill.sh`), con sus pruebas y un trabajo de CI que lo compila para Linux y WebAssembly y lo deja en la rama `cli-build`. Revisado: el APK no pide el permiso DUMP (es la protección del receptor de androidx.profileinstaller) | — | PR 51 |
 | 26 dic | Web sin conexión: service worker con una copia por versión (la página por la red primero, los archivos desde la copia), que borra la copia anterior al activarse; registrado con un script que entra en la CSP por su huella; prueba en CI con el servidor apagado y con una versión nueva | 0.10.6 | PR 50 |
