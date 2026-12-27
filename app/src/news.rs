@@ -32,6 +32,16 @@ pub const ITEMS: &[Item] = &[
     Item {
         version: "0.11.0",
         place: Where::Web,
+        screen: Some(Screen::Truck),
+        text: [
+            "Calculadora nueva, Carga de crudo a camión (MPMS 18.2): volumen neto con niveles del tanque o con medidor, cuánto puede variar y qué equipo pesa más en esa incertidumbre.",
+            "New calculator, Crude oil loading to truck (MPMS 18.2): net volume from tank levels or a meter, how much it can vary and which device weighs most in that uncertainty.",
+            "Calculadora nova, Carga de petróleo em caminhão (MPMS 18.2): volume líquido com níveis do tanque ou com medidor, quanto pode variar e qual equipamento pesa mais nessa incerteza.",
+        ],
+    },
+    Item {
+        version: "0.11.0",
+        place: Where::Web,
         screen: Some(Screen::Htg),
         text: [
             "Calculadora nueva, Masa por presión hidrostática (MPMS 16.2): densidad, nivel y masa de un tanque con sensores de presión, con techo fijo o flotante, y exactitud de la masa.",

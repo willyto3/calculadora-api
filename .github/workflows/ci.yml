@@ -329,6 +329,14 @@ jobs:
           hu='?pantalla=masa-presion&up=inh2o&p1=408.3683&p2=309.8003&h=8.2021&p3=14.07646&ht=65.6168&dv=0.078035&da=0.074914&g=32.20144&uv=ft3&v=35314.667'
           URL="$hu" LENG=en-US shot 1366x650-masa-presion-ingles 1366 1000 "$desk" --force-dark-mode
           URL='?pantalla=masa-presion&up=kpa&dens=dato&d=850&techo=flotante&p1=80&v=2000&yb=50&vw=10&wr=30000&hb=0.3' LENG=pt-BR shot 412-masa-presion-flotante-portugues 412 2600
+          # Carga a camión: ejemplos 1 (niveles) y 2 (medidor) de 18.2.
+          ke='?pantalla=camion&modo=estatico&lo=19&lc=10.104167&lt=20&dl=0.010417&dlt=0.010417&api=42.5&dapi=0.1&t=48&dt=0.5&p=5.5&dp=0.2&sw=0.20&dsw=0.02'
+          URL="$ke" shot 1366x650-camion 1366 1000 "$desk"
+          URL="$ke" shot 412-camion 412 2800
+          URL="$ke&pasos=1" shot 412-camion-pasos 412 5200
+          kd='?pantalla=camion&modo=dinamico&ivo=106474.26&ivc=106650.92&div=0.01&mf=1.0013&dmf=0.0015&api=48.5&dapi=0.1&t=82.5&dt=0.5&p=44.2&dp=0.2&sw=0.20&dsw=0.02&meta=0.2'
+          URL="$kd" LENG=en-US shot 1366x650-camion-medidor-ingles 1366 1000 "$desk" --force-dark-mode
+          URL="$kd" LENG=pt-BR shot 412-camion-medidor-portugues 412 2800
           # Prueba del medidor E.2, corrida 1 (desplazador cautivo, MPMS 12.2 Figura E.2).
           mp='?pantalla=medidor&grupo=producto&prueba=run&probador=cautivo&bpv=0.7109500&nkf=525&pulsos=374.650&tp=85.41&pp=81.0&tm=85.42&pm=84.2&tdr=75.11&gld=0.8&dp=741.614&mat=inox316&od=20&wt=1.5'
           URL="$mp" shot 1366x650-medidor-prueba 1366 650 "$desk"
@@ -471,7 +479,7 @@ jobs:
           sed -i 's#"/\./assets/#"./assets/#g' site/index.html site/assets/*.js
           if grep -q '"/\./assets/' site/index.html site/assets/*.js; then echo "quedan rutas absolutas"; exit 1; fi
           sed -i 's#<html>#<html lang="es">#' site/index.html
-          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF y densidad en línea (API MPMS 11.1), masa y volumen (11.5), tanques (12.1.1), agua y etanol (11.4.1, 11.3.3 y 11.3.4), medidor y probador (12.2 y 12.2.4), estadística (13.2 y 13.3), medición marina (17.9 y 17.4), aforo de tanques (2.2A), conciliación (23.1) y masa por presión hidrostática (16.2).">#' site/index.html
+          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF y densidad en línea (API MPMS 11.1), masa y volumen (11.5), tanques (12.1.1), agua y etanol (11.4.1, 11.3.3 y 11.3.4), medidor y probador (12.2 y 12.2.4), estadística (13.2 y 13.3), medición marina (17.9 y 17.4), aforo de tanques (2.2A), conciliación (23.1), masa por presión hidrostática (16.2) y carga a camión (18.2).">#' site/index.html
           touch site/.nojekyll
           # Los cambios de arriba no deben tocar los scripts del HTML: sus huellas están en la CSP.
           python3 - site/index.html <<'PY'

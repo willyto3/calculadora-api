@@ -28,7 +28,7 @@ Después, según el plan de una sola app, cálculos de cantidades y medición:
 - Hecho también: **MPMS 23.1** (Conciliación), en 0.11.0. Queda como idea el gráfico de control
   dibujado y los límites que siguen la tendencia (§4.8.4), que no traen ejemplo.
 - Hecho también: **MPMS 16.2** (Masa por presión hidrostática), en 0.11.0.
-- **MPMS 18.2**, de uso más específico.
+- Hecho también: **MPMS 18.2** (Carga de crudo a camión), en 0.11.0.
 - **MPMS 19.1** (pérdidas) al final: necesita las tablas de propiedades de 19.4.
 - **ASTM D3230 e ISO 13528** · **decisión pendiente**: no son normas API; decidir si entran.
 
