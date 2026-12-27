@@ -149,13 +149,15 @@ const fitExpr = `(() => {
   return bad;
 })()`;
 
+const DATA_SCREENS = ['aforo', 'conciliacion', 'masa-presion', 'camion', 'evaporacion'];
 async function selectsFit() {
   const screens = ['api', 'vcf', 'linea', 'conversiones', 'tanque', 'agua-etanol', 'medidor'];
   let fails = 0;
   for (const [w, h, phone, zoom] of [[320, 760, true, 100], [390, 759, true, 100], [390, 759, true, 130], [412, 915, true, 100], [768, 1024, true, 100], [1024, 768, false, 100], [1366, 650, false, 100], [1920, 1080, false, 100]]) {
     await device(w, h, phone);
     for (const lang of ['es', 'en', 'pt']) {
-      for (const s of screens) {
+      // Las pantallas por datos solo en el teléfono: ahí las listas a media fila son más angostas.
+      for (const s of w === 412 ? [...screens, ...DATA_SCREENS] : screens) {
         await open(`?pantalla=${s}`, lang, zoom);
         const bad = await ev(fitExpr);
         if (bad?.length) {

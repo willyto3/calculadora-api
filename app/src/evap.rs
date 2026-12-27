@@ -227,8 +227,7 @@ static FIELDS: [Field; 36] = [
             ),
         ],
         &[],
-    )
-    .narrow(),
+    ),
     Field::num(
         "mv",
         [
@@ -237,7 +236,8 @@ static FIELDS: [Field; 36] = [
             "Peso molecular do vapor (lb/lb-mol)",
         ],
         &[],
-    ),
+    )
+    .wide(),
     Field::choice(
         "pv",
         [
@@ -332,10 +332,9 @@ static FIELDS: [Field; 36] = [
             ),
         ],
         &[],
-    )
-    .narrow(),
-    Field::num("q", ["bbl por año", "bbl per year", "bbl por ano"], &[]).qty().when("mov", &["q"]),
-    Field::num("hq", ["ft por año", "ft per year", "ft por ano"], &[]).qty().when("mov", &["hq"]),
+    ),
+    Field::num("q", ["bbl por año", "bbl per year", "bbl por ano"], &[]).qty().wide().when("mov", &["q"]),
+    Field::num("hq", ["ft por año", "ft per year", "ft por ano"], &[]).qty().wide().when("mov", &["hq"]),
     Field::choice(
         "junta",
         [
