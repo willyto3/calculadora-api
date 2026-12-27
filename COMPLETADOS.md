@@ -12,7 +12,7 @@ request o en el commit. Fechas de los commits (UTC).
 
 | Fecha | Qué quedó | Versión | Referencia |
 |---|---|---|---|
-| 26 dic | Calculadora 14, Carga de crudo a camión (MPMS 18.2, 2016): GOV o GV, GSV y NSV con su incertidumbre, por niveles o con medidor, factores con su ±, qué pesa más en el ± del neto y comparación con un máximo; pasan en la pantalla los ejemplos 1 y 2 de §13.2 | 0.11.0 | PR {PR} |
+| 26 dic | Calculadora 14, Carga de crudo a camión (MPMS 18.2, 2016): GOV o GV, GSV y NSV con su incertidumbre, por niveles o con medidor, factores con su ±, qué pesa más en el ± del neto y comparación con un máximo; pasan en la pantalla los ejemplos 1 y 2 de §13.2 | 0.11.0 | PR 56 |
 | 26 dic | Calculadora 13, Masa por presión hidrostática (HTG, MPMS 16.2, 1994, R2012): densidad con dos sensores o escrita, nivel, área equivalente, masa sobre y por debajo del sensor, techo flotante, masa aparente en aire y exactitud; pasan en la pantalla el ejemplo D.2 en Pa y en pulgadas de agua y la Tabla A-2 | 0.11.0 | PR 54 |
 | 26 dic | Calculadora 12, Conciliación de oleoductos (MPMS 23.1, 2016): pérdida o ganancia de un periodo, suma acumulada y suma móvil, límites de control con las señales de §4.5, límites con rangos móviles para pocos factores de medidor y recta de mínimos cuadrados con correlación; pasan en la pantalla las Tablas 1, 2, A.1, A.2 y A.3 y la recta de A.2 | 0.11.0 | PR 53 |
 | 26 dic | Calculadora 11, Aforo de tanques (MPMS 2.2A, 2019): intervalo de recalibración, circunferencia medida a interior, volumen por pulgada de cada anillo, cinta de trabajo, temperatura de la lámina e inclinación; pasan en la pantalla la Tabla A.2, el Anexo B (B.1.1 a B.1.8 y Tabla B.2) y los dos casos del Anexo D | 0.11.0 | PR 52 |
