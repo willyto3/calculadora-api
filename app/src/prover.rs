@@ -32,6 +32,8 @@ const fn f(
         modes,
         when: None,
         half: false,
+        signed: false,
+        qty: false,
     }
 }
 

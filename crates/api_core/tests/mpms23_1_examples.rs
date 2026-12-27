@@ -109,6 +109,10 @@ fn annex_a2_line() {
     assert_eq!(r(x.intercept, 0.1), 52.0);
     close(x.at(7.0), x.intercept + 7.0 * x.slope);
     assert_eq!(least_squares(&[(1.0, 2.0), (1.0, 3.0)]), None);
+    // Iguales aunque la media tenga error de representación.
+    assert_eq!(least_squares(&[(0.1, 1.0), (0.1, 2.0), (0.1, 4.0)]), None);
+    let level = least_squares(&[(1.0, 0.1), (2.0, 0.1), (4.0, 0.1)]).unwrap();
+    assert_eq!((level.slope, level.correlation), (0.0, None));
     // Una recta horizontal no tiene correlación que calcular.
     let flat = least_squares(&[(1.0, 2.0), (2.0, 2.0)]).unwrap();
     assert_eq!((flat.slope, flat.correlation), (0.0, None));

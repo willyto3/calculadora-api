@@ -61,6 +61,11 @@ pub struct Field {
     pub when: Option<(&'static str, &'static [&'static str])>,
     /// Media fila: dos campos cortos seguidos comparten renglón.
     pub half: bool,
+    /// Puede ser negativo (temperaturas, correcciones): sin teclado decimal, que en el iPhone no
+    /// trae el signo menos.
+    pub signed: bool,
+    /// Cantidad que se puede escribir con separador de miles: dice al lado cómo se leyó.
+    pub qty: bool,
 }
 
 impl Field {
@@ -80,6 +85,8 @@ impl Field {
             modes,
             when: None,
             half,
+            signed: false,
+            qty: false,
         }
     }
 
@@ -125,6 +132,18 @@ impl Field {
     /// Visible solo con estos valores de otro campo.
     pub const fn when(mut self, key: &'static str, values: &'static [&'static str]) -> Field {
         self.when = Some((key, values));
+        self
+    }
+
+    /// Admite valores negativos.
+    pub const fn signed(mut self) -> Field {
+        self.signed = true;
+        self
+    }
+
+    /// Volumen, peso o lectura de contador.
+    pub const fn qty(mut self) -> Field {
+        self.qty = true;
         self
     }
 
@@ -405,6 +424,22 @@ pub fn row(lang: Lang, unit: &str, x: f64, dec: usize, raw: f64, raw_dec: usize)
         rounded: n(lang, format!("{x:.dec$}")),
         raw: n(lang, format!("{raw:.raw_dec$}")),
     }
+}
+
+/// Decimales para mostrar `x` con cuatro cifras significativas, cuando la escala depende de los
+/// datos.
+pub fn four_figures(x: f64) -> usize {
+    if x == 0.0 || !x.is_finite() {
+        return 2;
+    }
+    (3 - x.abs().log10().floor() as i32).clamp(0, 14) as usize
+}
+
+/// Un renglón con cuatro cifras significativas.
+pub fn figures_row(lang: Lang, label: &str, x: f64) -> Row {
+    let d = four_figures(x);
+    let rounded = api_core::mpms11_5::round_half_up(x, 10f64.powi(-(d as i32)));
+    row(lang, label, rounded, d, x, d + 4)
 }
 
 /// Un renglón de un conteo o de un dato sin redondeo propio.
