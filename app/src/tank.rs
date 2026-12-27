@@ -5,7 +5,7 @@
 //! la corrección de trimado o escora (Ec. 4).
 
 use crate::conv::Row;
-use crate::form::{group_from_key, parse_num, url_decode};
+use crate::form::{build_query, group_from_key, parse_num, url_decode};
 use crate::i18n::{self, Lang, n};
 use crate::steps::Step;
 use api_core::calculator::BaseKind;
@@ -1281,6 +1281,58 @@ pub const TANK_LINK_PARAMS: [&str; 23] = [
     "base", "tipo", "tov", "trim", "fw", "d", "ud", "grupo", "tl", "sw", "ctsh", "aislado", "ta",
     "tref", "mat", "alfa", "techo", "fra", "apiref", "bblapi", "peso", "masa", "ton",
 ];
+
+impl TankForm {
+    /// Datos borrados para escribir otro caso; quedan la base, las unidades y las opciones.
+    pub fn cleared(&self) -> Self {
+        Self {
+            tov: String::new(),
+            trim: String::new(),
+            fw: String::new(),
+            d: String::new(),
+            tl: String::new(),
+            sw: String::new(),
+            ta: String::new(),
+            tref: String::new(),
+            alpha: String::new(),
+            fra: String::new(),
+            api_ref: String::new(),
+            bbl_api: String::new(),
+            roof_w: String::new(),
+            ..self.clone()
+        }
+    }
+
+    /// Enlace con los datos de Tanque (lo lee `tank_from_query`).
+    pub fn to_query(&self) -> String {
+        build_query(&[
+            ("pantalla", "tanque"),
+            ("base", &self.base),
+            ("tipo", &self.kind),
+            ("tov", &self.tov),
+            ("trim", &self.trim),
+            ("fw", &self.fw),
+            ("d", &self.d),
+            ("ud", &self.d_unit),
+            ("grupo", &self.group),
+            ("tl", &self.tl),
+            ("sw", &self.sw),
+            ("ctsh", &self.ctsh),
+            ("aislado", &self.insulated),
+            ("ta", &self.ta),
+            ("tref", &self.tref),
+            ("mat", &self.material),
+            ("alfa", &self.alpha),
+            ("techo", &self.roof),
+            ("fra", &self.fra),
+            ("apiref", &self.api_ref),
+            ("bblapi", &self.bbl_api),
+            ("peso", &self.roof_w),
+            ("masa", &self.mass),
+            ("ton", &self.tons),
+        ])
+    }
+}
 
 pub fn tank_from_query(query: &str) -> (TankForm, Vec<&'static str>) {
     let mut f = TankForm::default();

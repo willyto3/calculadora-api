@@ -6,9 +6,10 @@ Se corre después de insertar_carga.py: los scripts escritos dentro del HTML (te
 se permiten por su huella SHA-256, que se calcula aquí, así que cualquier cambio en ellos
 la actualiza sola. Si se vuelve a correr, reemplaza la política anterior.
 
-- script-src: los archivos del mismo sitio, el WASM ('wasm-unsafe-eval') y 'unsafe-eval',
-  porque document::eval de Dioxus 0.7 arma el código con el constructor Function; quitarlo
-  pide reemplazar esas llamadas en main.rs (ver MEJORAS-FUTURAS.md).
+- script-src: los archivos del mismo sitio, el WASM ('wasm-unsafe-eval') y los scripts del HTML
+  por su huella. Sin 'unsafe-eval': la app no usa document::eval ni document::Title de Dioxus
+  en la web, que arman código con el constructor Function; lo que hace en la página pasa por
+  app/src/puente.js, que wasm-bindgen importa como módulo.
 - style-src 'unsafe-inline': el skeleton y Dioxus ponen estilos en atributos style.
 - Nada se carga de otros sitios; no se permiten objetos, <base> ni formularios.
   frame-ancestors no va: en <meta> el navegador lo ignora y avisa en la consola.
@@ -31,7 +32,7 @@ hashes = " ".join(
 )
 policy = "; ".join([
     "default-src 'self'",
-    f"script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' {hashes}",
+    f"script-src 'self' 'wasm-unsafe-eval' {hashes}",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
     "font-src 'self'",

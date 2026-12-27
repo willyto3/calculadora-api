@@ -5,7 +5,7 @@
 //! presentan los resultados redondeados como pide cada norma.
 
 use crate::conv::Row;
-use crate::form::{Screen, parse_num, url_decode};
+use crate::form::{Screen, build_query, parse_num, url_decode};
 use crate::i18n::{Lang, n};
 use std::collections::BTreeMap;
 
@@ -269,6 +269,24 @@ impl Spec {
 
     /// Lee el enlace (`?pantalla=…&campo=valor`). Devuelve el formulario y los nombres de los
     /// parámetros que no sirven.
+    /// Datos borrados para escribir otro caso: quedan las opciones (modo, unidades).
+    pub fn cleared(&self, f: &ModForm) -> ModForm {
+        let mut out = f.clone();
+        for x in self.fields {
+            if !matches!(x.kind, Kind::Choice(_)) {
+                out.set(x.key, String::new());
+            }
+        }
+        out
+    }
+
+    /// Enlace con los datos de la pantalla (lo lee `parse_query`): cada campo por su clave.
+    pub fn to_query(&self, f: &ModForm) -> String {
+        let mut pairs: Vec<(&str, &str)> = vec![("pantalla", self.screen.key())];
+        pairs.extend(self.fields.iter().map(|x| (x.key, f.get(x.key))));
+        build_query(&pairs)
+    }
+
     pub fn parse_query(&self, query: &str) -> (ModForm, Vec<&'static str>) {
         let mut f = self.form();
         let mut problems = Vec::new();
