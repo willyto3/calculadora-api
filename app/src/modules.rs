@@ -61,6 +61,11 @@ pub struct Field {
     pub when: Option<(&'static str, &'static [&'static str])>,
     /// Media fila: dos campos cortos seguidos comparten renglón.
     pub half: bool,
+    /// Puede ser negativo (temperaturas, correcciones): sin teclado decimal, que en el iPhone no
+    /// trae el signo menos.
+    pub signed: bool,
+    /// Cantidad que se puede escribir con separador de miles: dice al lado cómo se leyó.
+    pub qty: bool,
 }
 
 impl Field {
@@ -80,6 +85,8 @@ impl Field {
             modes,
             when: None,
             half,
+            signed: false,
+            qty: false,
         }
     }
 
@@ -119,6 +126,18 @@ impl Field {
     /// Visible solo con estos valores de otro campo.
     pub const fn when(mut self, key: &'static str, values: &'static [&'static str]) -> Field {
         self.when = Some((key, values));
+        self
+    }
+
+    /// Admite valores negativos.
+    pub const fn signed(mut self) -> Field {
+        self.signed = true;
+        self
+    }
+
+    /// Volumen, peso o lectura de contador.
+    pub const fn qty(mut self) -> Field {
+        self.qty = true;
         self
     }
 

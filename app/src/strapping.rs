@@ -84,7 +84,8 @@ static FIELDS: [Field; 29] = [
             "Tabela anterior, nível baixo (VL1)",
         ],
         INTERVAL,
-    ),
+    )
+    .qty(),
     Field::num(
         "vh1",
         [
@@ -93,7 +94,8 @@ static FIELDS: [Field; 29] = [
             "Tabela anterior, nível alto (VH1)",
         ],
         INTERVAL,
-    ),
+    )
+    .qty(),
     Field::num(
         "vl2",
         [
@@ -102,7 +104,8 @@ static FIELDS: [Field; 29] = [
             "Tabela nova, nível baixo (VL2)",
         ],
         INTERVAL,
-    ),
+    )
+    .qty(),
     Field::num(
         "vh2",
         [
@@ -112,6 +115,7 @@ static FIELDS: [Field; 29] = [
         ],
         INTERVAL,
     )
+    .qty()
     .hint([
         "Volúmenes a los mismos dos niveles en las dos tablas: 12 in dentro de cada extremo de la zona uniforme. Antes, lleva las dos a la misma temperatura de lámina.",
         "Volumes at the same two levels in both tables: 12 in inside each end of the uniform zone. First bring both to the same shell temperature.",
@@ -145,6 +149,7 @@ static FIELDS: [Field; 29] = [
         ],
         CIRC,
     )
+    .signed()
     .wide()
     .hint([
         "Lo que la cinta de trabajo lee de más frente a la maestra; se resta.",
@@ -256,9 +261,9 @@ static FIELDS: [Field; 29] = [
         CIRC,
     )
     .hint([
-        "Las alturas van desde la medida hacia arriba: hasta el nivel al medir y hasta el tope del anillo. La densidad relativa es la observada del líquido.",
-        "Heads go up from the strap: to the level when strapped and to the top of the ring. Relative density is the observed one of the liquid.",
-        "As alturas vão da medida para cima: até o nível ao medir e até o topo do anel. A densidade relativa é a observada do líquido.",
+        "Las alturas van desde la medida hacia arriba: hasta el nivel al medir y hasta el tope del anillo. La densidad relativa es la observada del líquido. En un tanque remachado, deja vacía esta corrección en la circunferencia de abajo del primer anillo (B.1.4).",
+        "Heads go up from the strap: to the level when strapped and to the top of the ring. Relative density is the observed one of the liquid. On a riveted tank, leave this correction blank for the bottom circumference of the first ring (B.1.4).",
+        "As alturas vão da medida para cima: até o nível ao medir e até o topo do anel. A densidade relativa é a observada do líquido. Em um tanque rebitado, deixe esta correção vazia na circunferência de baixo do primeiro anel (B.1.4).",
     ]),
     // Anillos.
     Field::area(
@@ -322,6 +327,7 @@ static FIELDS: [Field; 29] = [
         ],
         TAPE,
     )
+    .signed()
     .hint([
         "Las dos cintas sobre la misma circunferencia del tanque. El largo real sale del certificado de la maestra, a la tensión usada.",
         "Both tapes on the same tank circumference. The actual length comes from the master tape certificate, at the tension used.",
@@ -336,7 +342,8 @@ static FIELDS: [Field; 29] = [
             "Volume da tabela",
         ],
         SHELL,
-    ),
+    )
+    .qty(),
     Field::num(
         "tl",
         [
@@ -345,7 +352,8 @@ static FIELDS: [Field; 29] = [
             "Temperatura do líquido (°F)",
         ],
         SHELL,
-    ),
+    )
+    .signed(),
     Field::choice(
         "aislado",
         [
@@ -369,6 +377,7 @@ static FIELDS: [Field; 29] = [
         ],
         SHELL,
     )
+    .signed()
     .when("aislado", &["no"]),
     Field::opt(
         "tt",
@@ -379,6 +388,7 @@ static FIELDS: [Field; 29] = [
         ],
         SHELL,
     )
+    .signed()
     .wide()
     .hint([
         "Solo si la tabla ya se calculó para un producto caliente.",
@@ -900,6 +910,17 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
                         6,
                     ),
                 ],
+            );
+            b.notes.push(
+                pick(
+                    lang,
+                    &[
+                        "Se calibra antes si el tanque se abre para inspección, reparación o cambios. Un tanque nuevo, además, entre 1 y 5 años después de entrar en servicio (A.2.2).",
+                        "Calibrate earlier if the tank is opened for inspection, repair or modification. A new tank, also between 1 and 5 years after going into service (A.2.2).",
+                        "Calibra-se antes se o tanque for aberto para inspeção, reparo ou mudanças. Um tanque novo, além disso, entre 1 e 5 anos depois de entrar em serviço (A.2.2).",
+                    ],
+                )
+                .to_string(),
             );
             if x.years == 5 {
                 b.notes.push(
@@ -1517,7 +1538,7 @@ mod tests {
             Lang::En,
         );
         assert_eq!(get(&b, "Next calibration", "Interval"), "5 years");
-        assert_eq!(b[0].notes.len(), 1);
+        assert_eq!(b[0].notes.len(), 2);
     }
 
     #[test]
