@@ -65,6 +65,12 @@ Fuera de los límites de MPMS 11.1 (−50 a 150 °C, 0 a 1500 psig, rangos de de
   activarse borra la anterior. El script que lo registra entra en la CSP por su huella. La
   prueba de recarga de CI apaga el servidor, comprueba que la app abre y que una versión nueva
   reemplaza la copia vieja.
+- **Política de contenido (CSP)** en el index.html, sin `'unsafe-eval'`: lo que la app hace en
+  la página (historial, almacenamiento, foco, portapapeles, tema y título) pasa por
+  `app/src/puente.js`, que wasm-bindgen importa como módulo. `document::eval` y
+  `document::Title` de Dioxus arman código con `Function`, así que no se usan en la web (una
+  prueba lo vigila); en Android el mismo archivo corre con `document::eval`, porque allí no hay
+  CSP. La prueba de recarga de CI falla si la política bloquea algo.
 
 ### Supuestos y redondeo
 
