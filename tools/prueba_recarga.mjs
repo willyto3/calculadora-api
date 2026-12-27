@@ -169,7 +169,8 @@ async function installable() {
   if (!m.url || !m.data) throw new Error('La página no enlaza el manifiesto');
   if (m.errors?.length) throw new Error(`Errores del manifiesto: ${JSON.stringify(m.errors)}`);
   const i = (await send('Page.getInstallabilityErrors')).result || {};
-  const errs = (i.installabilityErrors || []).map((e) => e.errorId);
+  // Chrome sin ventana corre como incógnito, donde nunca deja instalar: ese motivo no es de la web.
+  const errs = (i.installabilityErrors || []).map((e) => e.errorId).filter((e) => e !== 'in-incognito');
   if (errs.length) throw new Error(`No se puede instalar: ${errs.join(', ')}`);
   console.log('Web instalable: manifiesto sin errores y sin impedimentos de Chrome');
 }
