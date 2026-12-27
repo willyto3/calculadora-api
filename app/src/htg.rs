@@ -84,7 +84,7 @@ static FIELDS: [Field; 23] = [
     ),
     Field::num(
         "p2",
-        ["Presión media (P2)", "Middle pressure (P2)", "Pressão média (P2)"],
+        ["Presión del sensor intermedio (P2)", "Middle sensor pressure (P2)", "Pressão do sensor intermediário (P2)"],
         MASS,
     )
     .when("dens", &["p2"]),
@@ -132,7 +132,7 @@ static FIELDS: [Field; 23] = [
         "p3",
         ["Presión del vapor (P3)", "Vapor pressure (P3)", "Pressão do vapor (P3)"],
         MASS,
-    )
+    ).signed()
     .when("techo", &["fijo"]),
     Field::num(
         "ht",
@@ -158,7 +158,7 @@ static FIELDS: [Field; 23] = [
             "Massa do teto (opcional)",
         ],
         MASS,
-    )
+    ).qty()
     .when("techo", &["flotante"]),
     Field::opt(
         "da",
@@ -200,7 +200,7 @@ static FIELDS: [Field; 23] = [
             "Da referência de arqueação à HTG (Ho, opcional)",
         ],
         MASS,
-    ),
+    ).signed(),
     Field::choice(
         "uv",
         [
@@ -223,7 +223,7 @@ static FIELDS: [Field; 23] = [
             "Volume da tabela no nível (V, opcional)",
         ],
         MASS,
-    ),
+    ).qty(),
     Field::opt(
         "yb",
         [
@@ -232,7 +232,7 @@ static FIELDS: [Field; 23] = [
             "Volume abaixo de P1 (Yb, opcional)",
         ],
         MASS,
-    ),
+    ).qty(),
     Field::opt(
         "vw",
         [
@@ -241,7 +241,7 @@ static FIELDS: [Field; 23] = [
             "Água livre (VW, opcional)",
         ],
         MASS,
-    )
+    ).qty()
     .hint([
         "Primero sale el nivel; con él se lee V en la tabla de aforo y sale la masa.",
         "The level comes first; read V in the capacity table with it and the mass follows.",
@@ -340,18 +340,48 @@ fn reading(f: &ModForm) -> Result<c::Reading, Problem> {
     })
 }
 
+/// El mensaje de cada problema.
+fn problem(lang: Lang, e: c::Problem) -> Problem {
+    bad(
+        lang,
+        match e {
+            c::Problem::Data => [
+                "Revisa las presiones y las alturas: P1 debe ser mayor que P2, y ninguna altura puede ser negativa.",
+                "Check the pressures and heights: P1 must be greater than P2, and no height can be negative.",
+                "Confira as pressões e as alturas: P1 deve ser maior que P2, e nenhuma altura pode ser negativa.",
+            ],
+            c::Problem::LightLiquid => [
+                "La densidad del líquido debe ser mayor que la del vapor o el aire: revisa la unidad.",
+                "The liquid density must be greater than that of the vapor or air: check the unit.",
+                "A densidade do líquido deve ser maior que a do vapor ou do ar: confira a unidade.",
+            ],
+            c::Problem::P2Uncovered => [
+                "El líquido no cubre el sensor P2, así que su densidad no vale: escribe la última densidad medida (§5.3).",
+                "The liquid does not cover sensor P2, so its density is not valid: type the last measured density (§5.3).",
+                "O líquido não cobre o sensor P2, então a densidade não vale: digite a última densidade medida (§5.3).",
+            ],
+            c::Problem::Level => [
+                "Con esos datos el nivel no queda entre los sensores P1 y P3: revisa las presiones y la altura Ht.",
+                "With those values the level is not between sensors P1 and P3: check the pressures and the height Ht.",
+                "Com esses dados o nível não fica entre os sensores P1 e P3: confira as pressões e a altura Ht.",
+            ],
+            c::Problem::Volumes => [
+                "Revisa los volúmenes: V debe ser mayor que Yb, y el agua libre no puede pasar de Yb.",
+                "Check the volumes: V must be greater than Yb, and free water cannot exceed Yb.",
+                "Confira os volumes: V deve ser maior que Yb, e a água livre não pode passar de Yb.",
+            ],
+            c::Problem::Roof => [
+                "La masa del techo pasa de la del líquido: revísala.",
+                "The roof mass exceeds that of the liquid: check it.",
+                "A massa do teto passa da do líquido: confira.",
+            ],
+        },
+    )
+}
+
 fn level(f: &ModForm, lang: Lang) -> Result<(c::Reading, c::Level), Problem> {
     let x = reading(f)?;
-    let l = c::level(&x).ok_or_else(|| {
-        bad(
-            lang,
-            [
-                "Con esos datos el nivel no queda entre los sensores: P1 debe ser la mayor, y el nivel, quedar por debajo de P3.",
-                "With those values the level is not between the sensors: P1 must be the largest and the level must stay below P3.",
-                "Com esses dados o nível não fica entre os sensores: P1 deve ser a maior, e o nível, ficar abaixo de P3.",
-            ],
-        )
-    })?;
+    let l = c::level(&x).map_err(|e| problem(lang, e))?;
     Ok((x, l))
 }
 
@@ -375,16 +405,9 @@ fn mass(f: &ModForm, lang: Lang, x: &c::Reading) -> Result<Option<(c::Tank, c::M
             0.0
         },
     };
-    c::mass(x, &t).map(|m| Some((t, m))).ok_or_else(|| {
-        bad(
-            lang,
-            [
-                "Revisa los volúmenes: V debe ser mayor que Yb, y el agua libre no puede pasar de Yb.",
-                "Check the volumes: V must be greater than Yb, and free water cannot exceed Yb.",
-                "Confira os volumes: V deve ser maior que Yb, e a água livre não pode passar de Yb.",
-            ],
-        )
-    })
+    c::mass(x, &t)
+        .map(|m| Some((t, m)))
+        .map_err(|e| problem(lang, e))
 }
 
 fn accuracy(f: &ModForm) -> Result<f64, Problem> {
@@ -526,12 +549,16 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
         let e = accuracy(f).ok()?;
         return Some(vec![step(
             p([
-                "Las tres exactitudes juntas, como errores independientes",
-                "The three accuracies together, as independent errors",
-                "As três exatidões juntas, como erros independentes",
+                "Las exactitudes juntas, como errores independientes",
+                "The accuracies together, as independent errors",
+                "As exatidões juntas, como erros independentes",
             ]),
             &s("A.10"),
-            format!("{} %; {} %", txt("ep"), txt("ea")),
+            if txt("eg").is_empty() {
+                format!("{} %; {} %", txt("ep"), txt("ea"))
+            } else {
+                format!("{} %; {} %; {} %", txt("ep"), txt("ea"), txt("eg"))
+            },
             e,
             5,
             "%",
@@ -572,6 +599,11 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
         );
     }
     data += &format!("; D = {}", fx(lang, l.density, 4));
+    for (k, v) in [("Hb", txt("hb")), ("Ho", txt("ho"))] {
+        if !v.is_empty() {
+            data += &format!("; {k} = {v}");
+        }
+    }
     out.push(step(p(LEVEL), &s("A.4"), data, l.level, 6, ul));
     if let Some((t, m)) = m {
         out.push(step(
@@ -765,6 +797,19 @@ mod tests {
             let b = run(&format!("?modo=exactitud&ep={p}&ea=0.1&eg=0"), Lang::Es);
             assert_eq!(get(&b, ACCURACY[0]), e);
         }
+    }
+
+    #[test]
+    fn messages_name_the_cause() {
+        let msg = |q: &str| match compute(&SPEC.parse_query(q).0, Lang::Es) {
+            Err(Problem::Bad(m)) => m,
+            x => panic!("{x:?}"),
+        };
+        assert!(msg("?up=kpa&dens=dato&d=0.85&techo=flotante&p1=80").contains("unidad"));
+        assert!(msg("?p1=20&p2=0.2&h=5&p3=0.5&ht=20").contains("P2"));
+        assert!(
+            msg("?dens=dato&d=850&techo=flotante&p1=80&v=2000&yb=50&wr=3000000").contains("techo")
+        );
     }
 
     #[test]

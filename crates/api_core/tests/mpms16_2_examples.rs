@@ -136,22 +136,23 @@ fn defaults() {
 
 #[test]
 fn bad_data() {
-    let bad = |f: fn(&mut Reading)| {
+    let bad = |e: Problem, f: fn(&mut Reading)| {
         let mut x = si();
         f(&mut x);
-        assert_eq!(level(&x), None);
+        assert_eq!(level(&x), Err(e));
     };
-    bad(|x| x.p1 = 0.0);
-    bad(|x| x.g = 0.0);
-    bad(|x| {
+    bad(Problem::Data, |x| x.p1 = 0.0);
+    bad(Problem::Data, |x| x.g = 0.0);
+    bad(Problem::Data, |x| x.hb = -5.0);
+    bad(Problem::Data, |x| {
         x.density = Density::Sensors {
             p2: 101537.1275,
             h: 2.5,
         }
     });
-    bad(|x| x.density = Density::Manual(1.0));
+    bad(Problem::LightLiquid, |x| x.density = Density::Manual(1.0));
     // El nivel no puede pasar del sensor de vapor.
-    bad(|x| {
+    bad(Problem::Level, |x| {
         x.vapor = Some(Vapor {
             p3: 0.0,
             ht: 5.0,
@@ -164,8 +165,26 @@ fn bad_data() {
         water,
         roof: 0.0,
     };
-    assert_eq!(mass(&si(), &t(10.0, 10.0, 0.0)), None);
-    assert_eq!(mass(&si(), &t(10.0, 5.0, 6.0)), None);
+    assert_eq!(mass(&si(), &t(10.0, 10.0, 0.0)), Err(Problem::Volumes));
+    assert_eq!(mass(&si(), &t(10.0, 5.0, 6.0)), Err(Problem::Volumes));
+    assert_eq!(
+        mass(&si(), &t(f64::INFINITY, 5.0, 0.0)),
+        Err(Problem::Volumes)
+    );
+    let heavy = Tank {
+        roof: 2e6,
+        ..t(1000.0, 0.0, 0.0)
+    };
+    assert_eq!(mass(&si(), &heavy), Err(Problem::Roof));
+    // Dos metros de líquido con el sensor P2 a tres: P2 mide vapor y la densidad no vale.
+    let dry = Reading {
+        p1: 850.0 * 9.80665 * 2.0,
+        density: Density::Sensors { p2: 0.0, h: 3.0 },
+        vapor: None,
+        g: 9.80665,
+        ..si()
+    };
+    assert_eq!(level(&dry), Err(Problem::P2Uncovered));
 }
 
 /// Congelados de la segunda implementación.

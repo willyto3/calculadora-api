@@ -9,7 +9,7 @@
 //!   cifras significativas; eso lo hace la interfaz.
 //! - MPMS 11.3.3 y 11.3.4 dan los decimales del reporte (Tabla 1 de 11.3.3) sin decir cómo
 //!   redondear una mitad: se toma la de 11.1, de la que son aplicaciones especiales (supuesto).
-//! - MPMS 2.2A pide siete cifras (§19.1) y años enteros (A.2.6) sin decir cómo redondear una
+//! - MPMS 2.2A da los decimales en sus ejemplos (Anexos A y B) sin decir cómo redondear una
 //!   mitad: sube (supuesto). MPMS 16.2 y 23.1 tampoco lo dicen: sube (supuesto).
 //!
 //! Las funciones de redondeo de cada módulo siguen existiendo; [`Norm::round`] es la puerta

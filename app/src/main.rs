@@ -2144,9 +2144,12 @@ fn ModuleScreen(
                                     textarea { rows: "4", value: "{f.get(x.key)}", oninput: move |e| set(x.key, e.value()) }
                                 },
                                 modules::Kind::Num => rsx! {
-                                    input { r#type: "text", inputmode: "decimal", value: "{f.get(x.key)}", oninput: move |e| set(x.key, e.value()) }
+                                    input { r#type: "text", inputmode: if x.signed { None } else { Some("decimal") }, value: "{f.get(x.key)}", oninput: move |e| set(x.key, e.value()) }
                                 },
                             }
+                        }
+                        if let Some(h) = x.qty.then(|| i18n::qty_hint(lang, f.get(x.key))).flatten() {
+                            p { class: "hint", "{h}" }
                         }
                         if let Some(h) = x.hint {
                             p { class: "hint", "{modules::pick(lang, &h)}" }
