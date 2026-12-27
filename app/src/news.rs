@@ -32,6 +32,16 @@ pub const ITEMS: &[Item] = &[
     Item {
         version: "0.11.0",
         place: Where::Web,
+        screen: Some(Screen::Recon),
+        text: [
+            "Calculadora nueva, Conciliación de oleoductos (MPMS 23.1): pérdida o ganancia de un periodo, porcentajes acumulados, límites de control con aviso de puntos fuera o en racha, y recta de tendencia con su correlación.",
+            "New calculator, Pipeline reconciliation (MPMS 23.1): loss or gain of a period, cumulative percentages, control limits that flag points outside or in a run, and trend line with its correlation.",
+            "Calculadora nova, Conciliação de oleodutos (MPMS 23.1): perda ou ganho de um período, porcentagens acumuladas, limites de controle com aviso de pontos fora ou em sequência, e reta de tendência com a sua correlação.",
+        ],
+    },
+    Item {
+        version: "0.11.0",
+        place: Where::Web,
         screen: Some(Screen::Strapping),
         text: [
             "Calculadora nueva, Aforo de tanques (MPMS 2.2A): años hasta la próxima calibración, circunferencia medida a interior, volumen por pulgada de cada anillo, cinta, lámina e inclinación.",

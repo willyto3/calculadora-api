@@ -300,6 +300,8 @@ pub enum Screen {
     Marine,
     /// Aforo de tanques verticales: recalibración, circunferencias y anillos (MPMS 2.2A).
     Strapping,
+    /// Conciliación de oleoductos: pérdida o ganancia y control (MPMS 23.1).
+    Recon,
 }
 
 /// Calculadoras activas en la app de Android. Para activar otra, basta con agregarla aquí; las
@@ -337,7 +339,7 @@ impl Screen {
     }
 
     /// Las calculadoras, en el orden de las pestañas y de las tarjetas del inicio.
-    pub const ALL: [Screen; 11] = [
+    pub const ALL: [Screen; 12] = [
         Screen::Api,
         Screen::Vcf,
         Screen::Line,
@@ -349,6 +351,7 @@ impl Screen {
         Screen::Stats,
         Screen::Marine,
         Screen::Strapping,
+        Screen::Recon,
     ];
 
     pub fn key(self) -> &'static str {
@@ -365,6 +368,7 @@ impl Screen {
             Screen::Marine => "marina",
             Screen::Stats => "estadistica",
             Screen::Strapping => "aforo",
+            Screen::Recon => "conciliacion",
         }
     }
 
