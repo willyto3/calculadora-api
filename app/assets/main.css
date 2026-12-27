@@ -411,7 +411,7 @@ p.error {
   background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-control);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
   /* En un teléfono horizontal (412 px de alto) el menú no cabía: se desplaza por dentro. */
-  max-height: calc(100dvh - 120px); overflow-y: auto;
+  max-height: calc(100dvh - 140px); overflow-y: auto;
 }
 .more-item {
   display: flex; align-items: center; gap: var(--space-2); min-height: var(--target);
@@ -424,6 +424,11 @@ p.error {
 .more-item { padding-block: var(--space-2); }
 .more-text { display: flex; flex-direction: column; gap: 2px; }
 .more-desc { font-size: 0.8125rem; font-weight: 400; color: var(--muted); }
+/* Con más de diez calculadoras el menú va en dos columnas, para que quepa a 650 px de alto. */
+@media (min-width: 900px) {
+  .more-menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 520px; }
+  .more-item { white-space: normal; }
+}
 .more-item.soon { cursor: default; color: var(--muted); }
 .more-item .soon-badge { margin-top: 0; margin-inline-start: auto; font-weight: 500; }
 /* Pantalla ancha: con siete calculadoras las pestañas van más juntas, para que quepan todas
@@ -613,6 +618,8 @@ p.error {
 
 /* Tanque: las cifras no se parten en dos líneas; si falta ancho, se parte el nombre de la fila. */
 .tank-out .conv-table td { white-space: nowrap; }
+/* En el teléfono, «valor ± incertidumbre» sin redondear baja el ± a otra línea (Carga a camión). */
+@media (max-width: 599px) { .tank-out .conv-table .raw { white-space: normal; overflow-wrap: break-word; } }
 /* Tanque, Agua y etanol en teléfonos angostos (320 a 379 px): cada fila se apila, con el
    nombre arriba a lo ancho y debajo las dos cifras, en vez de achicar la letra o partir el
    nombre en cuatro renglones. Los encabezados de columna quedan sobre las cifras. */
