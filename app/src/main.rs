@@ -12,6 +12,7 @@ mod meter;
 mod modules;
 mod news;
 mod prover;
+mod puente;
 mod recon;
 mod share;
 mod stats;
@@ -74,104 +75,21 @@ fn theme_options(t: &i18n::Tr) -> [(&'static str, &'static str, &'static str); 3
     ]
 }
 
-/// Avisa a Rust cada vez que cambia el historial: "1|vcf" = ayuda abierta sobre la pantalla
-/// VCF; "0|api" = pantalla Gravedad API sin ayuda.
-const JS_LISTEN_BACK: &str = "window.addEventListener('popstate', (e) => { const s = e.state; \
-    dioxus.send((s && s.ayuda ? '1' : '0') + '|' + ((s && s.pantalla) || '')); });";
-/// Estado guardado en el historial, como "1|vcf" (ayuda abierta sobre VCF) o "0|tanque"; vacío
-/// si no hay. Sobrevive a la recarga de la página.
-const JS_HISTORY_STATE: &str = "const s = history.state; \
-    return (s && s.pantalla) ? ((s.ayuda ? '1' : '0') + '|' + s.pantalla) : '';";
-/// Al cambiar de pantalla: arriba de todo y el foco en su título (lector de pantalla).
-/// Al abrir un enlace a otra pantalla: solo trae la pestaña activa a la vista, sin mover el
-/// foco (no hay nada que anunciar todavía).
-const JS_TAB_INTO_VIEW: &str = "setTimeout(() => document.querySelector('.mod-tab.on')\
-    ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }), 50);";
-/// En el teléfono la barra se desliza: la pestaña activa se trae a la vista.
-/// El foco va al título del inicio si se ve (teléfono) y, si no, al de la calculadora.
-const JS_SCREEN_TOP: &str = "setTimeout(() => { window.scrollTo(0, 0); \
-    document.querySelector('.mod-tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); \
-    const h = document.getElementById('inicio-titulo'); \
-    (h && h.offsetParent ? h : document.getElementById('pantalla-titulo'))?.focus({ preventScroll: true }); }, 50);";
-/// Pantalla angosta (teléfono o tableta vertical): inicio con tarjetas en vez de pestañas.
-/// El mismo corte de 900 px que usa el CSS.
-const JS_NARROW: &str = "return matchMedia('(max-width: 899px)').matches;";
-/// «Volver» hace lo mismo que Atrás; si no hay historial, avisa igual.
-const JS_CLOSE_HELP: &str = "if (history.state && history.state.ayuda) { history.back(); } \
-    else { window.dispatchEvent(new PopStateEvent('popstate', { state: null })); }";
-/// Avisa a Rust si la cifra del resultado quedó fuera de la pantalla, o si hay un campo
-/// con foco (teclado abierto): en los dos casos la barra fija se oculta o se muestra.
-const JS_WATCH_RESULT: &str = "let last = null, el = null, inView = true, queued = false; \
-    const send = () => { \
-      const a = document.activeElement; \
-      const typing = a && (a.tagName === 'INPUT' || a.tagName === 'SELECT' || a.tagName === 'TEXTAREA'); \
-      const hide = !!el && !inView && !typing; \
-      if (hide !== last) { last = hide; dioxus.send(hide); } }; \
-    const io = new IntersectionObserver((es) => { for (const e of es) inView = e.isIntersecting; send(); }); \
-    const attach = () => { const n = document.querySelector('#resultado .big'); \
-      if (n !== el) { if (el) io.unobserve(el); el = n; inView = true; if (el) io.observe(el); else send(); } }; \
-    new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; attach(); }); } }) \
-      .observe(document.body, { childList: true, subtree: true }); \
-    document.addEventListener('focusin', send); \
-    document.addEventListener('focusout', () => setTimeout(send, 0)); \
-    attach(); send();";
-/// Resumen corto para el lector de pantalla: en vez de releer toda la columna del resultado en
-/// cada tecla, anuncia una línea (el error, la cifra principal o los valores destacados), un
-/// momento después de que se deja de escribir.
-const JS_LIVE_SUMMARY: &str = "const box = document.getElementById('resumen-vivo'); if (!box) return; \
-    let tm = null, prev = ''; \
-    const txt = (e) => (e && e.textContent || '').replace(/\\s+/g, ' ').trim(); \
-    const update = () => { tm = null; let out = ''; \
-      for (const c of document.querySelectorAll('main.app .col.res')) { if (!c.offsetParent) continue; \
-        const err = c.querySelector('.error'); if (err) { out = txt(err); break; } \
-        const big = c.querySelector('.big'); if (big) { out = txt(big); break; } \
-        const st = [...c.querySelectorAll('dd.strong')].slice(0, 3).map((d) => txt(d.previousElementSibling) + ': ' + txt(d)); \
-        if (st.length) { out = st.join('; '); break; } \
-        const row = c.querySelector('tbody tr'); if (row) { out = txt(row); break; } } \
-      if (out !== prev) { prev = out; box.textContent = out; } }; \
-    new MutationObserver((ms) => { if (ms.every((m) => box.contains(m.target))) return; \
-      clearTimeout(tm); tm = setTimeout(update, 800); }) \
-      .observe(document.body, { childList: true, subtree: true, characterData: true }); \
-    update();";
-/// Lleva al resultado completo y le pasa el foco (lector de pantalla).
-const JS_GO_RESULT: &str = "const el = document.getElementById('resultado'); \
-    if (el) { const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; \
-      el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); \
-      el.focus({ preventScroll: true }); }";
-/// Al cerrar la ayuda, el foco vuelve al botón que la abrió.
-const JS_FOCUS_HELP_BTN: &str =
-    "setTimeout(() => document.querySelector('.help-btn')?.focus(), 0);";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// `?pasos=1` abre «Pasos del cálculo» de entrada (para capturas y enlaces de estudio).
 static OPEN_STEPS: GlobalSignal<bool> = Signal::global(|| false);
-/// Tema guardado: "light", "dark" o "system" (por defecto).
-const JS_GET_THEME: &str = "let t = null; try { t = localStorage.getItem('theme'); } catch (e) {} \
-     return t || 'system';";
-
 /// Pone el tema en <html> (data-theme) y lo guarda. "system" quita el atributo y deja que
 /// mande el modo del equipo.
 fn apply_theme(theme: &str, save: bool) {
-    let attr = match theme {
-        "light" | "dark" => format!("document.documentElement.dataset.theme = '{theme}';"),
-        _ => "delete document.documentElement.dataset.theme;".to_string(),
-    };
-    let store = if save {
-        format!("try {{ localStorage.setItem('theme', '{theme}'); }} catch (e) {{}}")
-    } else {
-        String::new()
-    };
-    document::eval(&format!("{attr} {store}"));
+    puente::apply_theme(theme, save);
 }
 
 /// Cambia el idioma y lo guarda.
 fn set_lang(mut lang: Signal<Lang>, tag: &str) {
     let new = Lang::from_tag(tag);
     lang.set(new);
-    let key = new.key();
-    document::eval(&format!(
-        "try {{ localStorage.setItem('lang', '{key}'); }} catch (e) {{}}"
-    ));
+    puente::save_lang(new.key());
 }
 
 /// Cambia el tema (system, light o dark) y lo guarda.
@@ -221,11 +139,6 @@ fn DeskPrefs(lang: Signal<Lang>, theme: Signal<String>) -> Element {
     }
 }
 
-/// Lee el idioma guardado o, si no hay, el del equipo. Si `localStorage` no está
-/// disponible (por ejemplo en una página incrustada), usa solo el del equipo.
-const JS_GET_LANG: &str = "let l = null; try { l = localStorage.getItem('lang'); } catch (e) {} \
-     return l || navigator.language || 'es';";
-
 fn main() {
     // En la web, Dioxus usa por omisión `WebHistory`, que al arrancar reemplaza el estado del
     // historial por la posición de desplazamiento y borra la pantalla que guardamos ahí: al
@@ -273,14 +186,11 @@ pub fn App() -> Element {
             modules: &mods.read(),
         });
         if restored() {
-            document::eval(&store::js_write(&json));
+            puente::store_write(store::KEY, &json);
         }
     });
     use_future(move || async move {
-        let saved = document::eval(&store::js_read())
-            .join::<String>()
-            .await
-            .unwrap_or_default();
+        let saved = puente::store_read(store::KEY).await;
         let s = store::load(&saved);
         if let Some(f) = s.api {
             obs.set(f);
@@ -308,10 +218,7 @@ pub fn App() -> Element {
         }
         restored.set(true);
         // Los datos de un enlace mandan sobre lo guardado.
-        let q = document::eval("return location.search || '';")
-            .join::<String>()
-            .await
-            .unwrap_or_default();
+        let q = puente::search().await;
         match form::screen_from_query(&q) {
             Ok(Some(Screen::Line)) => {
                 let d = form::line_from_query(&q);
@@ -375,17 +282,10 @@ pub fn App() -> Element {
                     // Al recargar, el navegador conserva el estado del historial: si ya
                     // había una calculadora abierta, se vuelve a ella sin tocar el historial,
                     // para que Atrás siga llevando al inicio.
-                    let state = document::eval(JS_HISTORY_STATE)
-                        .join::<String>()
-                        .await
-                        .unwrap_or_default();
+                    let state = puente::history_state().await;
                     match form::screen_from_history(&state) {
                         Some(s) if s.active_on(android()) => screen.set(s),
-                        _ => {
-                            document::eval(
-                                "try { history.replaceState({ pantalla: 'inicio' }, ''); } catch (e) {}",
-                            );
-                        }
+                        _ => puente::replace_home(),
                     }
                 }
             }
@@ -408,10 +308,7 @@ pub fn App() -> Element {
     // `?ayuda=1` abre la pantalla de ayuda y `?pasos=1`, los pasos del cálculo (para capturas
     // y para enlazarlos).
     use_future(move || async move {
-        let q = document::eval("return location.search || '';")
-            .join::<String>()
-            .await
-            .unwrap_or_default();
+        let q = puente::search().await;
         if q.trim_start_matches('?').split('&').any(|p| p == "ayuda=1") {
             // Con un enlace a otra calculadora, «Volver» lleva a ella (no a Gravedad API): la
             // pantalla se toma del enlace, que puede no haberse aplicado todavía.
@@ -428,19 +325,13 @@ pub fn App() -> Element {
                     if *screen.peek() == to {
                         break;
                     }
-                    let _ =
-                        document::eval("await new Promise((r) => setTimeout(r, 100)); return 0;")
-                            .join::<i32>()
-                            .await;
+                    puente::sleep(100).await;
                 }
             }
             open_help(help_open, linked.unwrap_or(screen()));
         } else if q.trim_start_matches('?').is_empty() {
             // Recarga con la ayuda abierta: su entrada sigue en el historial.
-            let state = document::eval(JS_HISTORY_STATE)
-                .join::<String>()
-                .await
-                .unwrap_or_default();
+            let state = puente::history_state().await;
             if state.starts_with("1|") {
                 help_open.set(true);
             }
@@ -455,17 +346,15 @@ pub fn App() -> Element {
     // Barra del resultado abierta (también muestra la DR 60/60 °F).
     let mut bar_open = use_signal(|| false);
     use_future(move || async move {
-        let mut ev = document::eval(JS_WATCH_RESULT);
-        while let Ok(hidden) = ev.recv::<bool>().await {
-            result_hidden.set(hidden);
-        }
+        puente::watch_result(move |hidden| result_hidden.set(hidden)).await;
     });
     use_future(move || async move {
-        document::eval(JS_LIVE_SUMMARY);
+        puente::live_summary();
     });
     // Tema guardado (claro, oscuro o según el dispositivo).
     use_future(move || async move {
-        if let Ok(t) = document::eval(JS_GET_THEME).join::<String>().await {
+        let t = puente::get_theme().await;
+        if !t.is_empty() {
             let t = match t.as_str() {
                 "light" | "dark" => t,
                 _ => "system".to_string(),
@@ -477,8 +366,7 @@ pub fn App() -> Element {
     // La pantalla de ayuda se cierra con «Volver», con el botón Atrás de Android o del
     // navegador: todas pasan por el historial, que avisa con popstate.
     use_future(move || async move {
-        let mut ev = document::eval(JS_LISTEN_BACK);
-        while let Ok(state) = ev.recv::<String>().await {
+        puente::listen_back(move |state| {
             let (help, key) = state.split_once('|').unwrap_or(("0", "api"));
             let was_open = *help_open.peek();
             help_open.set(help == "1");
@@ -488,15 +376,17 @@ pub fn App() -> Element {
                     .unwrap_or(Screen::Home),
             );
             if was_open && help != "1" {
-                document::eval(JS_FOCUS_HELP_BTN);
+                puente::focus_help_btn();
             } else if !was_open {
-                document::eval(JS_SCREEN_TOP);
+                puente::screen_top();
             }
-        }
+        })
+        .await;
     });
     // Al abrir: idioma guardado o el del equipo. No corre en las pruebas sin navegador.
     use_future(move || async move {
-        if let Ok(tag) = document::eval(JS_GET_LANG).join::<String>().await {
+        let tag = puente::get_lang().await;
+        if !tag.is_empty() {
             lang.set(Lang::from_tag(&tag));
         }
     });
@@ -521,8 +411,7 @@ pub fn App() -> Element {
     });
     // Marca el idioma del documento (lectores de pantalla y traducción del navegador).
     use_effect(move || {
-        let key = lang().key();
-        document::eval(&format!("document.documentElement.lang = '{key}';"));
+        puente::set_doc_lang(lang().key());
     });
 
     // Gravedad API. En pantalla ancha también es lo que se ve en el inicio.
@@ -567,13 +456,19 @@ pub fn App() -> Element {
     let at_home = screen() == Screen::Home;
     let shows_api = matches!(screen(), Screen::Api | Screen::Home);
 
-    rsx! {
-        // Título de la pestaña según la calculadora abierta (lectores de pantalla e historial).
-        if at_home || help_open() {
-            document::Title { "{t.page_title}" }
+    // Título de la pestaña según la calculadora abierta (lectores de pantalla e historial). Va
+    // por el puente: el componente Title de Dioxus usa eval, que la política de contenido no deja.
+    use_effect(move || {
+        let t = lang().tr();
+        let s = screen();
+        let title = if s == Screen::Home || help_open() {
+            t.page_title.to_string()
         } else {
-            document::Title { "{screen_name(t, screen())} · {t.page_title}" }
-        }
+            format!("{} · {}", screen_name(t, s), t.page_title)
+        };
+        puente::set_title(&title);
+    });
+    rsx! {
         document::Meta { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" }
         document::Style { "{MAIN_CSS}" }
         // Marca la app de Android para que el CSS reserve la barra de estado.
@@ -593,7 +488,7 @@ pub fn App() -> Element {
                             class: "rb-go",
                             aria_label: "{t.see_result}: {n(l, form::fmt_api(r.api60))} °API {t.at_word} 60 °F",
                             onclick: move |_| {
-                                document::eval(JS_GO_RESULT);
+                                puente::go_result();
                             },
                             span { class: "rb-text",
                                 span { class: "rb-label", "{t.result_bar}" }
@@ -688,26 +583,9 @@ async fn open_linked(mut screen: Signal<Screen>, to: Screen) {
         return;
     }
     screen.set(to);
-    let narrow = document::eval(JS_NARROW)
-        .join::<bool>()
-        .await
-        .unwrap_or(false);
-    let k = to.key();
     // La dirección queda sin los datos del enlace (solo `ayuda=1` y `pasos=1`): así, al
     // recargar, vuelve lo que se escribió después y no el dato del enlace (decisión del 23 dic).
-    let url = "var q = location.search.replace(/^\\?/, '').split('&').filter(function (p) { return p === 'ayuda=1' || p === 'pasos=1'; }); \
-               var u = location.pathname + (q.length ? '?' + q.join('&') : '') + location.hash;";
-    let js = if narrow {
-        format!(
-            "try {{ {url} history.replaceState({{ pantalla: 'inicio' }}, '', u); \
-             history.pushState({{ pantalla: '{k}', pushed: true }}, '', u); }} catch (e) {{}}"
-        )
-    } else {
-        format!(
-            "try {{ {url} history.replaceState({{ pantalla: '{k}' }}, '', u); }} catch (e) {{}}"
-        )
-    };
-    document::eval(&format!("{js} {JS_TAB_INTO_VIEW}"));
+    puente::open_linked(to.key(), puente::narrow().await);
 }
 
 /// Sección 1: datos de la lectura observada.
@@ -884,6 +762,15 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                     }
                     p { class: "hint", "{t.scale_hint}" }
                 }
+            }
+            FormTools {
+                lang,
+                query: f.to_query(),
+                clear_query: f.cleared().to_query(),
+                on_clear: move |_| {
+                    let c = obs.read().cleared();
+                    obs.set(c);
+                },
             }
         }
     }
@@ -1479,6 +1366,15 @@ fn ConvScreen(conv: Signal<conv::ConvForm>, lang: Lang) -> Element {
                 }
             }
         }
+        FormTools {
+            lang,
+            query: conv.read().to_query(),
+            clear_query: conv.read().cleared().to_query(),
+            on_clear: move |_| {
+                let c = conv.read().cleared();
+                conv.set(c);
+            },
+        }
     }
 }
 
@@ -1693,6 +1589,15 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                             {pick(f.tons.clone(), vec![("lt", "LT".into()), ("mt", "MT".into()), ("st", "ST".into())], |w, v| w.tons = v)}
                         }
                     }
+                    FormTools {
+                        lang,
+                        query: tank.read().to_query(),
+                        clear_query: tank.read().cleared().to_query(),
+                        on_clear: move |_| {
+                            let c = tank.read().cleared();
+                            tank.set(c);
+                        },
+                    }
                 }
             }
             div { class: "col res",
@@ -1866,6 +1771,13 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                         }
                         for h in [i18n::qty_hint(lang, &f.mro), i18n::qty_hint(lang, &f.mrc)].into_iter().flatten() {
                             p { class: "hint", "{h}" }
+                        }
+                        label { "{c.roll} ({vu})"
+                            {input(f.roll.clone(), |w, v| w.roll = v)}
+                        }
+                        p { class: "hint", "{c.roll_hint}" }
+                        if matches!((form::parse_num(&f.mro), form::parse_num(&f.mrc)), (Some(o), Some(c)) if c < o) && !f.rolled_over() {
+                            p { class: "warn", role: "status", "{c.roll_needed}" }
                         }
                     } else {
                         label { "{c.iv} ({vu})"
@@ -2059,6 +1971,15 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                         Some(Err(_)) => rsx! { p { class: "error", "{c.bad_values}" } },
                     }
                     }
+                    FormTools {
+                        lang,
+                        query: meter.read().to_query(),
+                        clear_query: meter.read().cleared().to_query(),
+                        on_clear: move |_| {
+                            let c = meter.read().cleared();
+                            meter.set(c);
+                        },
+                    }
                 }
             }
             div { class: "col res",
@@ -2153,6 +2074,16 @@ fn ModuleScreen(
                             p { class: "hint", "{modules::pick(lang, &h)}" }
                         }
                     }
+                    }
+                    FormTools {
+                        lang,
+                        query: spec.to_query(&f),
+                        clear_query: spec.to_query(&spec.cleared(&f)),
+                        on_clear: move |_| {
+                            let mut mods = mods;
+                            let c = spec.cleared(&mods.read().get(key).cloned().unwrap_or_else(|| spec.form()));
+                            mods.write().insert(key.to_string(), c);
+                        },
                     }
                 }
             }
@@ -2382,6 +2313,15 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
                             p { class: "hint", "{c.d_hint}" }
                         }
                     }
+                    FormTools {
+                        lang,
+                        query: fluids.read().to_query(),
+                        clear_query: fluids.read().cleared().to_query(),
+                        on_clear: move |_| {
+                            let c = fluids.read().cleared();
+                            fluids.set(c);
+                        },
+                    }
                 }
             }
             div { class: "col res",
@@ -2519,16 +2459,9 @@ fn CopyButton(lang: Lang, tsv: String) -> Element {
             r#type: "button",
             class: "link-btn copy-steps",
             onclick: move |_| {
-                let js = format!(
-                    "const t = {}; try {{ await navigator.clipboard.writeText(t); return true; }} catch (e) {{ \
-                     const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); \
-                     a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); \
-                     let ok = false; try {{ ok = document.execCommand('copy'); }} catch (e2) {{}} a.remove(); return ok; }}",
-                    steps::js_string(&tsv)
-                );
                 let what = tsv2.clone();
                 spawn(async move {
-                    let ok = document::eval(&js).join::<bool>().await.unwrap_or(false);
+                    let ok = puente::copy_text(&what).await;
                     copied.set(Some((ok, what)));
                 });
             },
@@ -2538,6 +2471,65 @@ fn CopyButton(lang: Lang, tsv: String) -> Element {
             Some(true) => rsx! { p { class: "hint", role: "status", "{t.copied}" } },
             Some(false) => rsx! { p { class: "error", role: "status", "{t.copy_failed}" } },
             None => rsx! {},
+        }
+    }
+}
+
+/// Dirección pública de la web: en Android el enlace copiado abre la misma pantalla en ella.
+const PUBLIC_WEB: &str = "https://willyto3.github.io/calculadora-api/";
+
+/// Al pie de cada formulario: «Copiar enlace» (la dirección de esta pantalla con sus datos,
+/// `query` = `?…`) y «Limpiar» (borra los datos y deja las opciones). `clear_query` es el enlace
+/// de los datos ya borrados: el aviso «Datos borrados» se ve mientras no se escriba nada.
+#[component]
+fn FormTools(
+    lang: Lang,
+    query: String,
+    clear_query: String,
+    on_clear: EventHandler<()>,
+) -> Element {
+    let t = lang.tr();
+    // Qué pasó con el último botón, junto con el enlace de ese momento: si los datos cambian,
+    // el aviso se va.
+    let mut status = use_signal(|| None::<(u8, String)>);
+    let shown = status().filter(|(_, q)| *q == query).map(|(s, _)| s);
+    let q2 = query.clone();
+    rsx! {
+        div { class: "form-tools",
+            button {
+                r#type: "button",
+                class: "link-btn",
+                onclick: move |_| {
+                    // En la web, la dirección donde está abierta (GitHub Pages o un servidor
+                    // propio); en Android, la web pública.
+                    let what = q2.clone();
+                    spawn(async move {
+                        let base = if android() {
+                            PUBLIC_WEB.to_string()
+                        } else {
+                            puente::page_address().await
+                        };
+                        let ok = puente::copy_text(&format!("{base}{what}")).await;
+                        status.set(Some((if ok { 1 } else { 2 }, what)));
+                    });
+                },
+                "{t.copy_link}"
+            }
+            button {
+                r#type: "button",
+                class: "link-btn",
+                onclick: move |_| {
+                    on_clear.call(());
+                    status.set(Some((3, clear_query.clone())));
+                },
+                "{t.clear_form}"
+            }
+        }
+        match shown {
+            Some(1) => rsx! { p { class: "hint", role: "status", "{t.link_copied}" } },
+            Some(2) => rsx! { p { class: "error", role: "status", "{t.copy_failed}" } },
+            Some(3) => rsx! { p { class: "hint", role: "status", "{t.cleared}" } },
+            _ => rsx! {},
         }
     }
 }
@@ -2815,6 +2807,15 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                         }
                     }
                     p { class: "hint", "{t.vol_hint}" }
+                    FormTools {
+                        lang,
+                        query: line.read().to_query(),
+                        clear_query: line.read().cleared().to_query(),
+                        on_clear: move |_| {
+                            let c = line.read().cleared();
+                            line.set(c);
+                        },
+                    }
                 }
             }
             div { class: "col res",
@@ -3070,6 +3071,8 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
     let fr1 = from_result.clone();
     let fr2 = from_result.clone();
     let fr3 = from_result.clone();
+    // Con la densidad de Gravedad API, el enlace lleva la que se ve en pantalla.
+    let linked_pair = from_result.as_ref().filter(|_| linked).map(|fr| fr.shown());
     rsx! {
         div { class: "cols",
             div { class: "col",
@@ -3214,6 +3217,15 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                         p { class: "hint", "{h}" }
                     }
                     p { class: "hint", "{t.vol_hint}" }
+                    FormTools {
+                        lang,
+                        query: vcf.read().to_query(linked_pair.clone()),
+                        clear_query: vcf.read().cleared().to_query(None),
+                        on_clear: move |_| {
+                            let c = vcf.read().cleared();
+                            vcf.set(c);
+                        },
+                    }
                 }
             }
             div { class: "col res",
@@ -3303,11 +3315,7 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
 /// Abre la pantalla de ayuda y deja una entrada en el historial, para que Atrás la cierre.
 fn open_help(mut help_open: Signal<bool>, screen: Screen) {
     help_open.set(true);
-    let k = screen.key();
-    document::eval(&format!(
-        "try {{ history.pushState({{ ayuda: true, pantalla: '{k}', pushed: true }}, ''); }} catch (e) {{}} \
-         setTimeout(() => {{ window.scrollTo(0, 0); document.getElementById('ayuda-titulo')?.focus(); }}, 0);"
-    ));
+    puente::open_help(screen.key());
 }
 
 /// ¿Es la app de Android? Ahí solo están activas las calculadoras de `form::ANDROID_ACTIVE`.
@@ -3335,20 +3343,7 @@ fn go_to(mut screen: Signal<Screen>, to: Screen) {
         return;
     }
     screen.set(to);
-    let k = to.key();
-    let js = if to == Screen::Home {
-        "const s = history.state; \
-         if (s && s.pushed) { history.back(); } \
-         else { try { history.replaceState({ pantalla: 'inicio' }, ''); } catch (e) {} }"
-            .to_string()
-    } else {
-        format!(
-            "const s = history.state; try {{ \
-               if (s && s.pushed) {{ history.replaceState({{ pantalla: '{k}', pushed: true }}, ''); }} \
-               else {{ history.pushState({{ pantalla: '{k}', pushed: true }}, ''); }} }} catch (e) {{}}"
-        )
-    };
-    document::eval(&format!("{js} {JS_SCREEN_TOP}"));
+    puente::go_to(to.key());
 }
 
 /// Ícono de cada calculadora (pestañas y tarjetas del inicio).
@@ -3490,7 +3485,7 @@ fn NavBar(screen: Signal<Screen>, lang: Lang) -> Element {
             onkeydown: move |e| {
                 if open() && e.key() == Key::Escape {
                     open.set(false);
-                    document::eval("document.getElementById('mas-btn')?.focus()");
+                    puente::focus_id("mas-btn", false);
                 }
             },
             for s in shown {
@@ -3596,7 +3591,7 @@ fn HelpScreen(lang: Signal<Lang>, theme: Signal<String>) -> Element {
                     r#type: "button",
                     class: "back-btn",
                     onclick: move |_| {
-                        document::eval(JS_CLOSE_HELP);
+                        puente::close_help();
                     },
                     span { aria_hidden: "true", dangerous_inner_html: BACK_ICON }
                     "{t.back}"
@@ -3846,6 +3841,45 @@ mod tests {
         let warn = html.find("temps-warn").expect("falta el aviso");
         assert!(grid < warn);
         assert!(!html.contains("se usa el promedio de las dos"));
+    }
+
+    /// Cada pantalla trae «Copiar enlace» y «Limpiar» al pie de su formulario.
+    #[test]
+    fn every_screen_has_copy_link_and_clear() {
+        #[component]
+        fn All(lang: Lang) -> Element {
+            let obs = use_signal(ObservedForm::default);
+            let vcf = use_signal(VcfForm::default);
+            let line = use_signal(form::LineForm::default);
+            let conv = use_signal(conv::ConvForm::default);
+            let tank = use_signal(tank::TankForm::default);
+            let fluids = use_signal(fluids::FluidsForm::default);
+            let meter = use_signal(meter::MeterForm::default);
+            let mods = use_signal(std::collections::BTreeMap::<String, modules::ModForm>::new);
+            rsx! {
+                ObservedSection { obs, lang }
+                VcfScreen { vcf, from_result: None, lang }
+                LineScreen { line, lang }
+                ConvScreen { conv, lang }
+                TankScreen { tank, lang }
+                FluidsScreen { fluids, lang }
+                MeterScreen { meter, lang }
+                for s in [Screen::Prover, Screen::Marine, Screen::Stats] {
+                    ModuleScreen { mods, screen: s, lang }
+                }
+            }
+        }
+        for (lang, copy, clear) in [
+            (Lang::Es, "Copiar enlace", "Limpiar"),
+            (Lang::En, "Copy link", "Clear"),
+            (Lang::Pt, "Copiar link", "Limpar"),
+        ] {
+            let mut dom = VirtualDom::new_with_props(All, AllProps { lang });
+            dom.rebuild_in_place();
+            let html = dioxus_ssr::render(&dom);
+            assert_eq!(html.matches(&format!(">{copy}<")).count(), 10, "{lang:?}");
+            assert_eq!(html.matches(&format!(">{clear}<")).count(), 10, "{lang:?}");
+        }
     }
 
     /// Pantalla de densidad en línea con el ejemplo 2 de MPMS 11.1 §11.1.7.2, en los tres

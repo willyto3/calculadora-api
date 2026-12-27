@@ -67,6 +67,12 @@ Fuera de los límites de MPMS 11.1 (−50 a 150 °C, 0 a 1500 psig, rangos de de
   activarse borra la anterior. El script que lo registra entra en la CSP por su huella. La
   prueba de recarga de CI apaga el servidor, comprueba que la app abre y que una versión nueva
   reemplaza la copia vieja.
+- **Política de contenido (CSP)** en el index.html, sin `'unsafe-eval'`: lo que la app hace en
+  la página (historial, almacenamiento, foco, portapapeles, tema y título) pasa por
+  `app/src/puente.js`, que wasm-bindgen importa como módulo. `document::eval` y
+  `document::Title` de Dioxus arman código con `Function`, así que no se usan en la web (una
+  prueba lo vigila); en Android el mismo archivo corre con `document::eval`, porque allí no hay
+  CSP. La prueba de recarga de CI falla si la política bloquea algo.
 
 ### Supuestos y redondeo
 
@@ -265,11 +271,19 @@ dx bundle --platform web --release --out-dir ../dist/web  # producción
 
 El resultado es una carpeta estática (`index.html`, `.wasm`, `.js` y CSS) que se sirve con
 cualquier servidor web.
+En CI, `tools/insertar_carga.py` agrega la pantalla de carga, el aviso para navegadores sin
+JavaScript (`<noscript>`, en tres idiomas) y el manifiesto con los íconos de `app/web`, que
+hacen la web instalable; `tools/prueba_recarga.mjs` revisa en Chrome que se pueda instalar y
+que sin JavaScript se vea el aviso.
 
 ### Enlaces con los datos cargados
 
 La web lee parámetros en la dirección y los carga en el formulario, con los mismos nombres que
 el programa de la skill. Ejemplo: `?tipo=api&valor=40&t=100&ut=F&grupo=crudo` muestra 36.8 °API.
+El botón «Copiar enlace», al pie de cada calculadora, arma esta dirección con lo escrito
+(`to_query` de cada formulario; la prueba `link_round_trip_on_every_screen` comprueba que el
+enlace vuelve a dar los mismos datos). En Android el enlace apunta a la web pública. «Limpiar»
+borra los datos y deja las opciones (unidades, grupo, modo).
 
 | Parámetro | Valores |
 |---|---|
@@ -430,8 +444,9 @@ llevada a la base con MPMS 11.1 Tipo 2 o 2M). CTL y CPL de MPMS 11.1 por separad
 decimales, MF a 4, CSW a 5 y %S&W a 3 (Tabla 7); volúmenes a 0,01 bbl o 0,001 m³ (Tabla 8), cada
 uno redondeado antes del siguiente. RHObWA sin redondear y densidad de precio a 0,1 (§8). Debajo,
 la repetibilidad de una prueba por rango fijo (§12.3) con los IMF o los pulsos de cada corrida y
-el MF promedio de los IMF (Ec. 20). El método continuo no está. Enlace: `base`, `iv` o `mro` y
-`mrc`, `mf`, `d`, `ud` (`api`, `dr`, `d15`, `d20`, `obs`), `td`, `pd`, `grupo`, `t`, `p`, `up`
+el MF promedio de los IMF (Ec. 20). El método continuo no está. Si el contador dio la vuelta
+(cierre menor que la apertura), `vuelta` es la lectura en la que vuelve a cero e IV = vuelta − MRo
++ MRc. Enlace: `base`, `iv` o `mro`, `mrc` y `vuelta`, `mf`, `d`, `ud` (`api`, `dr`, `d15`, `d20`, `obs`), `td`, `pd`, `grupo`, `t`, `p`, `up`
 (`psi`, `kpa`, `bar`), `sw`, `corridas` y `tipo` (`imf`, `pulsos`). Pruebas
 (`crates/api_core/tests/mpms12_2_examples.rs`): el tiquete D.1 (titulado crudo, pero sus números
 salen con las tablas de productos y sin la corrección del vidrio, como anota la ficha), GSV
@@ -439,11 +454,14 @@ discretos de la Tabla B.1 y la repetibilidad de las Tablas F.1 y F.2.
 
 **Probador** (`?pantalla=probador`): volumen base de un probador por extracción de agua con API
 MPMS 12.2.4 (1997, R2022), en in³, °F y psig. Modo `pasada`: los llenados de las medidas de
-prueba (`llenados`, un renglón por medida con BMV, SR, Ttm y CTDW), `gcm`, `tp`, `pp`, `gc`,
+prueba (`llenados`, un renglón por medida con BMV, SR, Ttm y CTDW; sin el CTDW se calcula con
+MPMS 11.4.1 §6.7 desde Tp y Ttm), `gcm`, `tp`, `pp`, `gc`,
 `pared` (`simple`, `doble`), `id`, `wt` y `e` dan BMVa, CCTS y WD de cada llenado y WDz, CPSp,
 CPLp y WDzb. Modo `bpv`: los volúmenes aceptados (`volumenes`; `tipo=bi` suma ida y vuelta) dan
 el rango (§9.4), si está dentro de 0,020 % y el BPV en in³, galones y barriles. El CTDW es dato
-(MPMS 11.2.3). Pruebas: ejemplos 1 y 2 de §13 en el núcleo y en la pantalla.
+(MPMS 11.2.3) o, si se deja vacío, se calcula con MPMS 11.4.1, que puede diferir en la sexta cifra
+(en el ejemplo 1, 0,999939 frente a 0,999932). No cubre los probadores de volumen pequeño con
+detectores externos. Pruebas: ejemplos 1 y 2 de §13 en el núcleo y en la pantalla.
 
 Probador, Estadística y Medición marina muestran también los pasos del cálculo de cada modo, con
 sección, datos y resultado sin redondear, y «Copiar pasos»; las pruebas comprueban que cada paso
