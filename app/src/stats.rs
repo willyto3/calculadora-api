@@ -1148,6 +1148,33 @@ mod tests {
         assert_eq!(get(&b, "u = s / √n"), "0,0000961");
     }
 
+    /// Casos de la revisión de la 0.10.0 en la pantalla: con dos MF (ν = 1) el factor es
+    /// t / √n = tan(0,4985·π) / √5 = 94,90097 (antes la t se cortaba en 100); n fuera de 2 a 10, un MF
+    /// sin su rango o una prueba de una sola corrida no dan límites.
+    #[test]
+    fn control_limits_at_the_review_edges() {
+        let ok = |q: &str| compute(&SPEC.parse_query(q).0, Lang::Es).unwrap();
+        let err = |q: &str| compute(&SPEC.parse_query(q).0, Lang::Es).unwrap_err();
+        let b = ok("?modo=rango&mf=1.0000%201.0010&rr=0.03%200.03&n=5");
+        assert_eq!(get(&b, "t / √n"), "94,90097");
+        assert_eq!(
+            err("?modo=rango&mf=1%201.001&rr=0.03%200.03&n=1"),
+            Problem::NotWhole("n", 2, 10)
+        );
+        assert_eq!(
+            err("?modo=rango&mf=1%201.001&rr=0.03%200.03&n=11"),
+            Problem::NotWhole("n", 2, 10)
+        );
+        assert!(matches!(
+            err("?modo=rango&mf=1%201.001&rr=0.03&n=5"),
+            Problem::Bad(_)
+        ));
+        assert!(matches!(
+            err("?modo=corridas&pruebas=1.0001%201.0002%0A1.0003"),
+            Problem::Bad(_)
+        ));
+    }
+
     #[test]
     fn xmr_by_hand() {
         let (f, _) = SPEC.parse_query("?modo=xmr&mf=1.0000%201.0002%201.0001");

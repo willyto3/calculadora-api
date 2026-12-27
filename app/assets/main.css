@@ -608,6 +608,9 @@ p.error {
 .steps-list .step-sec, .steps-list .step-data { color: var(--muted); font-size: 0.875rem; }
 .steps-list .step-value { font-family: ui-monospace, monospace; font-size: 0.9375rem; overflow-wrap: anywhere; }
 .copy-steps { margin-top: 0.25rem; }
+/* Copiar enlace y Limpiar, al pie de cada formulario. */
+.form-tools { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }
+.form-tools .link-btn { background: transparent; font: inherit; font-weight: 500; cursor: pointer; }
 
 /* Conversiones: una tabla corta por bloque (unidad, redondeado y sin redondear). */
 .conv-table { width: 100%; border-collapse: collapse; margin: 0.5rem 0; }
