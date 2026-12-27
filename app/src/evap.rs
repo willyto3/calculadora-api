@@ -257,7 +257,7 @@ static FIELDS: [Field; 36] = [
             (
                 "valor",
                 [
-                    "Valores a la temperatura de la superficie",
+                    "Valores a la temperatura superficial",
                     "Values at the surface temperature",
                     "Valores à temperatura da superfície",
                 ],
@@ -354,9 +354,9 @@ static FIELDS: [Field; 36] = [
             (
                 "pern",
                 [
-                    "Empernada o remachada, no cierra al gas",
+                    "Empernada o remachada, deja fugas",
                     "Bolted or riveted, not gas tight",
-                    "Parafusada ou rebitada, não estanque ao gás",
+                    "Parafusada ou rebitada, com fugas",
                 ],
             ),
         ],
