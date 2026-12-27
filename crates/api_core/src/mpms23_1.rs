@@ -305,15 +305,24 @@ pub fn least_squares(points: &[(f64, f64)]) -> Option<Line> {
         syy += dy * dy;
         sxy += dx * dy;
     }
-    if sxx <= 0.0 {
+    let same = |v: &[f64]| v.iter().all(|a| *a == v[0]);
+    if same(&x) || sxx <= 0.0 {
         return None;
     }
-    let slope = sxy / sxx;
+    let flat = same(&y) || syy <= 0.0;
+    let slope = if flat { 0.0 } else { sxy / sxx };
+    let intercept = mean_y - slope * mean_x;
+    // Un corte que es solo el error de representación de la resta es cero.
+    let noise = 1e-12 * (mean_y.abs() + (slope * mean_x).abs());
     Some(Line {
         mean_x,
         mean_y,
         slope,
-        intercept: mean_y - slope * mean_x,
-        correlation: (syy > 0.0).then(|| (sxy / (sxx * syy).sqrt()).clamp(-1.0, 1.0)),
+        intercept: if intercept.abs() <= noise {
+            0.0
+        } else {
+            intercept
+        },
+        correlation: (!flat).then(|| (sxy / (sxx * syy).sqrt()).clamp(-1.0, 1.0)),
     })
 }

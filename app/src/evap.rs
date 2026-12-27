@@ -5,8 +5,8 @@
 use crate::form::Screen;
 use crate::i18n::{Lang, n};
 use crate::modules::{
-    Block, Field, ModForm, Problem, Spec, T3, block, fx, localize_cite, need, need_nonneg,
-    need_pos, num, opt_pos, pick, row, step,
+    Block, Field, ModForm, Problem, Spec, T3, block, figures_row, fx, localize_cite, need,
+    need_nonneg, need_pos, num, opt_pos, pick, row, step,
 };
 use crate::steps::Step;
 use api_core::mpms11_5::round_half_up as r;
@@ -20,7 +20,7 @@ const LB_KG: f64 = 0.45359237;
 
 static FIELDS: [Field; 36] = [
     Field::choice(
-        "tanque",
+        "modo",
         ["Tanque", "Tank", "Tanque"],
         &[
             ("vertical", ["Vertical", "Vertical", "Vertical"]),
@@ -28,26 +28,22 @@ static FIELDS: [Field; 36] = [
         ],
         &[],
     ),
-    Field::num("dv", ["Diámetro (ft)", "Diameter (ft)", "Diâmetro (ft)"], &[])
-        .when("tanque", VERTICAL),
+    Field::num("dv", ["Diámetro (ft)", "Diameter (ft)", "Diâmetro (ft)"], VERTICAL),
     Field::num(
         "hs",
         ["Altura de la pared (ft)", "Shell height (ft)", "Altura do costado (ft)"],
-        &[],
-    )
-    .when("tanque", VERTICAL),
+        VERTICAL,
+    ),
     Field::num(
         "hlx",
         ["Nivel máximo (ft)", "Maximum level (ft)", "Nível máximo (ft)"],
-        &[],
-    )
-    .when("tanque", VERTICAL),
+        VERTICAL,
+    ),
     Field::num(
         "hln",
         ["Nivel mínimo (ft)", "Minimum level (ft)", "Nível mínimo (ft)"],
-        &[],
-    )
-    .when("tanque", VERTICAL),
+        VERTICAL,
+    ),
     Field::opt(
         "hl",
         [
@@ -55,9 +51,8 @@ static FIELDS: [Field; 36] = [
             "Average level (ft, optional)",
             "Nível médio (ft, opcional)",
         ],
-        &[],
-    )
-    .when("tanque", VERTICAL),
+        VERTICAL,
+    ),
     Field::choice(
         "techo",
         ["Techo", "Roof", "Teto"],
@@ -66,9 +61,8 @@ static FIELDS: [Field; 36] = [
             ("domo", ["Domo", "Dome", "Domo"]),
             ("plano", ["Plano", "Flat", "Plano"]),
         ],
-        &[],
+        VERTICAL,
     )
-    .when("tanque", VERTICAL)
     .narrow(),
     Field::opt(
         "hr",
@@ -77,19 +71,17 @@ static FIELDS: [Field; 36] = [
             "Roof height above the shell (ft, optional)",
             "Altura do teto sobre o costado (ft, opcional)",
         ],
-        &[],
+        VERTICAL,
     )
-    .when("tanque", VERTICAL)
+    .when("techo", &["cono", "domo"])
     .wide()
     .hint([
-        "Si la dejas vacía, el cono toma una pendiente de 3/4 in por 12 in y el domo un radio igual al diámetro. En un techo plano no se usa.",
-        "Left blank, a cone takes a slope of 3/4 in on 12 in and a dome a radius equal to the diameter. Not used for a flat roof.",
-        "Se ficar vazia, o cone usa uma inclinação de 3/4 in por 12 in e o domo um raio igual ao diâmetro. Num teto plano não se usa.",
+        "Si la dejas vacía, el cono toma una pendiente de 3/4 in por 12 in y el domo un radio igual al diámetro.",
+        "Left blank, a cone takes a slope of 3/4 in on 12 in and a dome a radius equal to the diameter.",
+        "Se ficar vazia, o cone usa uma inclinação de 3/4 in por 12 in e o domo um raio igual ao diâmetro.",
     ]),
-    Field::num("lh", ["Largo (ft)", "Length (ft)", "Comprimento (ft)"], &[])
-        .when("tanque", HORIZONTAL),
-    Field::num("dh", ["Diámetro (ft)", "Diameter (ft)", "Diâmetro (ft)"], &[])
-        .when("tanque", HORIZONTAL),
+    Field::num("lh", ["Largo (ft)", "Length (ft)", "Comprimento (ft)"], HORIZONTAL),
+    Field::num("dh", ["Diámetro (ft)", "Diameter (ft)", "Diâmetro (ft)"], HORIZONTAL),
     // Temperatura.
     Field::choice(
         "aislado",
@@ -130,7 +122,7 @@ static FIELDS: [Field; 36] = [
             "Máxima diária do ambiente (°F)",
         ],
         &[],
-    )
+    ).signed()
     .when("aislado", OPEN),
     Field::num(
         "tmin",
@@ -140,7 +132,7 @@ static FIELDS: [Field; 36] = [
             "Mínima diária do ambiente (°F)",
         ],
         &[],
-    )
+    ).signed()
     .when("aislado", OPEN),
     Field::num(
         "sol",
@@ -175,7 +167,7 @@ static FIELDS: [Field; 36] = [
             "Temperatura do líquido (°F, opcional)",
         ],
         &[],
-    )
+    ).signed()
     .when("aislado", OPEN)
     .wide()
     .hint([
@@ -191,7 +183,7 @@ static FIELDS: [Field; 36] = [
             "Temperatura do líquido (°F)",
         ],
         &[],
-    )
+    ).signed()
     .when("aislado", &["si", "ciclos"]),
     Field::num(
         "nhc",
@@ -207,7 +199,7 @@ static FIELDS: [Field; 36] = [
             "Máxima do ciclo (°F)",
         ],
         &[],
-    )
+    ).signed()
     .when("aislado", CYCLES),
     Field::num(
         "tbn",
@@ -217,7 +209,7 @@ static FIELDS: [Field; 36] = [
             "Mínima do ciclo (°F)",
         ],
         &[],
-    )
+    ).signed()
     .when("aislado", CYCLES),
     // Producto.
     Field::choice(
@@ -342,40 +334,8 @@ static FIELDS: [Field; 36] = [
         &[],
     )
     .narrow(),
-    Field::num("q", ["bbl por año", "bbl per year", "bbl por ano"], &[]).when("mov", &["q"]),
-    Field::num("hq", ["ft por año", "ft per year", "ft por ano"], &[]).when("mov", &["hq"]),
-    Field::opt(
-        "pbx",
-        [
-            "Venteo, presión (psig, opcional)",
-            "Vent pressure (psig, optional)",
-            "Respiro, pressão (psig, opcional)",
-        ],
-        &[],
-    ),
-    Field::opt(
-        "pbn",
-        [
-            "Venteo, vacío (psig, opcional)",
-            "Vent vacuum (psig, optional)",
-            "Respiro, vácuo (psig, opcional)",
-        ],
-        &[],
-    ),
-    Field::opt(
-        "pa",
-        [
-            "Presión atmosférica (psia, opcional)",
-            "Atmospheric pressure (psia, optional)",
-            "Pressão atmosférica (psia, opcional)",
-        ],
-        &[],
-    )
-    .hint([
-        "Vacíos, valen +0,03 y −0,03 psig y 14,7 psia. En un sitio alto escribe la presión del sitio.",
-        "Left blank, they are +0.03 and −0.03 psig and 14.7 psia. At a high site, type the site pressure.",
-        "Vazios, valem +0,03 e −0,03 psig e 14,7 psia. Num local alto, digite a pressão do local.",
-    ]),
+    Field::num("q", ["bbl por año", "bbl per year", "bbl por ano"], &[]).qty().when("mov", &["q"]),
+    Field::num("hq", ["ft por año", "ft per year", "ft por ano"], &[]).qty().when("mov", &["hq"]),
     Field::choice(
         "junta",
         [
@@ -403,6 +363,38 @@ static FIELDS: [Field; 36] = [
         ],
         &[],
     ),
+    Field::opt(
+        "pbx",
+        [
+            "Venteo, presión (psig, opcional)",
+            "Vent pressure (psig, optional)",
+            "Respiro, pressão (psig, opcional)",
+        ],
+        &[],
+    ).when("junta", &["sold"]),
+    Field::opt(
+        "pbn",
+        [
+            "Venteo, vacío (psig, opcional)",
+            "Vent vacuum (psig, optional)",
+            "Respiro, vácuo (psig, opcional)",
+        ],
+        &[],
+    ).signed().when("junta", &["sold"]),
+    Field::opt(
+        "pa",
+        [
+            "Presión atmosférica (psia, opcional)",
+            "Atmospheric pressure (psia, optional)",
+            "Pressão atmosférica (psia, opcional)",
+        ],
+        &[],
+    )
+    .hint([
+        "Vacíos, valen +0,03 y −0,03 psig y 14,7 psia. En un sitio alto escribe la presión del sitio.",
+        "Left blank, they are +0.03 and −0.03 psig and 14.7 psia. At a high site, type the site pressure.",
+        "Vazios, valem +0,03 e −0,03 psig e 14,7 psia. Num local alto, digite a pressão do local.",
+    ]),
     Field::opt(
         "wl",
         [
@@ -470,14 +462,18 @@ fn temperatures(f: &ModForm, lang: Lang) -> Result<c::Temperatures, Problem> {
 }
 
 fn input(f: &ModForm) -> Result<c::Input, Problem> {
-    let tank = if f.get("tanque") == "horizontal" {
+    let tank = if f.get("modo") == "horizontal" {
         c::Tank::Horizontal {
             length: need_pos(f, "lh")?,
             diameter: need_pos(f, "dh")?,
         }
     } else {
         let diameter = need_pos(f, "dv")?;
-        let hr = opt_pos(f, "hr")?;
+        let hr = if f.get("techo") == "plano" {
+            None
+        } else {
+            opt_pos(f, "hr")?
+        };
         c::Tank::Vertical {
             diameter,
             shell: need_pos(f, "hs")?,
@@ -510,7 +506,10 @@ fn input(f: &ModForm) -> Result<c::Input, Problem> {
             b: need_pos(f, "b")?,
         }
     };
-    let vent_max = num(f, "pbx", false)?.unwrap_or(c::DEFAULT_VENT);
+    let leaky = f.get("junta") == "pern";
+    // Sin cierre al gas el venteo no cuenta.
+    let vent = |k: &'static str| if leaky { Ok(None) } else { num(f, k, false) };
+    let vent_max = vent("pbx")?.unwrap_or(c::DEFAULT_VENT);
     if vent_max < 0.0 {
         return Err(Problem::Negative("pbx"));
     }
@@ -528,9 +527,9 @@ fn input(f: &ModForm) -> Result<c::Input, Problem> {
         vents: c::Vents {
             max: vent_max,
             // El vacío vale igual con signo o sin él.
-            min: -num(f, "pbn", false)?.unwrap_or(c::DEFAULT_VENT).abs(),
+            min: -vent("pbn")?.unwrap_or(c::DEFAULT_VENT).abs(),
             atmosphere: opt_pos(f, "pa")?.unwrap_or(c::DEFAULT_ATMOSPHERE),
-            leaky: f.get("junta") == "pern",
+            leaky,
         },
     })
 }
@@ -548,24 +547,24 @@ fn loss(f: &ModForm, lang: Lang) -> Result<Option<c::Loss>, Problem> {
         c::Problem::Tank => bad(
             lang,
             [
-                "Revisa las medidas: el nivel máximo debe pasar del mínimo y ninguno puede pasar de la pared.",
-                "Check the dimensions: the maximum level must exceed the minimum and neither may exceed the shell.",
-                "Confira as medidas: o nível máximo deve passar do mínimo e nenhum pode passar do costado.",
+                "Revisa las medidas: el nivel promedio va entre el mínimo y el máximo, ninguno pasa de la pared, y un domo no pasa de medio diámetro.",
+                "Check the dimensions: the average level lies between the minimum and the maximum, none exceeds the shell, and a dome does not exceed half the diameter.",
+                "Confira as medidas: o nível médio fica entre o mínimo e o máximo, nenhum passa do costado, e um domo não passa de meio diâmetro.",
             ],
         ),
         c::Problem::NeedsExtremes => Problem::Bad(match lang {
             Lang::Es => format!(
-                "Con ese producto o ese venteo hacen falta también las presiones de vapor a la máxima ({} °F) y a la mínima ({} °F) de la superficie.",
+                "Con estos datos hacen falta también las presiones de vapor a la máxima ({} °F) y a la mínima ({} °F) de la superficie.",
                 deg(t.surface_max),
                 deg(t.surface_min)
             ),
             Lang::En => format!(
-                "With that product or vent setting the vapor pressures at the surface maximum ({} °F) and minimum ({} °F) are needed too.",
+                "With these data the vapor pressures at the surface maximum ({} °F) and minimum ({} °F) are needed too.",
                 deg(t.surface_max),
                 deg(t.surface_min)
             ),
             Lang::Pt => format!(
-                "Com esse produto ou esse respiro também são necessárias as pressões de vapor à máxima ({} °F) e à mínima ({} °F) da superfície.",
+                "Com estes dados também são necessárias as pressões de vapor à máxima ({} °F) e à mínima ({} °F) da superfície.",
                 deg(t.surface_max),
                 deg(t.surface_min)
             ),
@@ -581,9 +580,9 @@ fn loss(f: &ModForm, lang: Lang) -> Result<Option<c::Loss>, Problem> {
         _ => bad(
             lang,
             [
-                "Revisa las presiones: la de vapor promedio va entre la mínima y la máxima.",
-                "Check the pressures: the average vapor pressure lies between the minimum and maximum.",
-                "Confira as pressões: a de vapor média fica entre a mínima e a máxima.",
+                "Revisa las presiones: la de vapor promedio va entre la mínima y la máxima, y el vacío del venteo no pasa de la atmosférica.",
+                "Check the pressures: the average vapor pressure lies between the minimum and maximum, and the vent vacuum does not exceed atmospheric.",
+                "Confira as pressões: a de vapor média fica entre a mínima e a máxima, e o vácuo do respiro não passa da atmosférica.",
             ],
         ),
     })
@@ -675,11 +674,19 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
             deg(["Vapor (°F)", "Vapor (°F)", "Vapor (°F)"], t.vapor),
             row(
                 lang,
-                p([
-                    "Cambio diario del vapor (°F)",
-                    "Daily vapor range (°F)",
-                    "Variação diária do vapor (°F)",
-                ]),
+                if f.get("aislado") == "ciclos" {
+                    p([
+                        "Cambio del vapor por ciclo (°F)",
+                        "Vapor range per cycle (°F)",
+                        "Variação do vapor por ciclo (°F)",
+                    ])
+                } else {
+                    p([
+                        "Cambio diario del vapor (°F)",
+                        "Daily vapor range (°F)",
+                        "Variação diária do vapor (°F)",
+                    ])
+                },
                 r(t.vapor_range, 0.1),
                 1,
                 t.vapor_range,
@@ -769,15 +776,8 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
         &["De dónde sale", "Where it comes from", "De onde sai"],
         vec![
             row(lang, p(OUTAGE), r(x.outage, 0.01), 2, x.outage, 5),
-            four(PRESSURE, x.vapor_pressure),
-            row(
-                lang,
-                p(DENSITY),
-                r(x.vapor_density, 1e-6),
-                6,
-                x.vapor_density,
-                9,
-            ),
+            figures_row(lang, p(PRESSURE), x.vapor_pressure),
+            figures_row(lang, p(DENSITY), x.vapor_density),
             four(KE, x.expansion),
             four(KS, x.saturation),
             row(lang, p(TURNOVERS), r(x.turnovers, 0.1), 1, x.turnovers, 4),
@@ -786,6 +786,22 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
             four(KB, x.vent_factor),
         ],
     );
+    let boils = x.extremes.is_some_and(|(hi, _)| {
+        hi >= opt_pos(f, "pa")
+            .ok()
+            .flatten()
+            .unwrap_or(c::DEFAULT_ATMOSPHERE)
+    });
+    if boils {
+        main.notes.push(
+            p([
+                "A la temperatura máxima la presión de vapor llega a la atmosférica: el producto puede hervir, y para eso la norma no vale (§1).",
+                "At the maximum temperature the vapor pressure reaches atmospheric: the product may boil, and the standard does not cover that (§1).",
+                "À temperatura máxima a pressão de vapor chega à atmosférica: o produto pode ferver, e para isso a norma não vale (§1).",
+            ])
+            .to_string(),
+        );
+    }
     if let Some(t) = ke_note {
         factors.notes.push(p(t).to_string());
     }
@@ -872,7 +888,7 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
     let Some(x) = x else {
         return (!out.is_empty()).then_some(out);
     };
-    let vertical = f.get("tanque") != "horizontal";
+    let vertical = f.get("modo") != "horizontal";
     out.push(step(
         p(OUTAGE),
         &s(if vertical {
@@ -881,13 +897,18 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
             "§4.2.3, Ec. 4b"
         }),
         if vertical {
-            format!(
-                "{}; {}; {} / {}",
-                txt("dv"),
-                txt("hs"),
-                txt("hlx"),
-                txt("hln")
-            )
+            {
+                let level = if txt("hl").is_empty() {
+                    format!("{} / {}", txt("hlx"), txt("hln"))
+                } else {
+                    txt("hl")
+                };
+                let mut d = format!("{}; {}; {level}", txt("dv"), txt("hs"));
+                if f.get("techo") != "plano" && !txt("hr").is_empty() {
+                    d += &format!("; {}", txt("hr"));
+                }
+                d
+            }
         } else {
             txt("dh")
         },
@@ -917,6 +938,18 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
         "lb/ft³",
     ));
     let range = format!("{} °F", fx(lang, t.vapor_range, 3));
+    let v = input(f).ok()?.vents;
+    let num = |x: f64| n(lang, x.to_string());
+    let vents = if v.leaky {
+        format!("{} psia", num(v.atmosphere))
+    } else {
+        format!(
+            "{} / {} psig; {} psia",
+            num(v.max),
+            num(v.min),
+            num(v.atmosphere)
+        )
+    };
     out.push(step(
         p(KE),
         &s(match x.expansion_by {
@@ -925,7 +958,15 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
             c::Expansion::General => "§4.2.5, Ec. 13c",
         }),
         match x.expansion_by {
-            c::Expansion::General => format!("{range}; {}; {pva}", surface(t.surface)),
+            c::Expansion::General => {
+                let (hi, lo) = x.extremes.unwrap_or_default();
+                format!(
+                    "{range}; {}; {pva} ({} / {}); {vents}",
+                    surface(t.surface),
+                    fx(lang, hi, 5),
+                    fx(lang, lo, 5)
+                )
+            }
             _ => range,
         },
         x.expansion,
@@ -993,7 +1034,7 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
     out.push(step(
         p(KB),
         &s("§4.3.5"),
-        format!("KN; {pva}"),
+        format!("KN; {pva}; {vents}"),
         x.vent_factor,
         6,
         "",
@@ -1042,7 +1083,7 @@ pub static SPEC: Spec = Spec {
     compute,
     cite,
     defaults: &[
-        ("tanque", "vertical"),
+        ("modo", "vertical"),
         ("techo", "cono"),
         ("aislado", "no"),
         ("prod", "crudo"),
@@ -1145,7 +1186,7 @@ mod tests {
         assert!(b[2].notes[0].contains("§4.2.1"));
         // Horizontal con las subidas de nivel.
         let b = run(
-            "?tanque=horizontal&lh=30&dh=10&tmax=80&tmin=60&sol=1500&abs=0.6&tb=75&prod=refinado&mv=66&pv=valor&pva=5&pvx=6.1&pvn=4.2&mov=hq&hq=400&junta=pern",
+            "?modo=horizontal&lh=30&dh=10&tmax=80&tmin=60&sol=1500&abs=0.6&tb=75&prod=refinado&mv=66&pv=valor&pva=5&pvx=6.1&pvn=4.2&mov=hq&hq=400&junta=pern",
             Lang::Pt,
         );
         assert_eq!(
@@ -1153,6 +1194,25 @@ mod tests {
             "3070"
         );
         assert_eq!(get(&b, "De trabalho (ao encher) (lb/ano)"), "5171");
+    }
+
+    #[test]
+    fn unused_and_extreme_data() {
+        // Un techo plano no usa la altura, ni uno empernado los venteos.
+        let q = EX5.replace("&pbx=0.03&pbn=-0.03", "");
+        let flat = run(&format!("{q}&techo=plano"), Lang::Es);
+        assert_eq!(flat, run(&format!("{q}&techo=plano&hr=0"), Lang::Es));
+        let bolted = run(&format!("{q}&junta=pern"), Lang::Es);
+        assert_eq!(bolted, run(&format!("{q}&junta=pern&pbx=-5"), Lang::Es));
+        // Un producto pesado no muestra ceros.
+        let b = run(&q.replace("a=12.101&b=8907", "a=10.104&b=10475"), Lang::Es);
+        assert_eq!(get(&b, PRESSURE[0]), "0,00003973");
+        // Si a la máxima llega a la atmosférica, avisa.
+        let b = run(
+            &q.replace("pv=ab&a=12.101&b=8907", "pv=valor&pva=13&pvx=16&pvn=11"),
+            Lang::Es,
+        );
+        assert_eq!(b[0].notes.len(), 2);
     }
 
     #[test]

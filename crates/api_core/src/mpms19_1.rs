@@ -173,6 +173,8 @@ pub struct Loss {
     /// Altura del espacio de vapor, HVO, ft.
     pub outage: f64,
     pub vapor_pressure: f64,
+    /// La presión de vapor a la máxima y a la mínima de la superficie, si se conocen.
+    pub extremes: Option<(f64, f64)>,
     /// Densidad del vapor, WV, lb/ft³.
     pub vapor_density: f64,
     pub expansion: f64,
@@ -278,14 +280,16 @@ fn geometry(t: &Tank) -> Option<(f64, f64, f64)> {
         } => {
             let average = average_level.unwrap_or((max_level + min_level) / 2.0);
             let roof_ok = match roof {
-                Roof::Cone(Some(x)) | Roof::Dome(Some(x)) => pos(x),
+                Roof::Cone(Some(x)) => pos(x),
+                // Un domo no pasa de media esfera.
+                Roof::Dome(Some(x)) => pos(x) && x <= diameter / 2.0,
                 _ => true,
             };
             if !pos(diameter)
                 || !pos(shell)
                 || !(0.0..=shell).contains(&max_level)
                 || !(min_level >= 0.0 && min_level < max_level)
-                || !(0.0..=shell).contains(&average)
+                || !(min_level..=max_level).contains(&average)
                 || !roof_ok
             {
                 return None;
@@ -325,7 +329,8 @@ pub fn vent_factor(kn: f64, v: &Vents, pva: f64) -> f64 {
     if kn * relief / normal <= 1.0 {
         1.0
     } else {
-        (normal / kn - pva) / (relief - pva)
+        // La Ec. 27b no tiene piso, pero una pérdida negativa no existe.
+        ((normal / kn - pva) / (relief - pva)).clamp(0.0, 1.0)
     }
 }
 
@@ -336,7 +341,7 @@ pub fn loss(x: &Input) -> Result<Loss, Problem> {
     let v = &x.vents;
     let nonneg = |a: f64| a.is_finite() && a >= 0.0;
     if !nonneg(v.max)
-        || !(v.min.is_finite() && v.min <= 0.0)
+        || !(v.min.is_finite() && v.min <= 0.0 && v.min + v.atmosphere > 0.0)
         || !(v.atmosphere.is_finite() && v.atmosphere > 0.0)
         || !(x.vapor_weight.is_finite() && x.vapor_weight > 0.0)
     {
@@ -393,6 +398,7 @@ pub fn loss(x: &Input) -> Result<Loss, Problem> {
         diameter: d,
         outage,
         vapor_pressure: pva,
+        extremes,
         vapor_density,
         expansion,
         expansion_by,

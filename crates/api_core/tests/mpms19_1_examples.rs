@@ -116,6 +116,14 @@ fn factors() {
     let wide = Vents { max: 1.0, ..VENTS };
     assert!(vent_factor(1.0, &wide, 5.0) < 1.0);
     assert_eq!(vent_factor(0.5, &wide, 5.0), 1.0);
+    // Nunca negativo, aunque el producto casi hierva.
+    let high = Vents {
+        max: 0.5,
+        min: -0.9,
+        atmosphere: 11.0,
+        leaky: false,
+    };
+    assert_eq!(vent_factor(1.0, &high, 10.9), 0.0);
 }
 
 /// Cuándo hace falta la expresión general, y qué se rechaza.
@@ -155,6 +163,27 @@ fn rules_and_bad_data() {
     };
     assert_eq!(loss(&level(41.0, 1.0)), Err(Problem::Tank));
     assert_eq!(loss(&level(1.0, 1.0)), Err(Problem::Tank));
+    let average = |h| Input {
+        tank: Tank::Vertical {
+            diameter: 100.0,
+            shell: 40.0,
+            max_level: 20.0,
+            min_level: 1.0,
+            average_level: Some(h),
+            roof: Roof::Dome(Some(60.0)),
+        },
+        ..base
+    };
+    assert_eq!(loss(&average(39.0)), Err(Problem::Tank));
+    assert_eq!(loss(&average(10.0)), Err(Problem::Tank));
+    let vacuum = Input {
+        vents: Vents {
+            min: -40.0,
+            ..VENTS
+        },
+        ..base
+    };
+    assert_eq!(loss(&vacuum), Err(Problem::Data));
     let cold = Input {
         climate: Climate::Ambient {
             max: 40.0,

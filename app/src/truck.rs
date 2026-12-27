@@ -109,7 +109,7 @@ static FIELDS: [Field; 23] = [
             "Medidor antes de carregar (bbl)",
         ],
         DYNAMIC,
-    ),
+    ).qty(),
     Field::num(
         "ivc",
         [
@@ -118,7 +118,7 @@ static FIELDS: [Field; 23] = [
             "Medidor depois de carregar (bbl)",
         ],
         DYNAMIC,
-    ),
+    ).qty(),
     Field::opt(
         "div",
         ["± de cada lectura (bbl)", "± of each reading (bbl)", "± de cada leitura (bbl)"],
@@ -146,7 +146,7 @@ static FIELDS: [Field; 23] = [
             "Temperatura média (°F)",
         ],
         &[],
-    ),
+    ).signed(),
     Field::opt(
         "dt",
         ["± de la temperatura (°F)", "± of the temperature (°F)", "± da temperatura (°F)"],
@@ -190,7 +190,7 @@ static FIELDS: [Field; 23] = [
         [
             "± máximo del neto (%, opcional)",
             "Maximum ± of the net (%, optional)",
-            "± máximo do líquido (%, opcional)",
+            "± máximo do volume líquido (%, opcional)",
         ],
         &[],
     )
@@ -295,7 +295,11 @@ const NET: T3 = [
     "Net volume (NSV, bbl)",
     "Volume líquido (NSV, bbl)",
 ];
-const NET_PCT: T3 = ["± del neto (%)", "± of the net (%)", "± do líquido (%)"];
+const NET_PCT: T3 = [
+    "± del neto (%)",
+    "± of the net (%)",
+    "± do volume líquido (%)",
+];
 const GROSS_S: T3 = [
     "Bruto observado (GOV, bbl)",
     "Gross observed (GOV, bbl)",
@@ -340,17 +344,30 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
         Some(m) if m <= 0.0 => return Err(Problem::NotPositive("meta")),
         Some(m) => {
             let limit = n(lang, f.get("meta").trim());
+            let exact = fx(lang, e, 4);
             net.notes.push(match (lang, e <= m) {
                 (Lang::Es, true) => format!("Cumple el máximo de ± {limit} %."),
-                (Lang::Es, false) => format!("Pasa del máximo de ± {limit} %."),
+                (Lang::Es, false) => format!("Pasa del máximo de ± {limit} %: {exact} %."),
                 (Lang::En, true) => format!("Within the ± {limit} % maximum."),
-                (Lang::En, false) => format!("Exceeds the ± {limit} % maximum."),
+                (Lang::En, false) => format!("Exceeds the ± {limit} % maximum: {exact} %."),
                 (Lang::Pt, true) => format!("Dentro do máximo de ± {limit} %."),
-                (Lang::Pt, false) => format!("Passa do máximo de ± {limit} %."),
+                (Lang::Pt, false) => format!("Passa do máximo de ± {limit} %: {exact} %."),
             });
         }
         None => {}
     }
+    // §13.2 toma el valor absoluto: un nivel que sube es el del camión, no el del tanque.
+    let rises = !dynamic
+        && matches!(volume(f)?, c::Volume::Static { opening, table_opening, closing, table_closing, .. }
+            if closing.value * table_closing.value > opening.value * table_opening.value);
+    let net = net.with_note_if(
+        rises,
+        p([
+            "El nivel subió: se toma como medido en el camión. Si es el tanque, los niveles están cambiados.",
+            "The level rose: it is taken as measured in the truck. If it is the tank, the levels are swapped.",
+            "O nível subiu: entende-se que foi medido no caminhão. Se é o tanque, os níveis estão trocados.",
+        ]),
+    );
     let blank = SPEC
         .visible(f)
         .iter()
@@ -360,7 +377,7 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
         p([
             "Un ± vacío cuenta como cero: el ± del neto sale menor de lo real.",
             "A blank ± counts as zero: the ± of the net comes out smaller than it is.",
-            "Um ± vazio conta como zero: o ± do líquido sai menor que o real.",
+            "Um ± vazio conta como zero: o ± do volume líquido sai menor que o real.",
         ]),
     );
     let mut out = vec![net];
@@ -372,7 +389,7 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
             &[
                 "Qué pesa más en el ± del neto (%)",
                 "What weighs most in the ± of the net (%)",
-                "O que mais pesa no ± do líquido (%)",
+                "O que mais pesa no ± do volume líquido (%)",
             ],
             vec![
                 one(
@@ -482,7 +499,14 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
             8,
             "",
         ),
-        step("± CPL", &s, press, x.cpl.delta, 8, ""),
+        step(
+            "± CPL",
+            &s,
+            format!("{api}; {t}; {press}"),
+            x.cpl.delta,
+            8,
+            "",
+        ),
         step("CSW", &s, sw.clone(), x.csw.value, 6, ""),
         step(
             p(GSV),
@@ -612,7 +636,7 @@ mod tests {
         let b = run(&format!("{EX2}&meta=0.2"), Lang::Es);
         assert_eq!(b[0].notes, ["Cumple el máximo de ± 0,2 %."]);
         let b = run(&format!("{EX1}&meta=0.2"), Lang::Es);
-        assert!(b[0].notes[0].starts_with("Pasa del máximo"));
+        assert_eq!(b[0].notes, ["Pasa del máximo de ± 0,2 %: 0,2418 %."]);
     }
 
     /// Sin los ±, da las cantidades y avisa; el agua libre se descuenta.
@@ -623,6 +647,11 @@ mod tests {
         assert_eq!(get(&b, NET[0]), "180,00 ± 0,00");
         assert_eq!(b.len(), 2);
         assert_eq!(b[0].notes.len(), 1);
+        let b = run(
+            "?lo=10&lc=19&lt=20&dl=0.01&dlt=0.01&api=42.5&dapi=0.1&t=60&dt=0.5&dp=0.2&sw=0&dsw=0.1",
+            Lang::Es,
+        );
+        assert!(b[0].notes[0].starts_with("El nivel subió"));
         let b = run(&format!("{q}&lw=0.5"), Lang::Es);
         assert_eq!(get(&b, GROSS_S[0]), "170,00 ± 0,00");
         let err = |q: &str| compute(&SPEC.parse_query(q).0, Lang::Es).unwrap_err();

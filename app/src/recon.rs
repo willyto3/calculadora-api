@@ -4,8 +4,8 @@
 use crate::form::Screen;
 use crate::i18n::{Lang, n};
 use crate::modules::{
-    Block, Field, ModForm, Problem, Spec, T3, block, fx, lines, localize_cite, need_nonneg,
-    need_pos, num, numbers, pick, plain, row, step,
+    Block, Field, ModForm, Problem, Spec, T3, block, figures_row, four_figures, fx, lines,
+    localize_cite, need_nonneg, need_pos, num, numbers, pick, plain, row, step,
 };
 use crate::steps::Step;
 use api_core::mpms11_5::round_half_up as r;
@@ -70,14 +70,14 @@ static FIELDS: [Field; 13] = [
         "bi",
         ["Inventario inicial (BI)", "Opening inventory (BI)", "Estoque inicial (BI)"],
         PERIOD,
-    ),
-    Field::num("r", ["Recibos (R)", "Receipts (R)", "Recebimentos (R)"], PERIOD),
+    ).qty(),
+    Field::num("r", ["Recibos (R)", "Receipts (R)", "Recebimentos (R)"], PERIOD).qty(),
     Field::num(
         "ci",
         ["Inventario final (CI)", "Closing inventory (CI)", "Estoque final (CI)"],
         PERIOD,
-    ),
-    Field::num("d", ["Entregas (D)", "Deliveries (D)", "Entregas (D)"], PERIOD).hint([
+    ).qty(),
+    Field::num("d", ["Entregas (D)", "Deliveries (D)", "Entregas (D)"], PERIOD).qty().hint([
         "Todo en la misma unidad, de volumen o de masa, y a las mismas condiciones (GSV o NSV).",
         "All in the same unit, volume or mass, and at the same conditions (GSV or NSV).",
         "Tudo na mesma unidade, de volume ou de massa, e nas mesmas condições (GSV ou NSV).",
@@ -138,9 +138,9 @@ static FIELDS: [Field; 13] = [
     )
     .optional()
     .hint([
-        "Los límites salen de la historia de arriba; los nuevos solo se comparan con ellos.",
-        "The limits come from the history above; the new ones are only compared with them.",
-        "Os limites saem do histórico acima; os novos só se comparam com eles.",
+        "Los límites salen de la historia de arriba; los nuevos solo se comparan con ellos. Deja fuera de la historia los periodos con una falla conocida: debe ser lo normal del sistema (§4.4.6).",
+        "The limits come from the history above; the new ones are only compared with them. Leave periods with a known failure out of the history: it must show normal performance (§4.4.6).",
+        "Os limites saem do histórico acima; os novos só se comparam com eles. Deixe fora do histórico os períodos com uma falha conhecida: ele deve ser o normal do sistema (§4.4.6).",
     ]),
     Field::area(
         "mf",
@@ -179,7 +179,7 @@ static FIELDS: [Field; 13] = [
             "Projetar em X (opcional)",
         ],
         LINE,
-    )
+    ).signed()
     .wide(),
 ];
 
@@ -299,19 +299,6 @@ fn line(f: &ModForm, lang: Lang) -> Result<c::Line, Problem> {
     })
 }
 
-/// Decimales para mostrar `x` con cuatro cifras (la recta puede ir en barriles o en %).
-fn four_figures(x: f64) -> usize {
-    if x == 0.0 {
-        return 2;
-    }
-    (3 - x.abs().log10().floor() as i32).clamp(0, 8) as usize
-}
-
-fn figures_row(lang: Lang, label: &str, x: f64) -> crate::conv::Row {
-    let d = four_figures(x);
-    row(lang, label, r(x, 10f64.powi(-(d as i32))), d, x, d + 4)
-}
-
 /// Las señales de pérdida de control, en palabras.
 fn signal_text(lang: Lang, s: c::Signal) -> String {
     match s {
@@ -352,6 +339,7 @@ fn signal_text(lang: Lang, s: c::Signal) -> String {
 }
 
 const LG: T3 = ["Pérdida o ganancia", "Loss or gain", "Perda ou ganho"];
+const QUANTITY: T3 = ["Cantidad", "Quantity", "Quantidade"];
 const UPPER: T3 = ["Límite superior", "Upper limit", "Limite superior"];
 const LOWER: T3 = ["Límite inferior", "Lower limit", "Limite inferior"];
 const MEAN: T3 = ["Media", "Mean", "Média"];
@@ -580,7 +568,9 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
                 1.0
             };
             let (q, pc) = (k * x.quantity + 0.0, k * x.percent + 0.0);
-            let kind = if r(x.quantity, 0.01) == 0.0 {
+            // Holgura para el error de representación de la resta.
+            let zero = x.quantity.abs() <= 1e-12 * (x.available + x.accounted);
+            let kind = if zero {
                 [
                     "Ni pérdida ni ganancia",
                     "No loss or gain",
@@ -599,14 +589,11 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
                         p(["El sistema tuvo", "The system had", "O sistema teve"]),
                         p(kind).to_string(),
                     ),
-                    row(
-                        lang,
-                        p(["Cantidad", "Quantity", "Quantidade"]),
-                        r(q, 0.01),
-                        2,
-                        q,
-                        5,
-                    ),
+                    if zero || q.abs() >= 1.0 {
+                        row(lang, p(QUANTITY), r(q, 0.01), 2, q, 5)
+                    } else {
+                        figures_row(lang, p(QUANTITY), q)
+                    },
                     row(
                         lang,
                         if f.get("contra") == "entregas" {
@@ -962,6 +949,26 @@ mod tests {
         assert_eq!(get(&b, CONTROL[0], LOWER[0]), "0,99972");
         assert_eq!(get(&b, CONTROL[0], "Rango promedio"), "0,00043");
         assert_eq!(get(&b, CONTROL[0], "Desviación estimada"), "0,00038");
+    }
+
+    #[test]
+    fn small_scales() {
+        // En millones de barriles la cantidad es pequeña, no cero.
+        let b = run("?bi=0&r=1&ci=0&d=0.996", Lang::Es);
+        assert_eq!(get(&b, LG[0], "El sistema tuvo"), "Pérdida");
+        assert_eq!(get(&b, LG[0], "Cantidad"), "-0,004000");
+        assert_eq!(get(&b, LG[0], "% de los recibos"), "-0,400");
+        let b = run("?bi=0.1&r=0.2&ci=0.3&d=0", Lang::Es);
+        assert_eq!(get(&b, LG[0], "El sistema tuvo"), "Ni pérdida ni ganancia");
+        // Barriles del mes contra L/G en %: la pendiente es muy pequeña.
+        let b = run(
+            "?modo=tendencia&xy=2000000%200.05%0A2500000%200.061%0A3000000%200.07",
+            Lang::Es,
+        );
+        assert_eq!(get(&b, "Recta de tendencia", SLOPE[0]), "0,00000002000");
+        // Una recta que pasa por cero no muestra el error de representación.
+        let b = run("?modo=tendencia&xy=1%200.1%0A2%200.2%0A3%200.3", Lang::Es);
+        assert_eq!(get(&b, "Recta de tendencia", INTERCEPT[0]), "0,00");
     }
 
     #[test]
