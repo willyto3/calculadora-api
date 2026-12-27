@@ -525,8 +525,18 @@ pub const EXAMPLES: &[(Screen, &str, Lang, &str)] = &[
     (Screen::Recon, crate::recon::LINE_A2, Lang::Es, "-63,43"),
     (Screen::Htg, crate::htg::D2, Lang::Es, "1000000"),
     (Screen::Htg, crate::htg::D2_USC, Lang::En, "62.428"),
-    (Screen::Truck, crate::truck::EX1, Lang::Es, "178,66 ± 0,43"),
-    (Screen::Truck, crate::truck::EX2, Lang::En, "174.38 ± 0.28"),
+    (
+        Screen::Truck,
+        crate::truck::EX1,
+        Lang::Es,
+        "178,66 ±\u{a0}0,43",
+    ),
+    (
+        Screen::Truck,
+        crate::truck::EX2,
+        Lang::En,
+        "174.38 ±\u{a0}0.28",
+    ),
 ];
 
 /// Arma un formulario buscando cada campo por lo que dice su rótulo en español, no por su
