@@ -302,6 +302,8 @@ pub enum Screen {
     Strapping,
     /// Conciliación de oleoductos: pérdida o ganancia y control (MPMS 23.1).
     Recon,
+    /// Masa de un tanque por presión hidrostática, HTG (MPMS 16.2).
+    Htg,
 }
 
 /// Calculadoras activas en la app de Android. Para activar otra, basta con agregarla aquí; las
@@ -339,7 +341,7 @@ impl Screen {
     }
 
     /// Las calculadoras, en el orden de las pestañas y de las tarjetas del inicio.
-    pub const ALL: [Screen; 12] = [
+    pub const ALL: [Screen; 13] = [
         Screen::Api,
         Screen::Vcf,
         Screen::Line,
@@ -352,6 +354,7 @@ impl Screen {
         Screen::Marine,
         Screen::Strapping,
         Screen::Recon,
+        Screen::Htg,
     ];
 
     pub fn key(self) -> &'static str {
@@ -369,6 +372,7 @@ impl Screen {
             Screen::Stats => "estadistica",
             Screen::Strapping => "aforo",
             Screen::Recon => "conciliacion",
+            Screen::Htg => "masa-presion",
         }
     }
 

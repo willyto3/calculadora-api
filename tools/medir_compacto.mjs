@@ -19,7 +19,7 @@ const chrome = spawn('google-chrome', [
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function pageSocket() {
-  for (let i = 0; i < 75; i++) {
+  for (let i = 0; i < 300; i++) {
     try {
       const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
       const page = list.find((t) => t.type === 'page');
@@ -73,7 +73,7 @@ async function device(width, height, phone) {
       : [{ name: 'pointer', value: 'fine' }, { name: 'hover', value: 'hover' }],
   });
 }
-const ORDER = ['api', 'vcf', 'linea', 'conversiones', 'tanque', 'agua-etanol', 'medidor', 'probador', 'marina', 'estadistica', 'aforo', 'conciliacion'];
+const ORDER = ['api', 'vcf', 'linea', 'conversiones', 'tanque', 'agua-etanol', 'medidor', 'probador', 'marina', 'estadistica', 'aforo', 'conciliacion', 'masa-presion'];
 const titleVisible = `(() => { const h = document.getElementById('pantalla-titulo'); return !!(h && h.offsetParent); })()`;
 async function open(query, lang = 'es', zoom = 100) {
   await send('Page.navigate', { url });

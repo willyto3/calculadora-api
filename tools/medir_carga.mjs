@@ -31,7 +31,7 @@ const port = 9334;
 const chrome = spawn('google-chrome', ['--headless=new', '--no-sandbox', `--remote-debugging-port=${port}`, 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let wsUrl;
-for (let i = 0; i < 75 && !wsUrl; i++) {
+for (let i = 0; i < 300 && !wsUrl; i++) {
   try { wsUrl = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page')?.webSocketDebuggerUrl; } catch {}
   if (!wsUrl) await sleep(200);
 }

@@ -6,6 +6,7 @@
 mod conv;
 mod fluids;
 mod form;
+mod htg;
 mod i18n;
 mod marine;
 mod meter;
@@ -59,6 +60,7 @@ const MARINE_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fil
 const STATS_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/><path d="M7 7h12" stroke-dasharray="2 2"/></svg>"#;
 const STRAPPING_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5v13c0 1.7 3.1 3 7 3s7-1.3 7-3V5"/><ellipse cx="12" cy="5" rx="7" ry="2.5"/><path d="M2 12c0 2 4.5 3.5 10 3.5S22 14 22 12"/><path d="M8 14.9v2"/><path d="M12 15.5v2"/><path d="M16 14.9v2"/></svg>"#;
 const RECON_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16"/><path d="M7 20h10"/><path d="M5 7h14"/><path d="M5 7l-3 6h6z"/><path d="M19 7l-3 6h6z"/></svg>"#;
+const HTG_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5v13c0 1.7 3.1 3 7 3s7-1.3 7-3V5"/><ellipse cx="12" cy="5" rx="7" ry="2.5"/><path d="M5 12h7"/><path d="M12 12v5"/><path d="M10 15l2 2 2-2"/></svg>"#;
 const HOME_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>"#;
 const LINE_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4"/><path d="M17 12h4"/><circle cx="12" cy="12" r="5"/><path d="M12 12l2.5-2.5"/></svg>"#;
 /// Íconos del tema: pantalla (según el dispositivo), sol (claro) y luna (oscuro).
@@ -3362,6 +3364,7 @@ fn screen_icon(s: Screen) -> &'static str {
         Screen::Stats => STATS_ICON,
         Screen::Strapping => STRAPPING_ICON,
         Screen::Recon => RECON_ICON,
+        Screen::Htg => HTG_ICON,
     }
 }
 
@@ -3381,6 +3384,7 @@ fn screen_name(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Stats => t.nav_stats,
         Screen::Strapping => t.nav_strapping,
         Screen::Recon => t.nav_recon,
+        Screen::Htg => t.nav_htg,
     }
 }
 
@@ -3398,6 +3402,7 @@ fn screen_norm(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Marine => "API MPMS 17.9 · 17.4",
         Screen::Strapping => "API MPMS 2.2A",
         Screen::Recon => "API MPMS 23.1",
+        Screen::Htg => "API MPMS 16.2",
     }
 }
 
@@ -3417,6 +3422,7 @@ fn screen_desc(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Stats => t.home_stats,
         Screen::Strapping => t.home_strapping,
         Screen::Recon => t.home_recon,
+        Screen::Htg => t.home_htg,
     }
 }
 

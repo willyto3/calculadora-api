@@ -92,7 +92,7 @@ for (const [name, url] of [['compilada', local], ...(published ? [['publicada', 
 const port = 9335;
 const chrome = spawn('google-chrome', ['--headless=new', '--no-sandbox', '--hide-scrollbars', `--remote-debugging-port=${port}`, '--lang=es-CO', 'about:blank'], { stdio: 'ignore' });
 let wsUrl;
-for (let i = 0; i < 75 && !wsUrl; i++) {
+for (let i = 0; i < 300 && !wsUrl; i++) {
   try { wsUrl = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page')?.webSocketDebuggerUrl; } catch {}
   if (!wsUrl) await sleep(200);
 }
@@ -134,7 +134,7 @@ async function axe(label) {
   return { label, violations: r || [] };
 }
 
-const SCREENS = ['api', 'vcf', 'linea', 'conversiones', 'tanque', 'agua-etanol', 'medidor', 'probador', 'marina', 'estadistica', 'aforo', 'conciliacion'];
+const SCREENS = ['api', 'vcf', 'linea', 'conversiones', 'tanque', 'agua-etanol', 'medidor', 'probador', 'marina', 'estadistica', 'aforo', 'conciliacion', 'masa-presion'];
 const BASES = [['compilada', local], ...(published ? [['publicada', published]] : [])];
 json.axe = {};
 for (const [name, base] of BASES) {

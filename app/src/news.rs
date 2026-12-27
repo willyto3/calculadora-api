@@ -32,6 +32,16 @@ pub const ITEMS: &[Item] = &[
     Item {
         version: "0.11.0",
         place: Where::Web,
+        screen: Some(Screen::Htg),
+        text: [
+            "Calculadora nueva, Masa por presión hidrostática (MPMS 16.2): densidad, nivel y masa de un tanque con sensores de presión, con techo fijo o flotante, y exactitud de la masa.",
+            "New calculator, Mass by hydrostatic pressure (MPMS 16.2): density, level and mass of a tank with pressure sensors, fixed or floating roof, and accuracy of the mass.",
+            "Calculadora nova, Massa por pressão hidrostática (MPMS 16.2): densidade, nível e massa de um tanque com sensores de pressão, com teto fixo ou flutuante, e exatidão da massa.",
+        ],
+    },
+    Item {
+        version: "0.11.0",
+        place: Where::Web,
         screen: Some(Screen::Recon),
         text: [
             "Calculadora nueva, Conciliación de oleoductos (MPMS 23.1): pérdida o ganancia de un periodo, porcentajes acumulados, límites de control con aviso de puntos fuera o en racha, y recta de tendencia con su correlación.",
