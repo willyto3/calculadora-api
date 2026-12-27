@@ -32,13 +32,13 @@ implementación, congelar esos resultados como prueba y agregarlo a la app.
 
 ## Núcleo
 
-- **Error común con norma, sección y motivo.** Hoy `OutOfRange` y `RangeError` son de MPMS 11.1.
-- **Módulo de redondeo** con mitad al par y mitad hacia arriba, y reglas por norma: 12.1.1 y 12.2
-  redondean factores dentro de la cadena.
+- **Error común con norma, sección y motivo.** Hoy `OutOfRange` y `RangeError` son de MPMS 11.1 y
+  ya dicen su sección (`norm.rs`, PR 32); los demás módulos tienen errores propios. Conviene
+  hacerlo cuando entren las calculadoras de 2.2A, 16.2, 18.2 y 23.1, que traen módulos nuevos.
 - **Módulo de unidades** con tipos para densidad, temperatura, presión y volumen, para no mezclar
   °F con °C o bbl con m³.
-- **Cada resultado con su cita** (norma, edición y sección) desde el núcleo, para que la app y la
-  skill citen igual.
+- **Cada resultado con su cita** desde el núcleo en los módulos que no son de MPMS 11.1 (los de
+  11.1 y D1298 ya la traen, PR 32), para que la app y la skill citen igual.
 - **Una *feature* de Cargo por módulo,** para publicar en Play solo los módulos autorizados.
 
 ## α60 medido y su VCF
@@ -71,7 +71,6 @@ Conversiones.
 
 ## De la revisión de la 0.10.0
 
-- Pruebas de los casos donde estaban los fallos de 13.2.
 - Revisión automática de dependencias (Dependabot y cargo-deny); Dependabot también propondría las versiones nuevas de las acciones fijadas.
 - Teléfonos de 32 bits en el paquete de Play.
 - Inglés para equipos en un idioma que la app no tiene.

@@ -39,3 +39,34 @@ fn student_t_with_two_meter_factors() {
     assert!((l.k - exact / 5f64.sqrt()).abs() < 1e-6);
     assert!((l.k - 94.901).abs() < 1e-3);
 }
+
+/// La t de Student al 99,7 % a dos colas en los extremos donde estuvo el fallo: con ν = 2 tiene
+/// forma cerrada, t = a·√(2 / (1 − a²)) con a = 0,997, y con muchos grados de libertad se acerca
+/// a la normal (z de 0,9985 = 2,9677). Valores matemáticos, no de una tabla de la norma.
+#[test]
+fn student_t_closed_forms_and_large_nu() {
+    let a: f64 = 0.997;
+    let t2 = a * (2.0 / (1.0 - a * a)).sqrt();
+    assert!((t_3sigma(2) - t2).abs() < 1e-6, "{} vs {t2}", t_3sigma(2));
+    assert!((t2 - 18.216).abs() < 1e-3);
+    // Decrece con ν y nunca baja de la normal.
+    let mut prev = t_3sigma(1);
+    for nu in 2..=60 {
+        let t = t_3sigma(nu);
+        assert!(t < prev && t > 2.9677, "ν = {nu}: {t}");
+        prev = t;
+    }
+    assert!((t_3sigma(100_000) - 2.9677).abs() < 1e-3);
+}
+
+/// Pruebas a mano en los bordes: tres MF por rango (ν = 2) y el mínimo de corridas por prueba.
+#[test]
+fn range_limits_at_the_edges() {
+    let a: f64 = 0.997;
+    let t2 = a * (2.0 / (1.0 - a * a)).sqrt();
+    let l = limits_from_range(&[1.0000, 1.0010, 1.0005], &[0.03, 0.03, 0.03], 5).unwrap();
+    assert!((l.k - t2 / 5f64.sqrt()).abs() < 1e-6);
+    // Con n = 2 corridas por prueba también sale (d2 de 2), y con n = 1 no.
+    assert!(limits_from_range(&[1.0, 1.001], &[0.02, 0.02], 2).is_some());
+    assert!(limits_from_range(&[1.0, 1.001], &[0.02, 0.02], 1).is_none());
+}
