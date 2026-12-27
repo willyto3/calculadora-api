@@ -32,6 +32,16 @@ pub const ITEMS: &[Item] = &[
     Item {
         version: "0.11.0",
         place: Where::Web,
+        screen: Some(Screen::Evap),
+        text: [
+            "Calculadora nueva, Pérdidas por evaporación (MPMS 19.1): cuánto pierde al año un tanque de techo fijo, en reposo y al llenarse, con los datos del producto y del clima que escribas.",
+            "New calculator, Evaporative losses (MPMS 19.1): how much a fixed-roof tank loses in a year, standing and when filling, with the product and weather data you type.",
+            "Calculadora nova, Perdas por evaporação (MPMS 19.1): quanto perde por ano um tanque de teto fixo, em repouso e ao encher, com os dados do produto e do clima que você digitar.",
+        ],
+    },
+    Item {
+        version: "0.11.0",
+        place: Where::Web,
         screen: Some(Screen::Truck),
         text: [
             "Calculadora nueva, Carga de crudo a camión (MPMS 18.2): volumen neto con niveles del tanque o con medidor, cuánto puede variar y qué equipo pesa más en esa incertidumbre.",

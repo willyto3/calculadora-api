@@ -29,7 +29,8 @@ Después, según el plan de una sola app, cálculos de cantidades y medición:
   dibujado y los límites que siguen la tendencia (§4.8.4), que no traen ejemplo.
 - Hecho también: **MPMS 16.2** (Masa por presión hidrostática), en 0.11.0.
 - Hecho también: **MPMS 18.2** (Carga de crudo a camión), en 0.11.0.
-- **MPMS 19.1** (pérdidas) al final: necesita las tablas de propiedades de 19.4.
+- Hecho también: **MPMS 19.1** (Pérdidas por evaporación), en 0.11.0, con las propiedades de 19.4
+  escritas a mano. Siguen como idea los techos flotantes (**MPMS 19.2**).
 - **ASTM D3230 e ISO 13528** · **decisión pendiente**: no son normas API; decidir si entran.
 
 Cada módulo sigue los mismos pasos: portar, pasar los ejemplos de la norma, comparar con otra

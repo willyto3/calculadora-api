@@ -337,6 +337,14 @@ jobs:
           kd='?pantalla=camion&modo=dinamico&ivo=106474.26&ivc=106650.92&div=0.01&mf=1.0013&dmf=0.0015&api=48.5&dapi=0.1&t=82.5&dt=0.5&p=44.2&dp=0.2&sw=0.20&dsw=0.02&meta=0.2'
           URL="$kd" LENG=en-US shot 1366x650-camion-medidor-ingles 1366 1000 "$desk" --force-dark-mode
           URL="$kd" LENG=pt-BR shot 412-camion-medidor-portugues 412 2800
+          # Pérdidas por evaporación: ejemplo §5 de 19.1, y un crudo volátil con techo domo.
+          ev='?pantalla=evaporacion&dv=100&hs=40&hlx=39&hln=1&tmax=67.5&tmin=45&sol=1458&abs=0.17&prod=refinado&mv=130&pv=ab&a=12.101&b=8907&q=3000000&pbx=0.03&pbn=-0.03&pa=14.0'
+          URL="$ev" shot 1366x650-evaporacion 1366 1300 "$desk"
+          URL="$ev" shot 412-evaporacion 412 4200
+          URL="$ev&pasos=1" shot 412-evaporacion-pasos 412 7400
+          ec='?pantalla=evaporacion&dv=80&hs=36&hlx=33&hln=4&techo=domo&hr=12&tmax=88&tmin=71.5&sol=1610&abs=0.35&mv=50&a=11.32&b=5480&q=9000000&pbx=0.5&pbn=-0.3&pa=14.2'
+          URL="$ec" LENG=en-US shot 1366x650-evaporacion-ingles 1366 1300 "$desk" --force-dark-mode
+          URL='?pantalla=evaporacion&dv=100&hs=40&hlx=39&hln=1&tmax=67.5&tmin=45&sol=1458&abs=0.17&mv=130&q=3000000' LENG=pt-BR shot 412-evaporacion-temperaturas-portugues 412 3600
           # Prueba del medidor E.2, corrida 1 (desplazador cautivo, MPMS 12.2 Figura E.2).
           mp='?pantalla=medidor&grupo=producto&prueba=run&probador=cautivo&bpv=0.7109500&nkf=525&pulsos=374.650&tp=85.41&pp=81.0&tm=85.42&pm=84.2&tdr=75.11&gld=0.8&dp=741.614&mat=inox316&od=20&wt=1.5'
           URL="$mp" shot 1366x650-medidor-prueba 1366 650 "$desk"
@@ -479,7 +487,7 @@ jobs:
           sed -i 's#"/\./assets/#"./assets/#g' site/index.html site/assets/*.js
           if grep -q '"/\./assets/' site/index.html site/assets/*.js; then echo "quedan rutas absolutas"; exit 1; fi
           sed -i 's#<html>#<html lang="es">#' site/index.html
-          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF y densidad en línea (API MPMS 11.1), masa y volumen (11.5), tanques (12.1.1), agua y etanol (11.4.1, 11.3.3 y 11.3.4), medidor y probador (12.2 y 12.2.4), estadística (13.2 y 13.3), medición marina (17.9 y 17.4), aforo de tanques (2.2A), conciliación (23.1), masa por presión hidrostática (16.2) y carga a camión (18.2).">#' site/index.html
+          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF y densidad en línea (API MPMS 11.1), masa y volumen (11.5), tanques (12.1.1), agua y etanol (11.4.1, 11.3.3 y 11.3.4), medidor y probador (12.2 y 12.2.4), estadística (13.2 y 13.3), medición marina (17.9 y 17.4), aforo de tanques (2.2A), conciliación (23.1), masa por presión hidrostática (16.2), carga a camión (18.2) y pérdidas por evaporación (19.1).">#' site/index.html
           touch site/.nojekyll
           # Los cambios de arriba no deben tocar los scripts del HTML: sus huellas están en la CSP.
           python3 - site/index.html <<'PY'
