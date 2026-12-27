@@ -38,13 +38,13 @@ implementación, congelar esos resultados como prueba y agregarlo a la app.
 
 ## Núcleo
 
-- **Error común con norma, sección y motivo.** Hoy `OutOfRange` y `RangeError` son de MPMS 11.1.
-- **Módulo de redondeo** con mitad al par y mitad hacia arriba, y reglas por norma: 12.1.1 y 12.2
-  redondean factores dentro de la cadena.
+- **Error común con norma, sección y motivo.** Hoy `OutOfRange` y `RangeError` son de MPMS 11.1 y
+  ya dicen su sección (`norm.rs`, PR 32); los demás módulos tienen errores propios. Conviene
+  hacerlo cuando entren las calculadoras de 2.2A, 16.2, 18.2 y 23.1, que traen módulos nuevos.
 - **Módulo de unidades** con tipos para densidad, temperatura, presión y volumen, para no mezclar
   °F con °C o bbl con m³.
-- **Cada resultado con su cita** (norma, edición y sección) desde el núcleo, para que la app y la
-  skill citen igual.
+- **Cada resultado con su cita** desde el núcleo en los módulos que no son de MPMS 11.1 (los de
+  11.1 y D1298 ya la traen, PR 32), para que la app y la skill citen igual.
 - **Una *feature* de Cargo por módulo,** para publicar en Play solo los módulos autorizados.
 
 ## α60 medido y su VCF
@@ -75,23 +75,9 @@ Conversiones.
 - **Pruebas:** las páginas de ejemplo de tablas que trae la norma sirven para probar el núcleo,
   con pocos valores sueltos por tabla en este repositorio público, nunca páginas enteras.
 
-## App
-
-- **Reporte de D4052 a 4 cifras significativas** con la temperatura de ensayo, en Densidad en
-  línea.
-
 ## De la revisión de la 0.10.0
 
-- Pruebas de los casos donde estaban los fallos de 13.2.
-- Mensaje para quien no tiene JavaScript (la política de contenido ya está, 0.10.2).
 - Revisión automática de dependencias (Dependabot y cargo-deny); Dependabot también propondría las versiones nuevas de las acciones fijadas.
-- Quitar `'unsafe-eval'` de la política de contenido de la web: reemplazar las llamadas a `document::eval` de `app/src/main.rs` por `web-sys`, porque Dioxus arma ese código con el constructor `Function`.
 - Teléfonos de 32 bits en el paquete de Play.
-- Web instalable (manifest e íconos). El uso sin conexión ya está (0.10.6).
 - Inglés para equipos en un idioma que la app no tiene.
-- Botones para limpiar y para copiar el enlace con los datos.
-- Medidor: vuelta a cero del contador.
-- Ficha de Play en inglés y portugués.
 - Emulador de CI con Android 16.
-- Probador: CTDW calculado con la pantalla de Agua cuando se deja vacío.
-- Probador: nota de que no cubre los de volumen pequeño con detectores externos.

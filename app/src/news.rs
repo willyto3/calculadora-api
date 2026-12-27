@@ -80,6 +80,46 @@ pub const ITEMS: &[Item] = &[
         ],
     },
     Item {
+        version: "0.10.10",
+        place: Where::Web,
+        screen: Some(Screen::Meter),
+        text: [
+            "Medidor: si el contador dio la vuelta (el cierre es menor que la apertura), escribe en qué lectura vuelve a cero y el volumen indicado sale bien.",
+            "Meter: if the counter rolled over (the closing reading is less than the opening one), enter the reading where it goes back to zero and the indicated volume comes out right.",
+            "Medidor: se o contador deu a volta (o fechamento é menor que a abertura), escreva em que leitura volta a zero e o volume indicado sai certo.",
+        ],
+    },
+    Item {
+        version: "0.10.10",
+        place: Where::Web,
+        screen: Some(Screen::Prover),
+        text: [
+            "Probador: si un llenado no trae el CTDW, se calcula con MPMS 11.4.1 desde las temperaturas del agua, con su paso y una nota.",
+            "Prover: if a fill has no CTDW, it is calculated with MPMS 11.4.1 from the water temperatures, with its step and a note.",
+            "Provador: se um enchimento não traz o CTDW, ele é calculado com a MPMS 11.4.1 a partir das temperaturas da água, com seu passo e uma nota.",
+        ],
+    },
+    Item {
+        version: "0.10.7",
+        place: Where::Web,
+        screen: None,
+        text: [
+            "La web se puede instalar en el teléfono o el computador como una app, y avisa si el navegador tiene JavaScript apagado.",
+            "The web can be installed on your phone or computer like an app, and it tells you if the browser has JavaScript turned off.",
+            "A web pode ser instalada no telefone ou no computador como um app, e avisa se o navegador está com o JavaScript desligado.",
+        ],
+    },
+    Item {
+        version: "0.10.7",
+        place: Where::Both,
+        screen: None,
+        text: [
+            "Al pie de cada calculadora, «Copiar enlace» copia una dirección que abre la misma pantalla con los mismos datos, y «Limpiar» borra los datos para escribir otro caso.",
+            "At the bottom of each calculator, “Copy link” copies an address that opens the same screen with the same values, and “Clear” erases the values so you can enter another case.",
+            "No rodapé de cada calculadora, «Copiar link» copia um endereço que abre a mesma tela com os mesmos dados, e «Limpar» apaga os dados para escrever outro caso.",
+        ],
+    },
+    Item {
         version: "0.10.6",
         place: Where::Web,
         screen: None,

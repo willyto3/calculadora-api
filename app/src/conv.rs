@@ -5,7 +5,7 @@
 //! límites de §11.1.2.3 avisa sin bloquear. Cada bloque es una tarjeta con su propio cálculo
 //! y sus textos.
 
-use crate::form::{parse_num, url_decode};
+use crate::form::{build_query, parse_num, url_decode};
 use crate::i18n::{Lang, n};
 use api_core::calculator::TempUnit;
 use api_core::conversions::{self as cv, Alpha60, Density60, Pressure, Temperature};
@@ -520,6 +520,42 @@ static PT: ConvTexts = ConvTexts {
 pub const CONV_LINK_PARAMS: [&str; 14] = [
     "t", "ut", "p", "up", "d", "ud", "a", "ua", "md", "umd", "grupo", "q", "uq", "masa",
 ];
+
+impl ConvForm {
+    /// Datos borrados para escribir otro caso; quedan las unidades y el grupo.
+    pub fn cleared(&self) -> Self {
+        Self {
+            t: String::new(),
+            p: String::new(),
+            d: String::new(),
+            a: String::new(),
+            md: String::new(),
+            q: String::new(),
+            ..self.clone()
+        }
+    }
+
+    /// Enlace con los datos de Conversiones (lo lee `conv_from_query`).
+    pub fn to_query(&self) -> String {
+        build_query(&[
+            ("pantalla", "conversiones"),
+            ("t", &self.t),
+            ("ut", &self.t_unit),
+            ("p", &self.p),
+            ("up", &self.p_unit),
+            ("d", &self.d),
+            ("ud", &self.d_unit),
+            ("a", &self.a),
+            ("ua", &self.a_unit),
+            ("md", &self.md),
+            ("umd", &self.md_unit),
+            ("grupo", &self.group),
+            ("q", &self.q),
+            ("uq", &self.q_unit),
+            ("masa", &self.mass),
+        ])
+    }
+}
 
 pub fn conv_from_query(query: &str) -> (ConvForm, Vec<&'static str>) {
     let mut f = ConvForm::default();

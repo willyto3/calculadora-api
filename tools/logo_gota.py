@@ -9,7 +9,8 @@ ASTM D 1298" debajo), recorta solo las tres gotas y arma:
 - `app/android/res/mipmap-*/ic_launcher.webp`: ícono clásico de Android.
 - `app/android/res/mipmap-*/ic_launcher_foreground.webp`: frente del ícono adaptativo,
   con fondo transparente (el fondo blanco lo pone `ic_launcher_colors.xml`).
-- `play/icono-512.png` y `play/grafico-destacado-1024x500.png`: imágenes de la ficha.
+- `play/icono-512.png` y `play/grafico-destacado-1024x500.png`: imágenes de la ficha (el
+  gráfico también en inglés y portugués, `-en` y `-pt`).
 
 Uso, desde la raíz del repo: `python3 tools/logo_gota.py`. Necesita Pillow y numpy.
 """
@@ -108,7 +109,15 @@ def _regular(size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(str(FONTS / "DejaVuSans.ttf"), size)
 
 
-def feature_graphic(master: Image.Image) -> Image.Image:
+# Línea bajo el nombre en el gráfico destacado, por idioma de la ficha.
+FEATURE_LINE = {
+    "es": "Medición de hidrocarburos líquidos",
+    "en": "Liquid hydrocarbon measurement",
+    "pt": "Medição de hidrocarbonetos líquidos",
+}
+
+
+def feature_graphic(master: Image.Image, lang: str = "es") -> Image.Image:
     """Gráfico destacado de Play: tarjeta con la gota y el nombre a la derecha."""
     img = Image.new("RGB", (1024, 500), (21, 23, 26))
     card = Image.new("RGBA", (362, 362), (0, 0, 0, 0))
@@ -121,7 +130,7 @@ def feature_graphic(master: Image.Image) -> Image.Image:
     draw = ImageDraw.Draw(img)
     bold = ImageFont.truetype(str(FONTS / "DejaVuSans-Bold.ttf"), 52)
     # Solo lo que está activo en Android (Gravedad API y VCF, decisión del 23 dic 2026).
-    lines = ("Medición de hidrocarburos líquidos", "ASTM D1298 · API MPMS 11.1")
+    lines = (FEATURE_LINE[lang], "ASTM D1298 · API MPMS 11.1")
     # La letra más grande (hasta 25 px) con la que las dos líneas caben antes del borde.
     size = 25
     while max(draw.textlength(t, font=_regular(size)) for t in lines) > 1024 - 488 - 40:
@@ -139,6 +148,10 @@ def main() -> None:
     write_svg(master)
     master.resize((512, 512), Image.LANCZOS).save(ROOT / "play/icono-512.png", optimize=True)
     feature_graphic(master).save(ROOT / "play/grafico-destacado-1024x500.png", optimize=True)
+    for lang in ("en", "pt"):
+        feature_graphic(master, lang).save(
+            ROOT / f"play/grafico-destacado-1024x500-{lang}.png", optimize=True
+        )
     res = ROOT / "app/android/res"
     for name, k in DENSITIES.items():
         legacy = master.resize((round(48 * k),) * 2, Image.LANCZOS)
