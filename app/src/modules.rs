@@ -1,6 +1,6 @@
 //! Calculadoras sencillas descritas por datos: cada una es una lista de campos (número, lista o
 //! elección) y una función que calcula bloques de renglones. Las usan las pantallas de MPMS
-//! 12.2.4, 13.2, 13.3, 17.9, 17.4, 2.2A, 23.1, 16.2 y 18.2, que comparten la misma forma: un modo, unos datos y unas
+//! 12.2.4, 13.2, 13.3, 17.9, 17.4, 2.2A, 23.1, 16.2, 18.2 y 19.1, que comparten la misma forma: un modo, unos datos y unas
 //! tablas de resultado. El cálculo está en `api_core`; aquí solo se leen los datos y se
 //! presentan los resultados redondeados como pide cada norma.
 
@@ -513,6 +513,7 @@ pub static SPECS: &[&Spec] = &[
     &crate::recon::SPEC,
     &crate::htg::SPEC,
     &crate::truck::SPEC,
+    &crate::evap::SPEC,
 ];
 
 #[cfg(test)]
@@ -555,6 +556,8 @@ pub const EXAMPLES: &[(Screen, &str, Lang, &str)] = &[
         Lang::En,
         "174.38 ±\u{a0}0.28",
     ),
+    (Screen::Evap, crate::evap::EX5, Lang::Es, "1980"),
+    (Screen::Evap, crate::evap::EX5, Lang::En, "21.04"),
 ];
 
 /// Arma un formulario buscando cada campo por lo que dice su rótulo en español, no por su

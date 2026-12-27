@@ -10,7 +10,8 @@
 //! - MPMS 11.3.3 y 11.3.4 dan los decimales del reporte (Tabla 1 de 11.3.3) sin decir cómo
 //!   redondear una mitad: se toma la de 11.1, de la que son aplicaciones especiales (supuesto).
 //! - MPMS 2.2A da los decimales en sus ejemplos (Anexos A y B) sin decir cómo redondear una
-//!   mitad: sube (supuesto). MPMS 16.2, 18.2 y 23.1 tampoco lo dicen: sube (supuesto).
+//!   mitad: sube (supuesto). MPMS 16.2, 18.2, 19.1 y 23.1
+//!   tampoco lo dicen: sube (supuesto).
 //!
 //! Las funciones de redondeo de cada módulo siguen existiendo; [`Norm::round`] es la puerta
 //! única que dice cuál aplica, y da exactamente los mismos números.
@@ -39,6 +40,7 @@ pub enum Norm {
     Mpms17_9,
     Mpms17_4,
     Mpms18_2,
+    Mpms19_1,
     Mpms23_1,
 }
 
@@ -62,7 +64,7 @@ impl Rounding {
 }
 
 impl Norm {
-    pub const ALL: [Norm; 18] = [
+    pub const ALL: [Norm; 19] = [
         Norm::Mpms2_2A,
         Norm::D1298,
         Norm::D4052,
@@ -80,6 +82,7 @@ impl Norm {
         Norm::Mpms17_9,
         Norm::Mpms17_4,
         Norm::Mpms18_2,
+        Norm::Mpms19_1,
         Norm::Mpms23_1,
     ];
 
@@ -100,6 +103,7 @@ impl Norm {
             Norm::Mpms16_2 => "API MPMS 16.2 (1994, R2012)",
             Norm::Mpms17_9 => "API MPMS 17.9 (2019)",
             Norm::Mpms18_2 => "API MPMS 18.2 (2016)",
+            Norm::Mpms19_1 => "API MPMS 19.1 (2017, R2022)",
             Norm::Mpms23_1 => "API MPMS 23.1 (2016)",
             Norm::Mpms13_3 => "API MPMS 13.3 (2017)",
             Norm::Mpms13_2 => "API MPMS 13.2 (2018)",
@@ -122,6 +126,7 @@ impl Norm {
             | Norm::Mpms17_9
             | Norm::Mpms17_4
             | Norm::Mpms18_2
+            | Norm::Mpms19_1
             | Norm::Mpms23_1 => Rounding::HalfUp,
             Norm::D1298 | Norm::D4052 | Norm::Mpms11_1 | Norm::Mpms11_3_3 | Norm::Mpms11_3_4 => {
                 Rounding::HalfEven

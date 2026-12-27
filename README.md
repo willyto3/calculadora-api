@@ -3,8 +3,8 @@
 Calculadora de medición de hidrocarburos líquidos de Black Dog Solutions: gravedad API,
 densidad a la base, factor de corrección de volumen (VCF), densidad en línea, conversiones,
 tanques, agua y etanol, medidor, probador, estadística de medición, medición marina, aforo de
-tanques, conciliación, masa por presión hidrostática y
-carga de crudo a camión (catorce calculadoras en la web; en Android están activas Gravedad API y VCF). Para trabajar en el repo, empieza por la
+tanques, conciliación, masa por presión hidrostática,
+carga de crudo a camión y pérdidas por evaporación (quince calculadoras en la web; en Android están activas Gravedad API y VCF). Para trabajar en el repo, empieza por la
 [guía del repo](./GUIA-DEL-REPO.md). Todo en Rust: un núcleo de cálculo sin interfaz (`api_core`) y una app
 en [Dioxus 0.7](https://dioxuslabs.com) que compila para **web (WASM)** y **Android**.
 
@@ -15,7 +15,8 @@ del hidrómetro, API MPMS 11.1-2004 para el paso a la base y el VCF, API MPMS 11
 volumen, API MPMS 12.1.1 para tanques, API MPMS 11.4.1, 11.3.3 y 11.3.4 para agua y etanol,
 API MPMS 12.2 para el medidor, 12.2.4 para el probador, 13.2 y 13.3 para la estadística, 17.9
 y 17.4 para la medición marina, 2.2A para el aforo de tanques, 23.1 para la
-conciliación, 16.2 para la masa por presión hidrostática y 18.2 para la carga a camión. En el inicio del teléfono la línea es general:
+conciliación, 16.2 para la masa por presión hidrostática, 18.2 para la carga a camión y 19.1 para las
+pérdidas por evaporación. En el inicio del teléfono la línea es general:
 «Medición de hidrocarburos líquidos».
 
 | Operación | Norma y sección |
@@ -43,6 +44,7 @@ conciliación, 16.2 para la masa por presión hidrostática y 18.2 para la carga
 | Conciliación de oleoductos: pérdida o ganancia, porcentajes acumulados, límites de control, tendencia y correlación | API MPMS 23.1 (2016) §4.2, §4.5, §4.10 y Anexo A |
 | Masa de un tanque vertical por presión hidrostática (HTG): densidad, nivel, masa y exactitud | API MPMS 16.2 (1994, R2012) Apéndice A |
 | Crudo de tanque a camión: volumen neto por niveles o con medidor y su incertidumbre | API MPMS 18.2 (2016) §13.2 y Anexo B |
+| Pérdida anual por evaporación en tanques de techo fijo, en reposo y de trabajo | API MPMS 19.1 (2017, R2022) §4 |
 
 Grupos: crudo (tablas A), productos refinados (tablas B, subgrupo por densidad), lubricantes
 (tablas D). El núcleo también acepta α60 dado (aplicaciones especiales, tablas C), aunque la
@@ -126,6 +128,7 @@ calculadora-api/
 │   ├── src/mpms23_1.rs        # MPMS 23.1: conciliación de oleoductos
 │   ├── src/mpms16_2.rs        # MPMS 16.2: masa por presión hidrostática (HTG)
 │   ├── src/mpms18_2.rs        # MPMS 18.2: crudo de tanque a camión y su incertidumbre
+│   ├── src/mpms19_1.rs        # MPMS 19.1: pérdidas por evaporación en techo fijo
 │   ├── tests/                 # ejemplos publicados en cada norma (un archivo por norma)
 │   └── examples/cross_check.rs
 ├── app/                       # interfaz Dioxus (web y Android)
@@ -485,6 +488,8 @@ redondeado da lo que imprime la norma (§13 de 12.2.4, §5.5.5.4 y B.1 de 13.3, 
 **Masa por presión** (`?pantalla=masa-presion`): API MPMS 16.2 (1994, R2012). La unidad de presión, `up` (`pa`, `kpa`, `mbar`, `bar`; `inh2o`, `psi`), decide el sistema: m, m³, kg/m³ y kg, o ft, ft³, lb/ft³ y lb. Modo `masa`: `p1`; `dens` = `p2` (con `p2` y `h`) o `dato` (con `d`); `techo` = `fijo` (con `p3`, `ht` y `dv`) o `flotante` (con `wr`); opcionales `da`, `g`, `hb`, `ho`; y los volúmenes de la tabla de aforo `v`, `yb` y `vw` (`uv` = `ft3` o `bbl`). Sin `v` da la densidad y el nivel, con los que se lee la tabla. Modo `exactitud`: `ep`, `ea` y `eg`. Pruebas: ejemplo D.2 en Pa y en pulgadas de agua y Tabla A-2, en el núcleo y en la pantalla. Erratas de la norma: imprime 10,000 kg donde sus datos dan 1 000 000 kg, y 1067.391 ft² en la lista de datos donde el cálculo usa 1076.391 ft².
 
 **Carga a camión** (`?pantalla=camion`): API MPMS 18.2 (2016), solo crudo, en bbl, °F y psig. Modo `estatico`: `lo`, `lc` y `dl` (niveles y su ±), `lt`, `ltc` y `dlt` (tabla de aforo en bbl por unidad de nivel), `lw` y `dlw` (agua libre). Modo `dinamico`: `ivo`, `ivc`, `div`, `mf` y `dmf`. Los dos: `api`, `t`, `p` y `sw` con sus ± `dapi`, `dt`, `dp` y `dsw`, y `meta` para comparar con un máximo en %. CTL y CPL salen de MPMS 11.1-2004; las incertidumbres, del Anexo B. Pruebas: ejemplos 1 y 2 de §13.2, en el núcleo y en la pantalla. La ecuación impresa para el ± del GOV no lleva la lectura del agua libre, pero el ±0,42 bbl del ejemplo 1 solo sale con ella: se incluye, y con `dlw=0` queda la ecuación impresa. Erratas de la norma: 10.010147 ft donde 10 ft 1 1/4 in son 10,104167 ft, y 178.38 bbl donde sus factores dan 174,38.
+
+**Evaporación** (`?pantalla=evaporacion`): API MPMS 19.1 (2017, R2022), en ft, °F, psia y lb/año. Tanque: `modo` = `vertical` (`dv`, `hs`, `hlx`, `hln`, `hl`, `techo` = `cono`, `domo` o `plano`, `hr`) u `horizontal` (`lh`, `dh`). Temperatura: `aislado` = `no` (`tmax`, `tmin`, `sol`, `abs`, `tb`), `si` (`tbi`) o `ciclos` (`tbi`, `nhc`, `tbx`, `tbn`). Producto: `prod` = `crudo` o `refinado`, `mv`, y `pv` = `ab` (`a`, `b`) o `valor` (`pva`, `pvx`, `pvn`). Movimiento: `mov` = `q` (`q`) o `hq` (`hq`). Venteos: `pbx`, `pbn`, `pa` y `junta` = `sold` o `pern`. `wl` da la pérdida también en barriles. La app no trae las tablas de MPMS 19.4: el peso molecular, las constantes de presión de vapor, la absortancia y el clima se escriben. Sin la presión de vapor da las temperaturas con las que se busca. Pruebas: cada paso del ejemplo §5 redondeado da el valor impreso; las pérdidas impresas (309, 1651 y 1960 lb/año) salen con esos intermedios de una a tres cifras, y sin redondear dan 316, 1664 y 1980 lb/año, 1 % más.
 
 ### Publicación en GitHub Pages
 
