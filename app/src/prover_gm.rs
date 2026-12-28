@@ -23,43 +23,12 @@ pub const FIELDS: [Field; 16] = [
         "sis",
         ["Unidades", "Units", "Unidades"],
         &[
-            ("usc", ["in, psig, °F, ft", "in, psig, °F, ft", "in, psig, °F, ft"]),
-            ("si", ["mm, kPag, °C, m", "mm, kPag, °C, m", "mm, kPag, °C, m"]),
+            ("usc", ["in, psig, °F", "in, psig, °F", "in, psig, °F"]),
+            ("si", ["mm, kPag, °C", "mm, kPag, °C", "mm, kPag, °C"]),
         ],
         GM,
-    ),
-    Field::choice(
-        "pg",
-        ["Probador", "Prover", "Provador"],
-        &[
-            (
-                "interno",
-                [
-                    "De desplazamiento, detectores en el tubo",
-                    "Displacement, detectors in the pipe",
-                    "De deslocamento, detectores no tubo",
-                ],
-            ),
-            (
-                "externo",
-                [
-                    "De desplazamiento, detectores externos",
-                    "Displacement, external detectors",
-                    "De deslocamento, detectores externos",
-                ],
-            ),
-            (
-                "doble",
-                [
-                    "De desplazamiento, doble pared",
-                    "Displacement, double wall",
-                    "De deslocamento, parede dupla",
-                ],
-            ),
-            ("tanque", ["Tanque abierto", "Open tank", "Tanque aberto"]),
-        ],
-        GM,
-    ),
+    )
+    .narrow(),
     Field::choice(
         "sent",
         ["Sentido", "Direction", "Sentido"],
@@ -69,7 +38,40 @@ pub const FIELDS: [Field; 16] = [
         ],
         GM,
     )
-    .when("pg", &["interno", "externo", "doble"]),
+    .when("pg", &["interno", "externo", "doble"])
+    .narrow(),
+    Field::choice(
+        "pg",
+        ["Probador", "Prover", "Provador"],
+        &[
+            (
+                "interno",
+                [
+                    "Con detectores en el tubo",
+                    "With detectors in the pipe",
+                    "Com detectores no tubo",
+                ],
+            ),
+            (
+                "externo",
+                [
+                    "Con detectores externos",
+                    "With external detectors",
+                    "Com detectores externos",
+                ],
+            ),
+            (
+                "doble",
+                [
+                    "De doble pared",
+                    "Double wall",
+                    "De parede dupla",
+                ],
+            ),
+            ("tanque", ["Tanque abierto", "Open tank", "Tanque aberto"]),
+        ],
+        GM,
+    ),
     Field::num(
         "elev",
         [
@@ -177,9 +179,9 @@ pub const FIELDS: [Field; 16] = [
     )
     .when("pg", &["interno", "doble"])
     .hint([
-        "Masa del agua en la balanza (g), temperatura del aire (Ta) y del probador (Tp), presión en el probador (Pp), conductividad del agua (K, µS/cm; 0 si es destilada) y duración (s). El tiempo es opcional: sirve para revisar el cambio de caudal. En un bidireccional, una ida y su vuelta en renglones seguidos.",
-        "Mass of the water on the scale (g), air (Ta) and prover (Tp) temperature, prover pressure (Pp), water conductivity (K, µS/cm; 0 if distilled) and duration (s). Time is optional: it is used to check the change of flow rate. In a bidirectional prover, an out pass and its back pass on consecutive lines.",
-        "Massa da água na balança (g), temperatura do ar (Ta) e do provador (Tp), pressão no provador (Pp), condutividade da água (K, µS/cm; 0 se for destilada) e duração (s). O tempo é opcional: serve para conferir a mudança de vazão. Em um bidirecional, uma ida e a sua volta em linhas seguidas.",
+        "Masa en la balanza (g); Ta, temperatura del aire; Tp y Pp, temperatura y presión en el probador; K, conductividad del agua (µS/cm; 0, destilada); tiempo (s), opcional, para revisar el caudal. En un bidireccional, la vuelta va en el renglón que sigue a su ida.",
+        "Mass on the scale (g); Ta, air temperature; Tp and Pp, temperature and pressure in the prover; K, water conductivity (µS/cm; 0, distilled); time (s), optional, to check the flow rate. In a bidirectional prover, the back pass goes on the line after its out pass.",
+        "Massa na balança (g); Ta, temperatura do ar; Tp e Pp, temperatura e pressão no provador; K, condutividade da água (µS/cm; 0, destilada); tempo (s), opcional, para conferir a vazão. Em um bidirecional, a volta vai na linha seguinte à sua ida.",
     ]),
     Field::area(
         "gex",
@@ -192,9 +194,9 @@ pub const FIELDS: [Field; 16] = [
     )
     .when("pg", &["externo"])
     .hint([
-        "Masa del agua en la balanza (g), temperatura del aire (Ta), de la varilla de los detectores (Td) y del probador (Tp), presión en el probador (Pp), conductividad del agua (K, µS/cm; 0 si es destilada) y duración (s). El tiempo es opcional: sirve para revisar el cambio de caudal. En un bidireccional, una ida y su vuelta en renglones seguidos.",
-        "Mass of the water on the scale (g), air (Ta), detector shaft (Td) and prover (Tp) temperature, prover pressure (Pp), water conductivity (K, µS/cm; 0 if distilled) and duration (s). Time is optional: it is used to check the change of flow rate. In a bidirectional prover, an out pass and its back pass on consecutive lines.",
-        "Massa da água na balança (g), temperatura do ar (Ta), da haste dos detectores (Td) e do provador (Tp), pressão no provador (Pp), condutividade da água (K, µS/cm; 0 se for destilada) e duração (s). O tempo é opcional: serve para conferir a mudança de vazão. Em um bidirecional, uma ida e a sua volta em linhas seguidas.",
+        "Masa en la balanza (g); Ta, temperatura del aire; Td, de la varilla de los detectores; Tp y Pp, temperatura y presión en el probador; K, conductividad del agua (µS/cm; 0, destilada); tiempo (s), opcional, para revisar el caudal. En un bidireccional, la vuelta va en el renglón que sigue a su ida.",
+        "Mass on the scale (g); Ta, air temperature; Td, of the detector shaft; Tp and Pp, temperature and pressure in the prover; K, water conductivity (µS/cm; 0, distilled); time (s), optional, to check the flow rate. In a bidirectional prover, the back pass goes on the line after its out pass.",
+        "Massa na balança (g); Ta, temperatura do ar; Td, da haste dos detectores; Tp e Pp, temperatura e pressão no provador; K, condutividade da água (µS/cm; 0, destilada); tempo (s), opcional, para conferir a vazão. Em um bidirecional, a volta vai na linha seguinte à sua ida.",
     ]),
     Field::area(
         "gta",
@@ -207,9 +209,9 @@ pub const FIELDS: [Field; 16] = [
     )
     .when("pg", &["tanque"])
     .hint([
-        "Masa del agua en la balanza (g), temperatura del aire (Ta) y del agua (T), y conductividad del agua (K, µS/cm; 0 si es destilada).",
-        "Mass of the water on the scale (g), air (Ta) and water (T) temperature, and water conductivity (K, µS/cm; 0 if distilled).",
-        "Massa da água na balança (g), temperatura do ar (Ta) e da água (T), e condutividade da água (K, µS/cm; 0 se for destilada).",
+        "Masa en la balanza (g); Ta, temperatura del aire; T, del agua; K, conductividad del agua (µS/cm; 0, destilada).",
+        "Mass on the scale (g); Ta, air temperature; T, of the water; K, water conductivity (µS/cm; 0, distilled).",
+        "Massa na balança (g); Ta, temperatura do ar; T, da água; K, condutividade da água (µS/cm; 0, destilada).",
     ]),
     Field::opt(
         "bpvant",
@@ -412,7 +414,7 @@ fn job(f: &ModForm, lang: Lang) -> Result<Job, Problem> {
 }
 
 fn ml(lang: Lang, unit: &str, x: f64) -> Row {
-    row(lang, unit, r(x, 0.001), 3, x, 5)
+    row(lang, unit, r(x, 0.001), 3, x, 3)
 }
 
 /// ¿Cumple? Corridas suficientes y cada rango dentro de 0,020 % (§5.2.10 y §A.12).
