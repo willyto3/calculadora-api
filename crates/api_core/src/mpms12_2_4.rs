@@ -2,8 +2,10 @@
 //! (waterdraw), en unidades USC (in³, °F, psig).
 //!
 //! Cada llenado de una medida de prueba: BMVa = BMV + SR (2 decimales), CCTS = CTStm / CTSp y
-//! WD = BMVa · CTDW · CCTS (4 decimales, §12.1 paso 3). Por pasada: WDz = ΣWD, CPSp (§10.2.2.1,
-//! 1 con doble pared), CPLp = 1 / (1 − Pp · F) para agua (§10.1.2) y WDzb = WDz / (CPSp · CPLp).
+//! WD = BMVa · CTDW · CCTS (4 decimales, §12.1 paso 3). Por pasada: WDz = ΣWD, CPSp (§10.2.2.1;
+//! 1 con doble pared, §10.2.2.2, o tanque abierto, §10.2.2.3), CPLp = 1 / (1 − Pp · F) para agua
+//! (§10.1.2; 1 en un tanque abierto, que está a 0 psig) y WDzb = WDz / (CPSp · CPLp). En un
+//! tanque, el volumen de cada corrida es CPV = WDzb − (SRu − SRl) + BPV objetivo (§12.2.3 paso 7).
 //! El BPV es el promedio de los volúmenes aceptados, a 4 decimales en in³ (§8.1.12, Tabla 8);
 //! el rango de repetibilidad es (máx − mín) / mín · 100 (§9.4). Redondeo en un paso, la mitad
 //! hacia arriba (§7.1). El CTDW es dato: la norma lo toma de MPMS 11.2.3 y aquí no se calcula.
@@ -72,7 +74,7 @@ pub struct PassInput {
     pub tb: f64,
     /// Compresibilidad del agua (`F_USC` o `F_SI`).
     pub f: f64,
-    /// Doble pared o tanque abierto: CPSp = 1.
+    /// Doble pared (§10.2.2.2) o tanque abierto (§10.2.2.3): CPSp = 1.
     pub double_wall: bool,
 }
 
@@ -114,6 +116,35 @@ pub fn pass(input: &PassInput) -> PassResult {
     }
 }
 
+/// Volumen calibrado de una corrida de un tanque abierto, CPV = WDzb − (SRu − SRl) + BPV
+/// objetivo (§12.2.3 paso 7), todo en in³ y a 4 decimales (Tabla 8).
+pub fn tank_cpv(wdzb: f64, sru: f64, srl: f64, target: f64) -> f64 {
+    r(wdzb - (sru - srl) + target, 1e-4)
+}
+
+/// Pulgadas cúbicas de un galón y de un barril (§12.2.3 paso 7).
+pub const IN3_PER_GAL: f64 = 231.0;
+pub const IN3_PER_BBL: f64 = 9702.0;
+
+/// Decimales del BPV en galones según su tamaño (Tabla 8).
+pub fn gal_decimals(gal: f64) -> usize {
+    match gal.abs() {
+        x if x >= 1000.0 => 2,
+        x if x >= 100.0 => 3,
+        x if x >= 10.0 => 4,
+        _ => 5,
+    }
+}
+
+/// Decimales del BPV en barriles según su tamaño (Tabla 8).
+pub fn bbl_decimals(bbl: f64) -> usize {
+    match bbl.abs() {
+        x if x >= 10.0 => 4,
+        x if x >= 1.0 => 5,
+        _ => 6,
+    }
+}
+
 /// Rango de repetibilidad en %, sin redondear (§9.4; el límite es 0,020 %, §9.1 a §9.3).
 pub fn range_percent(volumes: &[f64]) -> Option<f64> {
     let max = volumes.iter().copied().fold(f64::NAN, f64::max);
@@ -128,6 +159,6 @@ pub fn bpv(volumes: &[f64]) -> Option<f64> {
 
 impl Cited for PassResult {
     fn cite(&self) -> Cite {
-        N.at("§10 y §12.1")
+        N.at("§10 y §12")
     }
 }
