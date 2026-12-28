@@ -12,6 +12,7 @@ request o en el commit. Fechas de los commits (UTC).
 
 | Fecha | Qué quedó | Versión | Referencia |
 |---|---|---|---|
+| 27 dic | Capturas del CI con límite: cada una tiene 60 s y un segundo intento; si Chrome no responde, queda un aviso en la corrida y siguen las demás | — | PR 63 |
 | 26 dic | Calculadora 15, Pérdidas por evaporación en techo fijo (MPMS 19.1, 2017, R2022): pérdida en reposo y de trabajo, tanque vertical u horizontal, aislado o con ciclos de calentamiento, producto volátil o no y venteos; las propiedades de MPMS 19.4 las escribe quien calcula; cada paso del ejemplo §5 da el valor impreso | 0.11.0 | PR 60 |
 | 26 dic | Calculadora 14, Carga de crudo a camión (MPMS 18.2, 2016): GOV o GV, GSV y NSV con su incertidumbre, por niveles o con medidor, factores con su ±, qué pesa más en el ± del neto y comparación con un máximo; pasan en la pantalla los ejemplos 1 y 2 de §13.2 | 0.11.0 | PR 56 |
 | 26 dic | Calculadora 13, Masa por presión hidrostática (HTG, MPMS 16.2, 1994, R2012): densidad con dos sensores o escrita, nivel, área equivalente, masa sobre y por debajo del sensor, techo flotante, masa aparente en aire y exactitud; pasan en la pantalla el ejemplo D.2 en Pa y en pulgadas de agua y la Tabla A-2 | 0.11.0 | PR 54 |
