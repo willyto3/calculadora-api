@@ -2145,9 +2145,9 @@ const EMPTY: modules::T3 = [
 ];
 const MISSING: modules::T3 = ["Falta", "Missing", "Falta"];
 const STEPS_META: modules::T3 = [
-    "Pasos con las secciones de la norma; los valores intermedios van sin redondear.",
-    "Steps with the standard's sections; intermediate values are unrounded.",
-    "Passos com as seções da norma; os valores intermediários vão sem arredondar.",
+    "Pasos con las secciones de la norma; los valores intermedios van sin redondear, salvo donde la norma los redondea.",
+    "Steps with the standard's sections; intermediate values are unrounded, except where the standard rounds them.",
+    "Passos com as seções da norma; os valores intermediários vão sem arredondar, salvo onde a norma os arredonda.",
 ];
 const RESULT: modules::T3 = ["Resultado", "Result", "Resultado"];
 const REPORTED: modules::T3 = ["Reportado", "Reported", "Reportado"];
