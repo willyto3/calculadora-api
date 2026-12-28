@@ -5,7 +5,7 @@ use crate::form::Screen;
 use crate::i18n::Lang;
 use crate::modules::{
     Block, Field, Kind, ModForm, Problem, Spec, block, fx, lines, localize_cite, need_count,
-    need_nonneg, numbers, opt_pos, pick, plain, row, step,
+    need_nonneg, norm_problem, numbers, opt_pos, pick, plain, row, step,
 };
 use crate::steps::Step;
 use api_core::mpms11_5::round_half_up as r;
@@ -333,26 +333,31 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
                 return Err(Problem::Negative("rr"));
             }
             let n = need_count(f, "n", 2, 10)?;
-            let l = c2::limits_from_range(&mfs, &rr, n).ok_or_else(|| {
-                bad(
+            let l = c2::limits_from_range(&mfs, &rr, n).map_err(|e| {
+                norm_problem(
                     lang,
-                    [
-                        "Hacen falta al menos dos MF, un rango por cada uno y n entre 2 y 10.",
-                        "At least two MF, one range for each and n between 2 and 10 are needed.",
-                        "São precisos pelo menos dois MF, uma faixa para cada um e n entre 2 e 10.",
-                    ],
+                    &e,
+                    pick(
+                        lang,
+                        &[
+                            "Hacen falta al menos dos MF, un rango por cada uno y n entre 2 y 10.",
+                            "At least two MF, one range for each and n between 2 and 10 are needed.",
+                            "São precisos pelo menos dois MF, uma faixa para cada um e n entre 2 e 10.",
+                        ],
+                    ),
                 )
             })?;
             Ok(vec![limits_block(lang, &title, &l, mfs.len())])
         }
         "corridas" => {
             let t = lines(f.get("pruebas"))?;
-            let l = c2::limits_from_trials(&t).ok_or_else(|| bad(lang, TWO_TRIALS))?;
+            let l = c2::limits_from_trials(&t)
+                .map_err(|e| norm_problem(lang, &e, pick(lang, &TWO_TRIALS)))?;
             Ok(vec![limits_block(lang, &title, &l, t.len())])
         }
         "tipoa" => {
             let v = numbers(f.get("valores"))?;
-            let a = c3::type_a(&v).ok_or_else(|| bad(lang, TWO_VALUES))?;
+            let a = c3::type_a(&v).map_err(|e| norm_problem(lang, &e, pick(lang, &TWO_VALUES)))?;
             let t = type_a_rounded(&v, &a);
             Ok(vec![
                 block(
@@ -414,14 +419,18 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
         "porrango" => {
             let w = need_nonneg(f, "w")?;
             let n = need_count(f, "nv", 2, 25)?;
-            let (s, u) = c3::from_range(w, n).ok_or_else(|| {
-                bad(
+            let (s, u) = c3::from_range(w, n).map_err(|e| {
+                norm_problem(
                     lang,
-                    [
-                        "n debe estar entre 2 y 25.",
-                        "n must be between 2 and 25.",
-                        "n deve estar entre 2 e 25.",
-                    ],
+                    &e,
+                    pick(
+                        lang,
+                        &[
+                            "n debe estar entre 2 y 25.",
+                            "n must be between 2 and 25.",
+                            "n deve estar entre 2 e 25.",
+                        ],
+                    ),
                 )
             })?;
             Ok(vec![block(
@@ -516,7 +525,8 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
         }
         _ => {
             let mfs = numbers(f.get("mf"))?;
-            let l = c2::limits_xmr(&mfs).ok_or_else(|| bad(lang, TWO_MF))?;
+            let l =
+                c2::limits_xmr(&mfs).map_err(|e| norm_problem(lang, &e, pick(lang, &TWO_MF)))?;
             Ok(vec![limits_block(
                 lang,
                 &[
@@ -764,7 +774,7 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
                 .zip(&rr)
                 .map(|(m, x)| x * m / 100.0 / d)
                 .collect();
-            let l = c2::limits_from_range(&mfs, &rr, n)?;
+            let l = c2::limits_from_range(&mfs, &rr, n).ok()?;
             limits_steps(
                 lang,
                 "MPMS 13.2 Anexo C.1.2",
@@ -779,7 +789,7 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
         }
         "corridas" => {
             let t = lines(f.get("pruebas")).ok()?;
-            let l = c2::limits_from_trials(&t)?;
+            let l = c2::limits_from_trials(&t).ok()?;
             let mfs: Vec<f64> = t.iter().map(|x| mean(x)).collect();
             for (i, x) in t.iter().enumerate() {
                 out.push(step(
@@ -807,7 +817,7 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
         }
         "tipoa" => {
             let v = numbers(f.get("valores")).ok()?;
-            let a = c3::type_a(&v)?;
+            let a = c3::type_a(&v).ok()?;
             let t = type_a_rounded(&v, &a);
             let sec = localize_cite(lang, "MPMS 13.3 §5.5.5, Ec. 4");
             out.push(step(
@@ -875,7 +885,7 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
             let w = need_nonneg(f, "w").ok()?;
             let n = need_count(f, "nv", 2, 25).ok()?;
             let d = c3::d_n(n)?;
-            let (s, u) = c3::from_range(w, n)?;
+            let (s, u) = c3::from_range(w, n).ok()?;
             let sec = localize_cite(lang, "MPMS 13.3 Anexo E");
             out.push(step(
                 pick(
@@ -1035,7 +1045,7 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
         }
         _ => {
             let mfs = numbers(f.get("mf")).ok()?;
-            let l = c2::limits_xmr(&mfs)?;
+            let l = c2::limits_xmr(&mfs).ok()?;
             limits_steps(lang, "MPMS 13.2 Anexo C.1.3", &mfs, None, &l, &mut out);
         }
     }

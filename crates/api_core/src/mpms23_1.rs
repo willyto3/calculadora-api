@@ -9,7 +9,7 @@
 //!
 //! La norma no dice cómo redondear una mitad: sube (supuesto).
 
-use crate::norm::{Cite, Cited, Norm};
+use crate::norm::{Cite, Cited, Norm, NormError, Reason};
 
 const N: Norm = Norm::Mpms23_1;
 
@@ -66,20 +66,20 @@ impl Cited for LossGain {
     }
 }
 
-/// Pérdida o ganancia de un periodo. `None` si un dato es negativo o si no hubo recibos (o
+/// Pérdida o ganancia de un periodo. Error si un dato es negativo o si no hubo recibos (o
 /// entregas) contra qué sacar el porcentaje.
-pub fn loss_gain(p: Period, basis: Basis) -> Option<LossGain> {
+pub fn loss_gain(p: Period, basis: Basis) -> Result<LossGain, NormError> {
     let v = [p.opening, p.receipts, p.closing, p.deliveries];
     let base = match basis {
         Basis::Receipts => p.receipts,
         Basis::Deliveries => p.deliveries,
     };
     if !finite(&v) || v.iter().any(|x| *x < 0.0) || base <= 0.0 {
-        return None;
+        return Err(N.at("§4.2").error(Reason::Invalid));
     }
     let (available, accounted) = (p.opening + p.receipts, p.closing + p.deliveries);
     let quantity = accounted - available;
-    Some(LossGain {
+    Ok(LossGain {
         available,
         accounted,
         quantity,
@@ -104,33 +104,34 @@ pub struct Cumulative {
 
 /// Porcentajes acumulados. Cada par es la cantidad del periodo (recibos o entregas) y su L/G, en
 /// la misma unidad.
-pub fn cumulative(periods: &[(f64, f64)]) -> Option<Vec<Cumulative>> {
-    if periods.is_empty()
-        || periods
-            .iter()
-            .any(|(t, l)| !t.is_finite() || !l.is_finite() || *t <= 0.0)
+pub fn cumulative(periods: &[(f64, f64)]) -> Result<Vec<Cumulative>, NormError> {
+    let cite = N.at("§4.10");
+    if periods.is_empty() {
+        return Err(cite.error(Reason::at_least(0, 1)));
+    }
+    if periods
+        .iter()
+        .any(|(t, l)| !t.is_finite() || !l.is_finite() || *t <= 0.0)
     {
-        return None;
+        return Err(cite.error(Reason::Invalid));
     }
     let (mut sum, mut throughput, mut loss_gain) = (0.0, 0.0, 0.0);
-    Some(
-        periods
-            .iter()
-            .map(|&(t, l)| {
-                let percent = l / t * 100.0;
-                sum += percent;
-                throughput += t;
-                loss_gain += l;
-                Cumulative {
-                    percent,
-                    sum,
-                    moving: loss_gain / throughput * 100.0,
-                    throughput,
-                    loss_gain,
-                }
-            })
-            .collect(),
-    )
+    Ok(periods
+        .iter()
+        .map(|&(t, l)| {
+            let percent = l / t * 100.0;
+            sum += percent;
+            throughput += t;
+            loss_gain += l;
+            Cumulative {
+                percent,
+                sum,
+                moving: loss_gain / throughput * 100.0,
+                throughput,
+                loss_gain,
+            }
+        })
+        .collect())
 }
 
 /// Una señal de que el sistema no está en control. Los puntos se cuentan desde cero.
@@ -227,15 +228,24 @@ fn runs(s: &[i32]) -> Vec<(usize, usize, i32)> {
     out
 }
 
+/// Dos datos o más, todos finitos.
+fn check_series(y: &[f64], section: &'static str) -> Result<(), NormError> {
+    if y.len() < 2 {
+        return Err(N.at(section).error(Reason::at_least(y.len(), 2)));
+    }
+    if !finite(y) {
+        return Err(N.at(section).error(Reason::Invalid));
+    }
+    Ok(())
+}
+
 /// Límites con la desviación estándar de los datos, con n en el denominador (A.1 y A.2), a tres
 /// desviaciones de la media (§4.4.5). Pide al menos dos datos.
-pub fn control_limits(y: &[f64]) -> Option<Limits> {
-    if y.len() < 2 || !finite(y) {
-        return None;
-    }
+pub fn control_limits(y: &[f64]) -> Result<Limits, NormError> {
+    check_series(y, "§4.4.5")?;
     let m = mean(y);
     let sigma = (y.iter().map(|v| (v - m).powi(2)).sum::<f64>() / y.len() as f64).sqrt();
-    Some(Limits {
+    Ok(Limits {
         mean: m,
         sigma,
         range: None,
@@ -251,20 +261,20 @@ fn mean_range(mf: &[f64]) -> f64 {
 }
 
 /// Media, rango promedio y desviación estimada sin redondear, para mostrarlos junto a los de
-/// [`moving_range_limits`]. `None` en los mismos casos.
-pub fn moving_range_unrounded(mf: &[f64]) -> Option<(f64, f64, f64)> {
+/// [`moving_range_limits`]. Error en los mismos casos.
+pub fn moving_range_unrounded(mf: &[f64]) -> Result<(f64, f64, f64), NormError> {
     moving_range_limits(mf)?;
     let range = mean_range(mf);
-    Some((mean(mf), range, range / D2))
+    Ok((mean(mf), range, range / D2))
 }
 
 /// Límites de factores de medidor: con los rangos entre contiguos si hay menos de 24, y con la
 /// desviación estándar de los datos si hay 24 o más (A.1.2.1 y §4.6.3).
-pub fn meter_factor_limits(mf: &[f64]) -> Option<Limits> {
+pub fn meter_factor_limits(mf: &[f64]) -> Result<Limits, NormError> {
     if mf.len() < PRACTICAL_POINTS {
         moving_range_limits(mf)
     } else if mf.iter().any(|x| *x <= 0.0) {
-        None
+        Err(N.at("§4.6.3").error(Reason::Invalid))
     } else {
         control_limits(mf)
     }
@@ -275,9 +285,10 @@ pub fn meter_factor_limits(mf: &[f64]) -> Option<Limits> {
 /// antes de seguir. Si ese redondeo deja en cero un rango que no lo es, los límites quedarían
 /// pegados a la media y darían una falsa alarma: ahí la cadena sigue sin redondear (criterio
 /// nuestro). Pide al menos dos factores.
-pub fn moving_range_limits(mf: &[f64]) -> Option<Limits> {
-    if mf.len() < 2 || !finite(mf) || mf.iter().any(|x| *x <= 0.0) {
-        return None;
+pub fn moving_range_limits(mf: &[f64]) -> Result<Limits, NormError> {
+    check_series(mf, "§4.6.4")?;
+    if mf.iter().any(|x| *x <= 0.0) {
+        return Err(N.at("§4.6.4").error(Reason::Invalid));
     }
     let (raw_mean, raw_range) = (mean(mf), mean_range(mf));
     let tiny = raw_range > 1e-12 && N.round(raw_range, 1e-5) == 0.0;
@@ -285,7 +296,7 @@ pub fn moving_range_limits(mf: &[f64]) -> Option<Limits> {
     let m = r5(raw_mean);
     let range = r5(raw_range);
     let sigma = r5(range / D2);
-    Some(Limits {
+    Ok(Limits {
         mean: m,
         sigma,
         range: Some(range),
@@ -320,12 +331,11 @@ impl Line {
     }
 }
 
-/// Recta de mínimos cuadrados. `None` con menos de dos puntos o si todas las X son iguales.
-pub fn least_squares(points: &[(f64, f64)]) -> Option<Line> {
+/// Recta de mínimos cuadrados. Error con menos de dos puntos o si todas las X son iguales.
+pub fn least_squares(points: &[(f64, f64)]) -> Result<Line, NormError> {
     let (x, y): (Vec<f64>, Vec<f64>) = points.iter().copied().unzip();
-    if x.len() < 2 || !finite(&x) || !finite(&y) {
-        return None;
-    }
+    check_series(&x, "§A.2")?;
+    check_series(&y, "§A.2")?;
     let (mean_x, mean_y) = (mean(&x), mean(&y));
     let (mut sxx, mut syy, mut sxy) = (0.0, 0.0, 0.0);
     for (a, b) in points {
@@ -336,14 +346,14 @@ pub fn least_squares(points: &[(f64, f64)]) -> Option<Line> {
     }
     let same = |v: &[f64]| v.iter().all(|a| *a == v[0]);
     if same(&x) || sxx <= 0.0 {
-        return None;
+        return Err(N.at("§A.2").error(Reason::Invalid));
     }
     let flat = same(&y) || syy <= 0.0;
     let slope = if flat { 0.0 } else { sxy / sxx };
     let intercept = mean_y - slope * mean_x;
     // Un corte que es solo el error de representación de la resta es cero.
     let noise = 1e-12 * (mean_y.abs() + (slope * mean_x).abs());
-    Some(Line {
+    Ok(Line {
         mean_x,
         mean_y,
         slope,

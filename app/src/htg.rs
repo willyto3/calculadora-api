@@ -5,11 +5,12 @@ use crate::form::Screen;
 use crate::i18n::{Lang, n};
 use crate::modules::{
     Block, Field, ModForm, Problem, Spec, T3, block, fx, localize_cite, need, need_nonneg,
-    need_pos, num, opt_pos, pick, row, step,
+    need_pos, norm_problem, num, opt_pos, pick, row, step,
 };
 use crate::steps::Step;
 use api_core::mpms11_5::round_half_up as r;
 use api_core::mpms16_2 as c;
+use api_core::norm::{NormError, Reason};
 
 const MASS: &[&str] = &["masa"];
 const ACC: &[&str] = &["exactitud"];
@@ -283,10 +284,6 @@ static FIELDS: [Field; 23] = [
     .wide(),
 ];
 
-fn bad(lang: Lang, t: T3) -> Problem {
-    Problem::Bad(pick(lang, &t).to_string())
-}
-
 fn unit(f: &ModForm) -> c::Pressure {
     match f.get("up") {
         "pa" => c::Pressure::Pa,
@@ -344,47 +341,45 @@ fn reading(f: &ModForm) -> Result<c::Reading, Problem> {
 }
 
 /// El mensaje de cada problema.
-fn problem(lang: Lang, e: c::Problem) -> Problem {
-    bad(
-        lang,
-        match e {
-            c::Problem::Data => [
-                "Revisa las presiones y las alturas: P1 debe ser mayor que P2, y ninguna altura puede ser negativa.",
-                "Check the pressures and heights: P1 must be greater than P2, and no height can be negative.",
-                "Confira as pressões e as alturas: P1 deve ser maior que P2, e nenhuma altura pode ser negativa.",
-            ],
-            c::Problem::LightLiquid => [
-                "La densidad del líquido debe ser mayor que la del vapor o el aire: revisa la unidad.",
-                "The liquid density must be greater than that of the vapor or air: check the unit.",
-                "A densidade do líquido deve ser maior que a do vapor ou do ar: confira a unidade.",
-            ],
-            c::Problem::P2Uncovered => [
-                "El líquido no cubre el sensor P2, así que su densidad no vale: escribe la última densidad medida (§5.3).",
-                "The liquid does not cover sensor P2, so its density is not valid: type the last measured density (§5.3).",
-                "O líquido não cobre o sensor P2, então a densidade não vale: digite a última densidade medida (§5.3).",
-            ],
-            c::Problem::Level => [
-                "Con esos datos el nivel no queda entre los sensores P1 y P3: revisa las presiones y la altura Ht.",
-                "With those values the level is not between sensors P1 and P3: check the pressures and the height Ht.",
-                "Com esses dados o nível não fica entre os sensores P1 e P3: confira as pressões e a altura Ht.",
-            ],
-            c::Problem::Volumes => [
-                "Revisa los volúmenes: V debe ser mayor que Yb, y el agua libre no puede pasar de Yb.",
-                "Check the volumes: V must be greater than Yb, and free water cannot exceed Yb.",
-                "Confira os volumes: V deve ser maior que Yb, e a água livre não pode passar de Yb.",
-            ],
-            c::Problem::Roof => [
-                "La masa del techo pasa de la del líquido: revísala.",
-                "The roof mass exceeds that of the liquid: check it.",
-                "A massa do teto passa da do líquido: confira.",
-            ],
-        },
-    )
+fn problem(lang: Lang, e: &NormError) -> Problem {
+    let text: T3 = match e.reason {
+        Reason::LightLiquid => [
+            "La densidad del líquido debe ser mayor que la del vapor o el aire: revisa la unidad.",
+            "The liquid density must be greater than that of the vapor or air: check the unit.",
+            "A densidade do líquido deve ser maior que a do vapor ou do ar: confira a unidade.",
+        ],
+        Reason::P2Uncovered => [
+            "El líquido no cubre el sensor P2, así que su densidad no vale: escribe la última densidad medida (§5.3).",
+            "The liquid does not cover sensor P2, so its density is not valid: type the last measured density (§5.3).",
+            "O líquido não cobre o sensor P2, então a densidade não vale: digite a última densidade medida (§5.3).",
+        ],
+        Reason::Level => [
+            "Con esos datos el nivel no queda entre los sensores P1 y P3: revisa las presiones y la altura Ht.",
+            "With those values the level is not between sensors P1 and P3: check the pressures and the height Ht.",
+            "Com esses dados o nível não fica entre os sensores P1 e P3: confira as pressões e a altura Ht.",
+        ],
+        Reason::Volumes => [
+            "Revisa los volúmenes: V debe ser mayor que Yb, y el agua libre no puede pasar de Yb.",
+            "Check the volumes: V must be greater than Yb, and free water cannot exceed Yb.",
+            "Confira os volumes: V deve ser maior que Yb, e a água livre não pode passar de Yb.",
+        ],
+        Reason::Roof => [
+            "La masa del techo pasa de la del líquido: revísala.",
+            "The roof mass exceeds that of the liquid: check it.",
+            "A massa do teto passa da do líquido: confira.",
+        ],
+        _ => [
+            "Revisa las presiones y las alturas: P1 debe ser mayor que P2, y ninguna altura puede ser negativa.",
+            "Check the pressures and heights: P1 must be greater than P2, and no height can be negative.",
+            "Confira as pressões e as alturas: P1 deve ser maior que P2, e nenhuma altura pode ser negativa.",
+        ],
+    };
+    norm_problem(lang, e, pick(lang, &text))
 }
 
 fn level(f: &ModForm, lang: Lang) -> Result<(c::Reading, c::Level), Problem> {
     let x = reading(f)?;
-    let l = c::level(&x).map_err(|e| problem(lang, e))?;
+    let l = c::level(&x).map_err(|e| problem(lang, &e))?;
     Ok((x, l))
 }
 
@@ -410,13 +405,13 @@ fn mass(f: &ModForm, lang: Lang, x: &c::Reading) -> Result<Option<(c::Tank, c::M
     };
     c::mass(x, &t)
         .map(|m| Some((t, m)))
-        .map_err(|e| problem(lang, e))
+        .map_err(|e| problem(lang, &e))
 }
 
 fn accuracy(f: &ModForm) -> Result<f64, Problem> {
     let (p, a) = (need_nonneg(f, "ep")?, need_nonneg(f, "ea")?);
     let g = opt_nonneg(f, "eg")?.unwrap_or(0.0);
-    c::accuracy(p, g, a).ok_or(Problem::Negative("ep"))
+    c::accuracy(p, g, a).map_err(|_| Problem::Negative("ep"))
 }
 
 /// Avisos sobre datos que calculan pero no parecen medidas: el que manda va primero.

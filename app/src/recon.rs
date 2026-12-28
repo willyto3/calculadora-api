@@ -5,7 +5,7 @@ use crate::form::Screen;
 use crate::i18n::{Lang, n};
 use crate::modules::{
     Block, Field, ModForm, Problem, Spec, T3, block, figures_row, four_figures, fx, lines,
-    localize_cite, need_nonneg, need_pos, num, numbers, pick, plain, row, step,
+    localize_cite, need_nonneg, need_pos, norm_problem, num, numbers, pick, plain, row, step,
 };
 use crate::steps::Step;
 use api_core::mpms11_5::round_half_up as r;
@@ -204,14 +204,18 @@ fn period(f: &ModForm, lang: Lang) -> Result<c::LossGain, Problem> {
         need_pos(f, "r")?;
         c::Basis::Receipts
     };
-    c::loss_gain(p, basis).ok_or_else(|| {
-        bad(
+    c::loss_gain(p, basis).map_err(|e| {
+        norm_problem(
             lang,
-            [
-                "Revisa las cantidades.",
-                "Check the quantities.",
-                "Confira as quantidades.",
-            ],
+            &e,
+            pick(
+                lang,
+                &[
+                    "Revisa las cantidades.",
+                    "Check the quantities.",
+                    "Confira as quantidades.",
+                ],
+            ),
         )
     })
 }
@@ -236,14 +240,18 @@ fn pairs(f: &ModForm, lang: Lang, key: &'static str) -> Result<Vec<(f64, f64)>, 
 }
 
 fn cumulative(f: &ModForm, lang: Lang) -> Result<Vec<c::Cumulative>, Problem> {
-    c::cumulative(&pairs(f, lang, "periodos")?).ok_or_else(|| {
-        bad(
+    c::cumulative(&pairs(f, lang, "periodos")?).map_err(|e| {
+        norm_problem(
             lang,
-            [
-                "La cantidad de cada periodo debe ser mayor que cero.",
-                "The quantity of each period must be greater than zero.",
-                "A quantidade de cada período deve ser maior que zero.",
-            ],
+            &e,
+            pick(
+                lang,
+                &[
+                    "La cantidad de cada periodo debe ser mayor que cero.",
+                    "The quantity of each period must be greater than zero.",
+                    "A quantidade de cada período deve ser maior que zero.",
+                ],
+            ),
         )
     })
 }
@@ -262,26 +270,21 @@ fn limits(f: &ModForm, lang: Lang) -> Result<(c::Limits, Vec<f64>, usize), Probl
     } else {
         c::control_limits(&series)
     }
-    .ok_or_else(|| {
-        if mf {
-            bad(
-                lang,
-                [
-                    "Hacen falta dos factores o más, todos mayores que cero.",
-                    "Two or more factors are needed, all greater than zero.",
-                    "São necessários dois fatores ou mais, todos maiores que zero.",
-                ],
-            )
+    .map_err(|e| {
+        let text = if mf {
+            [
+                "Hacen falta dos factores o más, todos mayores que cero.",
+                "Two or more factors are needed, all greater than zero.",
+                "São necessários dois fatores ou mais, todos maiores que zero.",
+            ]
         } else {
-            bad(
-                lang,
-                [
-                    "Hacen falta dos periodos o más.",
-                    "Two or more periods are needed.",
-                    "São necessários dois períodos ou mais.",
-                ],
-            )
-        }
+            [
+                "Hacen falta dos periodos o más.",
+                "Two or more periods are needed.",
+                "São necessários dois períodos ou mais.",
+            ]
+        };
+        norm_problem(lang, &e, pick(lang, &text))
     })?;
     if !mf {
         series.extend(numbers(f.get("nuevos"))?);
@@ -290,14 +293,18 @@ fn limits(f: &ModForm, lang: Lang) -> Result<(c::Limits, Vec<f64>, usize), Probl
 }
 
 fn line(f: &ModForm, lang: Lang) -> Result<c::Line, Problem> {
-    c::least_squares(&pairs(f, lang, "xy")?).ok_or_else(|| {
-        bad(
+    c::least_squares(&pairs(f, lang, "xy")?).map_err(|e| {
+        norm_problem(
             lang,
-            [
-                "Hacen falta dos puntos o más, con X distintas.",
-                "Two or more points with different X are needed.",
-                "São necessários dois pontos ou mais, com X diferentes.",
-            ],
+            &e,
+            pick(
+                lang,
+                &[
+                    "Hacen falta dos puntos o más, con X distintas.",
+                    "Two or more points with different X are needed.",
+                    "São necessários dois pontos ou mais, com X diferentes.",
+                ],
+            ),
         )
     })
 }
@@ -479,7 +486,7 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
             // Con rangos, la media, el rango y la desviación ya vienen redondeados (Tabla A.2).
             let (mean, range, sigma) = l
                 .range
-                .and_then(|_| c::moving_range_unrounded(&series))
+                .and_then(|_| c::moving_range_unrounded(&series).ok())
                 .unwrap_or((l.mean, 0.0, l.sigma));
             let mut rows = vec![
                 one(&UPPER, l.upper),

@@ -5,12 +5,13 @@ use crate::form::Screen;
 use crate::i18n::Lang;
 use crate::modules::{
     Block, Field, Kind, ModForm, Problem, Spec, block, fx, lines, localize_cite, need_nonneg,
-    need_pos, numbers, opt_pos, pick, plain, row, step,
+    need_pos, norm_problem, numbers, opt_pos, pick, plain, row, step, with_cite,
 };
 use crate::steps::Step;
 use api_core::mpms11_5::round_half_up as r;
 use api_core::mpms17_4 as wedge;
 use api_core::mpms17_9 as vef;
+use api_core::norm::{Norm, NormError, Reason};
 
 const WEDGE: &[&str] = &["cuna"];
 const SIMPLE: &[&str] = &["simple"];
@@ -291,9 +292,9 @@ const LENGTH: [&str; 3] = [
 ];
 
 const NO_LIQUID: [&str; 3] = [
-    "El sondeo ajustado A no es mayor que cero: no hay cuña que medir. Revisa los datos (C.1).",
-    "The adjusted sounding A is not greater than zero: there is no wedge to measure. Check the data (C.1).",
-    "A sondagem ajustada A não é maior que zero: não há cunha para medir. Confira os dados (C.1).",
+    "El sondeo ajustado A no es mayor que cero: no hay cuña que medir. Revisa los datos.",
+    "The adjusted sounding A is not greater than zero: there is no wedge to measure. Check the data.",
+    "A sondagem ajustada A não é maior que zero: não há cunha para medir. Confira os dados.",
 ];
 
 /// Un viaje como se escribió: TCV del buque, de tierra y el OBQ o ROB si va aparte.
@@ -358,25 +359,20 @@ fn wedge_of(f: &ModForm, lang: Lang) -> Result<(wedge::WedgeInput, wedge::Wedge)
         by_head: f.get("proa") == "si",
     };
     let w = wedge::wedge(&i).map_err(|e| {
-        Problem::Bad(
-            pick(
-                lang,
-                match e {
-                    wedge::WedgeError::Data => &[
-                        "El asiento, la eslora y el largo deben ser mayores que cero.",
-                        "Trim, length and tank length must be greater than zero.",
-                        "O trim, o comprimento e o comprimento do tanque devem ser maiores que zero.",
-                    ],
-                    wedge::WedgeError::GaugePoint => &[
-                        "El punto de sondeo (U) queda fuera del tanque: U no puede pasar de L (C.2).",
-                        "The sounding point (U) is outside the tank: U cannot exceed L (C.2).",
-                        "O ponto de sondagem (U) fica fora do tanque: U não pode passar de L (C.2).",
-                    ],
-                    wedge::WedgeError::NoLiquid => &NO_LIQUID,
-                },
-            )
-            .to_string(),
-        )
+        let text: &[&str; 3] = match e.reason {
+            Reason::GaugePoint => &[
+                "El punto de sondeo (U) queda fuera del tanque: U no puede pasar de L.",
+                "The sounding point (U) is outside the tank: U cannot exceed L.",
+                "O ponto de sondagem (U) fica fora do tanque: U não pode passar de L.",
+            ],
+            Reason::NoLiquid => &NO_LIQUID,
+            _ => &[
+                "El asiento, la eslora y el largo deben ser mayores que cero.",
+                "Trim, length and tank length must be greater than zero.",
+                "O trim, o comprimento e o comprimento do tanque devem ser maiores que zero.",
+            ],
+        };
+        norm_problem(lang, &e, pick(lang, text))
     })?;
     Ok((i, w))
 }
@@ -386,53 +382,50 @@ fn simple_of(f: &ModForm, lang: Lang) -> Result<(f64, f64, f64, Option<f64>), Pr
     let fq = need_pos(f, "trim")? / need_pos(f, "lbp")?;
     let a = need_nonneg(f, "a")?;
     if a == 0.0 {
-        return Err(Problem::Bad(pick(lang, &NO_LIQUID).to_string()));
+        // La misma condición de `wedge`, con A ya escrita.
+        let c = Norm::Mpms17_4.at("§C.1");
+        return Err(Problem::Bad(with_cite(lang, c, pick(lang, &NO_LIQUID))));
     }
     Ok((fq, a, need_pos(f, "w")?, opt_pos(f, "lt")?))
 }
 
 /// Mensaje de error de VEF, según el modo: viajes (primario) o relaciones (alterno).
-fn err(lang: Lang, e: vef::VefError, alternate: bool) -> Problem {
-    Problem::Bad(
-        pick(
-            lang,
-            match (e, alternate) {
-                (vef::VefError::Count, false) => &[
-                    "Hacen falta entre 1 y 20 viajes.",
-                    "Between 1 and 20 voyages are needed.",
-                    "São precisas entre 1 e 20 viagens.",
-                ],
-                (vef::VefError::Count, true) => &[
-                    "Hacen falta entre 1 y 20 relaciones buque/tierra.",
-                    "Between 1 and 20 vessel/shore ratios are needed.",
-                    "São precisas entre 1 e 20 relações navio/terra.",
-                ],
-                (vef::VefError::AllGross, _) => &[
-                    "Todos los viajes son de error grueso: relación menor de 0,98000 o mayor de 1,02000 (§3.18). Revisa las unidades.",
-                    "Every voyage is a gross error: ratio below 0.98000 or above 1.02000 (§3.18). Check the units.",
-                    "Todas as viagens são de erro grosseiro: relação menor que 0,98000 ou maior que 1,02000 (§3.18). Confira as unidades.",
-                ],
-                (vef::VefError::Value, false) => &[
-                    "Las cantidades deben ser mayores que cero.",
-                    "Quantities must be greater than zero.",
-                    "As quantidades devem ser maiores que zero.",
-                ],
-                (vef::VefError::Value, true) => &[
-                    "Las relaciones deben ser mayores que cero.",
-                    "Ratios must be greater than zero.",
-                    "As relações devem ser maiores que zero.",
-                ],
-            },
-        )
-        .to_string(),
-    )
+fn err(lang: Lang, e: &NormError, alternate: bool) -> Problem {
+    let text: &[&str; 3] = match (&e.reason, alternate) {
+        (Reason::Count { .. }, false) => &[
+            "Hacen falta entre 1 y 20 viajes.",
+            "Between 1 and 20 voyages are needed.",
+            "São precisas entre 1 e 20 viagens.",
+        ],
+        (Reason::Count { .. }, true) => &[
+            "Hacen falta entre 1 y 20 relaciones buque/tierra.",
+            "Between 1 and 20 vessel/shore ratios are needed.",
+            "São precisas entre 1 e 20 relações navio/terra.",
+        ],
+        (Reason::AllGross, _) => &[
+            "Todos los viajes son de error grueso: relación menor de 0,98000 o mayor de 1,02000 (§3.18). Revisa las unidades.",
+            "Every voyage is a gross error: ratio below 0.98000 or above 1.02000 (§3.18). Check the units.",
+            "Todas as viagens são de erro grosseiro: relação menor que 0,98000 ou maior que 1,02000 (§3.18). Confira as unidades.",
+        ],
+        (_, false) => &[
+            "Las cantidades deben ser mayores que cero.",
+            "Quantities must be greater than zero.",
+            "As quantidades devem ser maiores que zero.",
+        ],
+        (_, true) => &[
+            "Las relaciones deben ser mayores que cero.",
+            "Ratios must be greater than zero.",
+            "As relações devem ser maiores que zero.",
+        ],
+    };
+    norm_problem(lang, e, pick(lang, text))
 }
 
 fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
     match f.get("modo") {
         "alterno" => {
             let x = numbers(f.get("relaciones"))?;
-            let a = vef::alternate(&x).map_err(|e| err(lang, e, true))?;
+            let a = vef::alternate(&x).map_err(|e| err(lang, &e, true))?;
             let mut rows = Vec::new();
             for s in &a.steps {
                 rows.push(plain(
@@ -638,7 +631,7 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
         }
         _ => {
             let (_, v) = voyages(f, lang)?;
-            let p = vef::primary(&v).map_err(|e| err(lang, e, false))?;
+            let p = vef::primary(&v).map_err(|e| err(lang, &e, false))?;
             let q = p.qualifies.iter().filter(|x| **x).count();
             let mut b = block(
                 lang,

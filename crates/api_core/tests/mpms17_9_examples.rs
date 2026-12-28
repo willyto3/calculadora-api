@@ -1,6 +1,7 @@
 //! Ejemplos de API MPMS 17.9 (2019): Anexo A (método primario), Anexo F (alterno) y Anexo B.
 
 use api_core::mpms17_9::*;
+use api_core::norm::Reason;
 
 #[test]
 fn annex_a_primary() {
@@ -39,8 +40,11 @@ fn annex_b_terminal_by_difference() {
 
 #[test]
 fn limits() {
-    assert_eq!(primary(&[]), Err(VefError::Count));
-    assert_eq!(alternate(&[1.0, 0.0, 1.0]), Err(VefError::Value));
+    assert_eq!(primary(&[]).unwrap_err().reason, Reason::between(0, 1, 20));
+    assert_eq!(
+        alternate(&[1.0, 0.0, 1.0]).unwrap_err().reason,
+        Reason::Invalid
+    );
 }
 
 /// Los 15 viajes no rechazados del Anexo A.
@@ -97,7 +101,10 @@ fn gross_error_limits() {
     ]))
     .unwrap();
     assert_eq!(p.rejected, vec![false, false, true, true]);
-    assert_eq!(primary(&voyages(&[(90.0, 100.0)])), Err(VefError::AllGross));
+    assert_eq!(
+        primary(&voyages(&[(90.0, 100.0)])).unwrap_err().reason,
+        Reason::AllGross
+    );
     // El alterno no los excluye (F.4).
     let a = alternate(&[1.025, 1.01, 1.0, 0.99, 0.975]).unwrap();
     assert_eq!((a.kept.len(), a.vef), (5, Some(1.0)));

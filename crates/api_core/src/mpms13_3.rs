@@ -7,7 +7,7 @@
 //! (Ec. 7, 7a y 7b). La expandida es U = k · u, con k = 2 (cerca del 95 %, §5.9). Todas las u
 //! y c van relativas o todas absolutas (§4.17.1, nota 1).
 
-use crate::norm::{Cite, Cited, Norm};
+use crate::norm::{Cite, Cited, Norm, NormError, Reason};
 
 const N: Norm = Norm::Mpms13_3;
 
@@ -47,15 +47,15 @@ impl Cited for TypeA {
     }
 }
 
-pub fn type_a(values: &[f64]) -> Option<TypeA> {
+pub fn type_a(values: &[f64]) -> Result<TypeA, NormError> {
     let n = values.len();
     if n < 2 {
-        return None;
+        return Err(N.at("§5.5.5, Ec. 4").error(Reason::at_least(n, 2)));
     }
     let mean = values.iter().sum::<f64>() / n as f64;
     let s = (values.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n as f64 - 1.0)).sqrt();
     let u = s / (n as f64).sqrt();
-    Some(TypeA {
+    Ok(TypeA {
         mean,
         s,
         u,
@@ -64,9 +64,11 @@ pub fn type_a(values: &[f64]) -> Option<TypeA> {
 }
 
 /// Con el rango w de n valores (Anexo E): s = w / D(n) y u = s / √n.
-pub fn from_range(w: f64, n: usize) -> Option<(f64, f64)> {
-    let s = w / d_n(n)?;
-    Some((s, s / (n as f64).sqrt()))
+pub fn from_range(w: f64, n: usize) -> Result<(f64, f64), NormError> {
+    let cite = N.at("§5.5.5.2.2 y Anexo E");
+    let d = d_n(n).ok_or_else(|| cite.error(Reason::between(n, 2, 25)))?;
+    let s = w / d;
+    Ok((s, s / (n as f64).sqrt()))
 }
 
 /// Una componente: coeficiente de sensibilidad c e incertidumbre estándar u.

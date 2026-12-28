@@ -8,7 +8,7 @@
 //! Con el buque apopado al revés (por la proa), U se cambia por L − U. Todas las longitudes en la
 //! misma unidad; se calcula en cadena y solo se redondea el resultado (§7).
 
-use crate::norm::{Cite, Cited, Norm};
+use crate::norm::{Cite, Cited, Norm, NormError, Reason};
 
 const N: Norm = Norm::Mpms17_4;
 
@@ -29,17 +29,6 @@ pub struct WedgeInput {
     pub table_volume: Option<f64>,
     /// Buque apopado por la proa («reverse wedge»).
     pub by_head: bool,
-}
-
-/// Por qué no hay cuña que calcular.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WedgeError {
-    /// El asiento, la eslora o el largo del tanque no son positivos.
-    Data,
-    /// El punto de sondeo queda fuera del tanque: U mayor que L, por la popa o por la proa.
-    GaugePoint,
-    /// El sondeo ajustado A no es positivo: no hay líquido contra el mamparo (C.1 a).
-    NoLiquid,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -66,19 +55,21 @@ pub fn is_wedge(a: f64, f: f64, l: f64) -> bool {
     a / f <= l
 }
 
-/// Pasos 1 a 4 del Anexo C.
-pub fn wedge(i: &WedgeInput) -> Result<Wedge, WedgeError> {
+/// Pasos 1 a 4 del Anexo C. No hay cuña que calcular si el punto de sondeo queda fuera del tanque
+/// (U mayor que L, por la popa o por la proa) o si el sondeo ajustado A no es positivo: entonces no
+/// hay líquido contra el mamparo (C.1 a).
+pub fn wedge(i: &WedgeInput) -> Result<Wedge, NormError> {
     if !(i.trim > 0.0 && i.lbp > 0.0 && i.l > 0.0) {
-        return Err(WedgeError::Data);
+        return Err(N.at("§C.2").error(Reason::Invalid));
     }
     if !(0.0..=i.l).contains(&i.u) {
-        return Err(WedgeError::GaugePoint);
+        return Err(N.at("§C.2.1").error(Reason::GaugePoint));
     }
     let f = i.trim / i.lbp;
     let u = if i.by_head { i.l - i.u } else { i.u };
     let a = adjusted_sounding(u, i.d, f, i.s);
     if a.is_nan() || a <= 0.0 {
-        return Err(WedgeError::NoLiquid);
+        return Err(N.at("§C.1").error(Reason::NoLiquid));
     }
     let length = a / f;
     let is_wedge = is_wedge(a, f, i.l);
