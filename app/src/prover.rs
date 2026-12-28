@@ -279,7 +279,20 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
         ));
     }
     let tp = need(f, "tp")?;
-    let full = complete_fills(&fills, tp).ok_or(Problem::Missing("tp"))?;
+    // Con las formas de los renglones ya revisadas, lo que queda es agua que no es líquida.
+    let full = complete_fills(&fills, tp).ok_or_else(|| {
+        Problem::Bad(
+            pick(
+                lang,
+                &[
+                    "Para calcular el CTDW, las temperaturas del agua van de 32 a 212 °F (0 a 100 °C): revisa Tp y Ttm (MPMS 11.4.1 §5).",
+                    "To calculate the CTDW, water temperatures go from 32 to 212 °F (0 to 100 °C): check Tp and Ttm (MPMS 11.4.1 §5).",
+                    "Para calcular o CTDW, as temperaturas da água vão de 32 a 212 °F (0 a 100 °C): confira Tp e Ttm (MPMS 11.4.1 §5).",
+                ],
+            )
+            .to_string(),
+        )
+    })?;
     let computed = full.iter().any(|(_, c)| c.is_some());
     let fills: Vec<Vec<f64>> = full.iter().map(|(l, _)| l.to_vec()).collect();
     let gcm = need(f, "gcm")? * 1e-6;
@@ -899,6 +912,9 @@ mod tests {
                 .iter()
                 .any(|n| n.contains("1 a 40 °C"))
         );
+        // Fuera de 0 a 100 °C (300 °F) no hay CTDW: se dice por qué.
+        let (f, _) = SPEC.parse_query(&without.replace("tp=86", "tp=300"));
+        assert!(matches!(compute(&f, Lang::Es), Err(Problem::Bad(t)) if t.contains("32 a 212 °F")));
         // Con el CTDW escrito, nada cambia: ni nota ni paso de CTDW.
         let (f, _) = SPEC.parse_query(EJ1);
         assert!(compute(&f, Lang::Es).unwrap()[0].notes.is_empty());

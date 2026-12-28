@@ -2408,6 +2408,7 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
                             Err(fluids::FluidsProblem::BadValues) => rsx! { p { class: "error", "{c.bad_values}" } },
                             Err(fluids::FluidsProblem::Invalid) => rsx! { p { class: "error", "{c.invalid}" } },
                             Err(fluids::FluidsProblem::Pressure) => rsx! { p { class: "error", "{c.too_much_pressure}" } },
+                            Err(fluids::FluidsProblem::WaterPressure) => rsx! { p { class: "error", "{c.water_pressure}" } },
                             Err(fluids::FluidsProblem::WaterTemperature) => rsx! { p { class: "error", "{c.water_temp}" } },
                         }
                     }
