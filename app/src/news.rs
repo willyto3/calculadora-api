@@ -30,6 +30,16 @@ pub const SHOWN: usize = 5;
 
 pub const ITEMS: &[Item] = &[
     Item {
+        version: "0.11.1",
+        place: Where::Web,
+        screen: Some(Screen::Vcf),
+        text: [
+            "En Volumen (VCF), una tabla corta con tu temperatura y tu densidad en el centro y sus vecinas alrededor: se ve cuánto cambia el factor si la lectura varía un poco.",
+            "In Volume (VCF), a short table with your temperature and density in the center and their neighbors around: see how much the factor changes if the reading varies a little.",
+            "Em Volume (VCF), uma tabela curta com a sua temperatura e a sua densidade no centro e as vizinhas ao redor: dá para ver quanto o fator muda se a leitura variar um pouco.",
+        ],
+    },
+    Item {
         version: "0.11.0",
         place: Where::Web,
         screen: Some(Screen::Evap),

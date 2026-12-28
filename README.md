@@ -358,6 +358,14 @@ columnas en Excel, con la versión de la app, la norma y los datos; Gravedad API
 tiene. `?pasos=1` abre los pasos de entrada. Pruebas: los intermedios de todos los ejemplos de
 §11.1.6.1 y §11.1.7.1, y los de §11.1.7.2 ej. 2 en Densidad en línea.
 
+**Tabla corta** (VCF, solo en la web). Un bloque plegado da el CTPL en la temperatura y la densidad
+escritas y en sus vecinas: 5 temperaturas por 3 densidades, con la presión, el grupo y la base de la
+pantalla. El paso normal es de 1 °F o 0,5 °C y de 1 °API, 0,001 de densidad relativa o 1 kg/m³; el
+fino, diez veces menor, es el de las tablas de MPMS 11.1 §11.1.8. Cada celda se calcula al momento
+(§11.1.6.1 o §11.1.7.1) y la que queda fuera del rango sale con «—», sin extrapolar. `?tabla=1` la
+abre de entrada. Pruebas: tres celdas de cada tabla de muestra de §11.1.8 (6, 24, 54 y 60, letras A,
+B y D).
+
 **Volumen** (opcional, en cualquier unidad). En VCF (`v`), el volumen medido a t y P se lleva a la
 base (paso 9 de §11.1.6.1 y §11.1.7.1); la pantalla da también la densidad a t y P en kg/m³ y °API.
 En Densidad en línea (`v`, y `ven` = `densidad` o `medidor` para decir dónde se midió), el volumen
