@@ -7,6 +7,7 @@
 use crate::conv::Row;
 use crate::form::{build_query, group_from_key, parse_num, url_decode};
 use crate::i18n::{self, Lang, n};
+use crate::modules::{odd, odd_ambient, odd_liquid};
 use crate::steps::Step;
 use api_core::calculator::BaseKind;
 use api_core::mpms11_1::Group;
@@ -100,6 +101,8 @@ pub enum TankProblem {
     Invalid(api_core::OutOfRange),
     /// Agua libre mayor que el TOV, valores negativos o S&W de 100 % o más.
     BadVolumes,
+    /// El coeficiente propio de la pared no es mayor que cero.
+    BadAlpha,
     /// La corrección del techo (o el FRA) deja el GOV negativo: el techo no flota.
     NegativeGov,
 }
@@ -301,7 +304,11 @@ impl TankForm {
             };
             let reference = num(&self.tref, "tref", false)?.unwrap_or(base.default_shell_ref());
             let custom = if self.material == "otro" {
-                num(&self.alpha, "alpha", true)?.map(|a| a * 1e-6)
+                let a = num(&self.alpha, "alpha", true)?;
+                if a.is_some_and(|a| a <= 0.0) {
+                    return Err(TankProblem::BadAlpha);
+                }
+                a.map(|a| a * 1e-6)
             } else {
                 None
             };
@@ -400,6 +407,51 @@ pub fn factor_rows(lang: Lang, f: &TankForm, r: &TankResult) -> Vec<Row> {
     rows.push(fixed(lang, &label, r.ctpl, 5, r.vcf.ctpl, 7));
     rows.push(fixed(lang, "CSW", r.csw, 5, r.csw_raw, 7));
     rows
+}
+
+/// Avisos de la pared: material fuera de las temperaturas de su coeficiente (Tabla D.1, nota a),
+/// coeficiente propio lejos de los de la tabla y temperaturas que no pueden ser.
+pub fn shell_notes(lang: Lang, f: &TankForm, r: &TankResult) -> Vec<String> {
+    let mut out = Vec::new();
+    let Some(tsh) = r.shell_t else {
+        return out;
+    };
+    let c = texts(lang);
+    let us = f.base() == TankBase::F60;
+    let tu = temp_unit(f.base());
+    let to_f = |t: f64| if us { t } else { t * 1.8 + 32.0 };
+    // En °C, 0, 20 y 100: los mismos límites.
+    let limits = match f.material.as_str() {
+        "inox304" | "inox316" => Some(if us { (32.0, 212.0) } else { (0.0, 100.0) }),
+        "monel" => Some(if us { (68.0, 212.0) } else { (20.0, 100.0) }),
+        _ => None,
+    };
+    if let Some((lo, hi)) = limits
+        && !(lo..=hi).contains(&tsh)
+    {
+        out.push(match lang {
+            Lang::Es => format!("El coeficiente de ese material vale de {lo} a {hi} {tu} y la pared sale a {tsh} {tu} (Tabla D.1)."),
+            Lang::En => format!("That material's coefficient holds from {lo} to {hi} {tu} and the shell comes out at {tsh} {tu} (Table D.1)."),
+            Lang::Pt => format!("O coeficiente desse material vale de {lo} a {hi} {tu} e o costado sai a {tsh} {tu} (Tabela D.1)."),
+        });
+    }
+    // Entre 5 y 25 ×10⁻⁶ caben los metales de un tanque en las dos unidades: criterio nuestro.
+    if f.material == "otro" && parse_num(&f.alpha).is_some_and(|a| !(5.0..=25.0).contains(&a)) {
+        let range = n(lang, if us { "6.2 – 9.61" } else { "11.2 – 17.3" });
+        out.push(match lang {
+            Lang::Es => format!("Revisa el coeficiente: se escribe en millonésimas, y los de la Tabla D.1 van de {range} por {tu}."),
+            Lang::En => format!("Check the coefficient: it is typed in millionths, and those of Table D.1 run from {range} per {tu}."),
+            Lang::Pt => format!("Confira o coeficiente: escreve-se em milionésimos, e os da Tabela D.1 vão de {range} por {tu}."),
+        });
+    }
+    let typed = |s: &str| parse_num(s).map(to_f);
+    if !f.is_insulated() && typed(&f.ta).is_some_and(odd_ambient) {
+        out.push(odd(lang, c.ta));
+    }
+    if typed(&f.tref).is_some_and(odd_liquid) {
+        out.push(odd(lang, c.tref));
+    }
+    out
 }
 
 /// Volúmenes de la cadena, redondeados con la Tabla 1 (bbl .xx, m³ .xxx).
@@ -910,6 +962,7 @@ pub struct TankTexts {
     pub missing: &'static str,
     pub bad_volumes: &'static str,
     pub negative_gov: &'static str,
+    pub bad_alpha: &'static str,
     pub invalid: &'static str,
     pub steps_meta: &'static str,
     pub st_tsh: &'static str,
@@ -975,7 +1028,7 @@ static ES: TankTexts = TankTexts {
     api_ref_short: "°API de referencia",
     bbl_api: "Barriles por cada 1,0 °API",
     bbl_api_short: "bbl por °API",
-    ref_hint: "La tabla de aforo descontó el techo con una °API observada de referencia: por cada °API por encima se restan esos barriles y por cada °API por debajo se suman (Anexo C.1). La °API observada sale de la densidad a la temperatura del tanque, a 0,1. Solo con base 60 °F.",
+    ref_hint: "La tabla de aforo descontó el techo con una °API observada de referencia: por cada °API por encima se restan esos barriles y por cada °API por debajo se suman (Anexo C.1). La °API observada sale de la densidad a la temperatura del tanque, a 0,1. Solo con base 60 °F. Con el nivel en la zona crítica del techo no sirve para custodia (§9.2.4, nota 1).",
     rho_t_short: "ρ a TL",
     st_trim: "TOV más la corrección por trimado o escora",
     st_api_obs: "°API observada a la temperatura del tanque, a 0,1",
@@ -1015,7 +1068,7 @@ static ES: TankTexts = TankTexts {
     roof_fra: "Ajuste (FRA)",
     roof_frc: "Corrección (FRC)",
     fra: "Ajuste del techo, con su signo",
-    fra_hint: "Cuando la tabla de aforo ya descuenta el techo: el ajuste que da la tabla para la densidad del líquido a la temperatura del tanque (§9.2.4 a).",
+    fra_hint: "Cuando la tabla de aforo ya descuenta el techo: el ajuste que da la tabla para la densidad del líquido a la temperatura del tanque (§9.2.4 a). Con el nivel en la zona crítica del techo no sirve para custodia (§9.2.4, nota 1).",
     roof_weight: "Peso del techo",
     roof_weight_short: "Peso del techo",
     frc_hint: "Cuando la tabla de aforo no descuenta el techo, se resta el volumen que desplaza el techo, con la densidad en aire y el CTPL (§9.2.4 b). No sirve con el nivel dentro de la zona crítica del techo.",
@@ -1040,6 +1093,7 @@ static ES: TankTexts = TankTexts {
     missing: "Falta",
     bad_volumes: "Revisa los volúmenes: el agua libre no puede pasar el TOV, nada puede ser negativo y el S&W va de 0 a menos de 100 %.",
     negative_gov: "Con esa corrección del techo el GOV sale negativo: el techo no está flotando. Por debajo de la zona crítica la corrección no aplica (MPMS 12.1.1).",
+    bad_alpha: "El coeficiente lineal de la pared debe ser mayor que cero.",
     invalid: "La norma no define ese caso: revisa la densidad del grupo y la temperatura (MPMS 11.1 §11.1.2.3).",
     steps_meta: "Del TOV al peso o la masa neta",
     st_tsh: "Temperatura de la pared",
@@ -1080,7 +1134,7 @@ static EN: TankTexts = TankTexts {
     api_ref_short: "Reference API",
     bbl_api: "Barrels per 1.0 °API",
     bbl_api_short: "bbl per °API",
-    ref_hint: "The gauge table deducted the roof at a reference observed API gravity: for each °API above it those barrels are subtracted, and for each °API below they are added (Annex C.1). The observed API comes from the density at tank temperature, to 0.1. 60 °F base only.",
+    ref_hint: "The gauge table deducted the roof at a reference observed API gravity: for each °API above it those barrels are subtracted, and for each °API below they are added (Annex C.1). The observed API comes from the density at tank temperature, to 0.1. 60 °F base only. With the level in the roof's critical zone it is not for custody transfer (§9.2.4, note 1).",
     rho_t_short: "ρ at TL",
     st_trim: "TOV plus the trim or list correction",
     st_api_obs: "Observed API gravity at tank temperature, to 0.1",
@@ -1120,7 +1174,7 @@ static EN: TankTexts = TankTexts {
     roof_fra: "Adjustment (FRA)",
     roof_frc: "Correction (FRC)",
     fra: "Roof adjustment, with its sign",
-    fra_hint: "When the gauge table already deducts the roof: the adjustment the table gives for the liquid density at tank temperature (§9.2.4 a).",
+    fra_hint: "When the gauge table already deducts the roof: the adjustment the table gives for the liquid density at tank temperature (§9.2.4 a). With the level in the roof's critical zone it is not for custody transfer (§9.2.4, note 1).",
     roof_weight: "Roof weight",
     roof_weight_short: "Roof weight",
     frc_hint: "When the gauge table does not deduct the roof, the volume displaced by the roof is deducted, using the density in air and the CTPL (§9.2.4 b). Not valid with the level inside the roof's critical zone.",
@@ -1145,6 +1199,7 @@ static EN: TankTexts = TankTexts {
     missing: "Missing",
     bad_volumes: "Check the volumes: free water cannot exceed the TOV, nothing can be negative and S&W goes from 0 to under 100 %.",
     negative_gov: "With that roof correction the GOV is negative: the roof is not floating. Below the critical zone the correction does not apply (MPMS 12.1.1).",
+    bad_alpha: "The shell's linear coefficient must be greater than zero.",
     invalid: "The standard does not define that case: check the group's density and the temperature (MPMS 11.1 §11.1.2.3).",
     steps_meta: "From TOV to net weight or mass",
     st_tsh: "Shell temperature",
@@ -1185,7 +1240,7 @@ static PT: TankTexts = TankTexts {
     api_ref_short: "°API de referência",
     bbl_api: "Barris por cada 1,0 °API",
     bbl_api_short: "bbl por °API",
-    ref_hint: "A tabela de arqueação descontou o teto com uma °API observada de referência: para cada °API acima subtraem-se esses barris e para cada °API abaixo somam-se (Anexo C.1). A °API observada sai da densidade à temperatura do tanque, com 0,1. Só com base 60 °F.",
+    ref_hint: "A tabela de arqueação descontou o teto com uma °API observada de referência: para cada °API acima subtraem-se esses barris e para cada °API abaixo somam-se (Anexo C.1). A °API observada sai da densidade à temperatura do tanque, com 0,1. Só com base 60 °F. Com o nível na zona crítica do teto não serve para custódia (§9.2.4, nota 1).",
     rho_t_short: "ρ a TL",
     st_trim: "TOV mais a correção de trim ou banda",
     st_api_obs: "°API observada à temperatura do tanque, com 0,1",
@@ -1225,7 +1280,7 @@ static PT: TankTexts = TankTexts {
     roof_fra: "Ajuste (FRA)",
     roof_frc: "Correção (FRC)",
     fra: "Ajuste do teto, com seu sinal",
-    fra_hint: "Quando a tabela de arqueação já desconta o teto: o ajuste que a tabela dá para a densidade do líquido à temperatura do tanque (§9.2.4 a).",
+    fra_hint: "Quando a tabela de arqueação já desconta o teto: o ajuste que a tabela dá para a densidade do líquido à temperatura do tanque (§9.2.4 a). Com o nível na zona crítica do teto não serve para custódia (§9.2.4, nota 1).",
     roof_weight: "Peso do teto",
     roof_weight_short: "Peso do teto",
     frc_hint: "Quando a tabela de arqueação não desconta o teto, subtrai-se o volume deslocado pelo teto, com a densidade no ar e o CTPL (§9.2.4 b). Não vale com o nível dentro da zona crítica do teto.",
@@ -1250,6 +1305,7 @@ static PT: TankTexts = TankTexts {
     missing: "Falta",
     bad_volumes: "Revise os volumes: a água livre não pode passar o TOV, nada pode ser negativo e o S&W vai de 0 a menos de 100 %.",
     negative_gov: "Com essa correção do teto o GOV fica negativo: o teto não está flutuando. Abaixo da zona crítica a correção não se aplica (MPMS 12.1.1).",
+    bad_alpha: "O coeficiente linear do costado deve ser maior que zero.",
     invalid: "A norma não define esse caso: revise a densidade do grupo e a temperatura (MPMS 11.1 §11.1.2.3).",
     steps_meta: "Do TOV ao peso ou à massa líquida",
     st_tsh: "Temperatura do costado",
@@ -1603,5 +1659,33 @@ mod tests {
         assert_eq!(factor_rows(Lang::Es, &f, &r)[0].unit, "CTPL (tabla 60B)");
         let (_, p) = tank_from_query("?base=10C&ud=x&tov=abc&techo=si");
         assert_eq!(p, vec!["base", "ud", "tov", "techo"]);
+    }
+
+    /// Materiales fuera de su rango (Tabla D.1, nota a), coeficiente en la escala equivocada y
+    /// temperaturas imposibles: calculan, pero avisan.
+    #[test]
+    fn shell_warnings() {
+        let notes = |q: &str| {
+            let (f, p) = tank_from_query(&format!("?tov=100000&d=33.7&{q}"));
+            assert!(p.is_empty(), "{p:?}");
+            shell_notes(Lang::Es, &f, &f.compute().unwrap())
+        };
+        assert!(notes("tl=88.3&ta=71").is_empty());
+        assert!(notes("tl=250&ta=70").is_empty());
+        let hot = notes("tl=250&ta=70&mat=inox304");
+        assert_eq!(hot.len(), 1);
+        assert!(hot[0].contains("32 a 212 °F") && hot[0].contains("228 °F"));
+        assert!(notes("tl=212&aislado=si&mat=inox316").is_empty());
+        assert_eq!(notes("tl=60&ta=60&mat=monel").len(), 1);
+        assert_eq!(notes("tl=88&ta=71&mat=otro&alfa=0.0000062").len(), 1);
+        assert!(notes("tl=88&ta=71&mat=otro&alfa=6.2").is_empty());
+        assert_eq!(notes("tl=88&ta=5000"), [odd(Lang::Es, ES.ta)]);
+        assert_eq!(notes("tl=88&ta=71&tref=6000").len(), 1);
+        let (f, _) = tank_from_query("?tov=100&d=33.7&tl=88&ta=71&mat=otro&alfa=-6.2");
+        assert_eq!(f.compute(), Err(TankProblem::BadAlpha));
+        // En °C los límites son 0 y 100.
+        let (f, _) = tank_from_query("?base=15C&tov=1000&d=856&tl=120&aislado=si&mat=inox304");
+        let t = shell_notes(Lang::En, &f, &f.compute().unwrap());
+        assert!(t[0].contains("0 to 100 °C"));
     }
 }
