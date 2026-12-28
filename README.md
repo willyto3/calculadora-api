@@ -5,7 +5,8 @@ densidad a la base, factor de corrección de volumen (VCF), densidad en línea, 
 tanques, agua y etanol, medidor, probador, estadística de medición, medición marina, aforo de
 tanques, conciliación, masa por presión hidrostática,
 carga de crudo a camión y pérdidas por evaporación (quince calculadoras en la web; en Android están activas Gravedad API y VCF). Para trabajar en el repo, empieza por la
-[guía del repo](./GUIA-DEL-REPO.md). Todo en Rust: un núcleo de cálculo sin interfaz (`api_core`) y una app
+[guía del repo](./GUIA-DEL-REPO.md); para aprender a usarla, por la
+[guía de estudio](./docs/guia-de-estudio/README.md), con un ejemplo explicado por calculadora. Todo en Rust: un núcleo de cálculo sin interfaz (`api_core`) y una app
 en [Dioxus 0.7](https://dioxuslabs.com) que compila para **web (WASM)** y **Android**.
 
 ## Qué calcula y con qué normas
