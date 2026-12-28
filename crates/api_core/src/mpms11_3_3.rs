@@ -11,14 +11,14 @@
 //! - CTPL = CTL × CPL.
 //!
 //! Redondeo (§5): la cadena va sin redondear y el CTPL se redondea a 5 decimales (VCF en la
-//! Tabla 1 y §11.1.5.4 de MPMS 11.1). Los volúmenes y densidades se reportan con los
+//! Tabla 1), en un solo paso y con la mitad hacia arriba (§5.2). Los volúmenes y densidades se reportan con los
 //! decimales de la Tabla 1, que decide la interfaz según la unidad.
 
 use crate::calculator::TempUnit;
 use crate::mpms11_1::{self as m, Group, OutOfRange, PressureUnit, RangeError, Result};
 use crate::norm::Norm;
 
-/// Redondeo con la regla anotada para esta norma en [`Norm::rounding`] (la de 11.1).
+/// Redondeo con la regla anotada para esta norma en [`Norm::rounding`] (§5.2: la mitad sube).
 fn round_norm(x: f64, inc: f64) -> f64 {
     Norm::Mpms11_3_3.round(x, inc)
 }

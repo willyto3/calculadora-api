@@ -8,9 +8,11 @@
 //! Las masas pueden ser en vacío (masa verdadera, la que recomienda la norma) o en aire
 //! (peso de báscula). Los volúmenes en barriles y galones son a 60 °F y usan la densidad a
 //! 60 °F (11.5.1 y 11.5.2); los metros cúbicos y litros son a 15 °C y usan la densidad a
-//! 15 °C (11.5.3). En vacío los dos caminos dan la misma masa; en aire difieren muy poco, del
-//! orden de una parte por millón, porque cada parte de la norma corrige el empuje del aire con su
-//! propia densidad.
+//! 15 °C (11.5.3). En vacío los dos caminos dan la misma masa. En aire depende de la densidad de
+//! partida: desde °API o DR, 11.5.1 y 11.5.2 (Ec. 31 y 33) corrigen el empuje del aire a 60 °F y
+//! llevan el resultado a 15 °C con el VCF, así que un volumen a 60 °F y su equivalente a 15 °C
+//! pesan lo mismo; desde kg/m³ a 15 °C, 11.5.3 corrige con la densidad de cada base y difieren
+//! muy poco, del orden de una parte por millón.
 //!
 //! El cálculo va sin redondear, como pide §5.2; solo el VCF sale redondeado a 5 decimales,
 //! como lo da MPMS 11.1. [`round_half_up`] redondea al reportar (tabla 1 de la norma).
@@ -28,6 +30,13 @@ pub const LB_KG: f64 = 0.45359237;
 pub const ST_KG: f64 = 2000.0 * LB_KG;
 pub const LT_KG: f64 = 2240.0 * LB_KG;
 pub const MT_KG: f64 = 1000.0;
+/// Constantes de 10 cifras de 11.5.1 (Ec. 4, 12, 20 y 26): de g/mL a lb/gal y a toneladas
+/// cortas, largas y métricas por barril. §5.1 las redondea a 10 cifras, y con ellas salen los
+/// factores impresos hasta la última; con las unidades exactas algunos cambian en ella.
+const F_LB_GAL: f64 = 8.345404452;
+const F_ST_BBL: f64 = 0.1752534935;
+const F_LT_BBL: f64 = 0.1564763335;
+const F_MT_BBL: f64 = 0.1589872949;
 /// Densidad en aire = `AIR_A`·densidad en vacío − `AIR_B` (kg/m³): aire de 1,199228 kg/m³ y
 /// pesas de 8000 kg/m³ (11.5.3 §4.5).
 pub const AIR_A: f64 = 1.000149926;
@@ -64,6 +73,33 @@ pub struct Densities {
 /// Densidad en aire (kg/m³) para una densidad en vacío `d` (kg/m³).
 pub fn air_density(d: f64) -> f64 {
     AIR_A * d - AIR_B
+}
+
+impl Densities {
+    /// Densidad en aire a 60 °F, kg/m³.
+    pub fn air_60(&self) -> f64 {
+        air_density(self.kgm3_60)
+    }
+
+    /// Densidad en aire a 15 °C, kg/m³. Desde °API o DR es la de 60 °F por el VCF de 60 °F a
+    /// 15 °C, como en las Ec. 31 y 33 de 11.5.1 y 11.5.2 (§4.17 y §4.18); desde kg/m³ a 15 °C,
+    /// la de 11.5.3 §4.5.
+    pub fn air_15(&self) -> f64 {
+        if self.vcf_from_15 {
+            air_density(self.kgm3_15)
+        } else {
+            self.air_60() * self.vcf
+        }
+    }
+
+    /// Densidades para la masa a 60 °F y a 15 °C, en vacío o en aire.
+    fn mass_densities(&self, in_air: bool) -> (f64, f64) {
+        if in_air {
+            (self.air_60(), self.air_15())
+        } else {
+            (self.kgm3_60, self.kgm3_15)
+        }
+    }
 }
 
 /// Densidad en vacío (kg/m³) para una densidad en aire `da` (kg/m³).
@@ -196,11 +232,7 @@ pub fn convert(d: &Densities, value: f64, unit: QtyUnit, in_air: bool) -> Result
     if value < 0.0 {
         return Err(OutOfRange(RangeError::InvalidReading));
     }
-    let (d60, d15) = if in_air {
-        (air_density(d.kgm3_60), air_density(d.kgm3_15))
-    } else {
-        (d.kgm3_60, d.kgm3_15)
-    };
+    let (d60, d15) = d.mass_densities(in_air);
     let x = value * unit.si();
     // Volumen a 60 °F (m³), volumen a 15 °C (m³) y masa (kg). Entre volúmenes se pasa con
     // las densidades en vacío (la masa no cambia); la masa sale de la densidad de la base
@@ -238,20 +270,16 @@ pub struct Factors {
 }
 
 pub fn factors(d: &Densities, in_air: bool) -> Factors {
-    let (d60, d15) = if in_air {
-        (air_density(d.kgm3_60), air_density(d.kgm3_15))
-    } else {
-        (d.kgm3_60, d.kgm3_15)
-    };
-    let kg_per_bbl = d60 * BBL_L / 1000.0;
-    let kg_per_gal = d60 * GAL_L / 1000.0;
+    let (d60, d15) = d.mass_densities(in_air);
+    // Densidad a 60 °F en g/mL, como la usan las ecuaciones de la norma.
+    let g60 = d60 / 1000.0;
     Factors {
-        lb_per_gal: kg_per_gal / LB_KG,
-        gal_per_lb: LB_KG / kg_per_gal,
-        st_per_bbl: kg_per_bbl / ST_KG,
-        lt_per_bbl: kg_per_bbl / LT_KG,
-        mt_per_bbl: kg_per_bbl / MT_KG,
-        bbl_per_mt: MT_KG / kg_per_bbl,
+        lb_per_gal: g60 * F_LB_GAL,
+        gal_per_lb: 1.0 / (g60 * F_LB_GAL),
+        st_per_bbl: g60 * F_ST_BBL,
+        lt_per_bbl: g60 * F_LT_BBL,
+        mt_per_bbl: g60 * F_MT_BBL,
+        bbl_per_mt: 1.0 / (g60 * F_MT_BBL),
         mt_per_m3: d15 / MT_KG,
         m3_per_mt: MT_KG / d15,
         l15_per_bbl60: BBL_L * d.kgm3_60 / d.kgm3_15,
