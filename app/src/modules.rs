@@ -451,6 +451,26 @@ pub fn problem_text(spec: &Spec, lang: Lang, p: &Problem) -> Option<String> {
     })
 }
 
+/// Aviso de un dato que calcula pero no parece una medida. Los topes de cada pantalla son criterio
+/// nuestro (la norma no los fija), así que no cita ninguna.
+pub fn odd(lang: Lang, what: &str) -> String {
+    match lang {
+        Lang::Es => format!("«{what}» parece un error: revisa el número y la unidad."),
+        Lang::En => format!("“{what}” looks like a mistake: check the number and the unit."),
+        Lang::Pt => format!("«{what}» parece um erro: confira o número e a unidade."),
+    }
+}
+
+/// Temperatura de líquido, °F, fuera de lo que cubre MPMS 11.1-2004 (§11.1.6.1 paso 1).
+pub fn odd_liquid(t_f: f64) -> bool {
+    !(-58.0..=302.0).contains(&t_f)
+}
+
+/// Temperatura ambiente, °F, que no se da en la Tierra (−76 a 140 °F, o sea −60 a 60 °C).
+pub fn odd_ambient(t_f: f64) -> bool {
+    !(-76.0..=140.0).contains(&t_f)
+}
+
 /// Un renglón con el valor redondeado a `dec` decimales (ya redondeado por la norma) y el valor
 /// sin redondear con `raw_dec`.
 pub fn row(lang: Lang, unit: &str, x: f64, dec: usize, raw: f64, raw_dec: usize) -> Row {

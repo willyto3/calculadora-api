@@ -48,6 +48,17 @@ fn annex_b_working_tape() {
     assert_eq!(x.correction, 0.0154);
 }
 
+/// §7.3 c), ejemplos 1 y 2: las dos cintas a la misma temperatura y la maestra sin error.
+#[test]
+fn section_7_3_working_tape() {
+    let c = |working: f64| {
+        tape_correction(working, 314.515, 100.0, 60.0)
+            .unwrap()
+            .correction
+    };
+    assert_eq!((c(314.475), c(314.590)), (-0.040, 0.075));
+}
+
 const BUTT_1: TapeRise = TapeRise::ButtStrap {
     count: 14.0,
     rise: 1.0,
@@ -246,7 +257,15 @@ fn annex_d_shell_temperature() {
 /// §19.8: tres renglones de la tabla de inclinación y el límite de 1 en 70.
 #[test]
 fn tilt_table() {
-    for (m, pct) in [(1.4, 0.0098), (2.0, 0.0200), (2.6, 0.0338)] {
+    for (m, pct) in [
+        (1.4, 0.0098),
+        (1.6, 0.0128),
+        (1.8, 0.0162),
+        (2.0, 0.0200),
+        (2.2, 0.0242),
+        (2.4, 0.0288),
+        (2.6, 0.0338),
+    ] {
         assert_eq!(r(tilt_percent(m).unwrap(), 1e-4), pct);
     }
     assert!(!tilt_applies(1.4) && tilt_applies(1.43));
