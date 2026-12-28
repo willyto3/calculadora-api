@@ -9,7 +9,7 @@ cerrado en [`COMPLETADOS.md`](./COMPLETADOS.md) y las decisiones en
 
 ## Para seguir desde cualquier sesión
 
-Willy tiene dos cuentas de Claude, `[personal]` y `[team]`. Desde el 28 de diciembre de 2026, la
+Willy trabaja desde dos cuentas, `[personal]` y `[team]`. Desde el 28 de diciembre de 2026, la
 cuenta `[team]` lleva este repo y la `[personal]` no lo toca. Se trabaja a veces sin el chat donde nació,
 así que este repo tiene que bastar para retomarlo: lo que no esté aquí no lo sabe la otra sesión.
 
@@ -78,6 +78,9 @@ versionan en `main`.
   unen desde el pull request cuando Willy lo aprueba.
 - Commits en inglés, en imperativo y con la versión cuando cambia (`…; version 0.5.3`). Autor: Willy
   Corzo Lubo con el correo noreply de GitHub. Comentarios y documentación en español.
+- Desde el 28 de diciembre de 2026, ni los commits, ni las ramas, ni el código, ni los documentos
+  nombran al asistente que ayuda a escribirlos, y los commits no llevan líneas de atribución
+  (`Co-Authored-By`). El historial anterior se deja como está.
 - La versión está en `Cargo.toml` (`[workspace.package] version`): el APK toma de ahí
   `versionName`, y `versionCode` sube con cada ejecución de CI, siempre. Antes de la 1.0 la versión
   sube despacio:
@@ -111,8 +114,8 @@ actualizar una, se busca el identificador de la etiqueta nueva (`git ls-remote` 
 la acción) y se cambia en todos los lugares donde aparece. Solo los trabajos que publican en ramas
 o en Pages tienen permiso de escritura, y no compilan nada.
 
-Además de Pages, hay una copia privada de la web en una página de Claude de la cuenta del equipo. No
-se actualiza sola: se rehace desde la rama `web-build` cuando Willy lo pide.
+Además de Pages, hay una copia privada de la web en una página de la cuenta `[team]`. No se
+actualiza sola: se rehace desde la rama `web-build` cuando Willy lo pide.
 
 ## Cómo sumar una calculadora
 
