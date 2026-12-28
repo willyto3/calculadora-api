@@ -163,10 +163,17 @@ jobs:
           (cd dist/web/public && python3 -m http.server 8080 > /dev/null 2>&1 &)
           sleep 2
           # URL y LENG cambian la dirección (con datos en el enlace) y el idioma.
+          # Chrome a veces se queda colgado: cada captura tiene 60 s y un segundo intento. Si
+          # tampoco sale, queda un aviso en la corrida y se sigue con las demás.
           shot() { # nombre ancho alto [banderas]
-            google-chrome --headless=new --no-sandbox --hide-scrollbars --lang="${LENG:-es-CO}" \
-              --accept-lang="${LENG:-es-CO}" --virtual-time-budget=8000 --window-size="$2,$3" \
-              --screenshot="$PWD/dist/web/capturas/$1.png" "${@:4}" "http://localhost:8080/${URL:-}" 2>/dev/null || true
+            local out="$PWD/dist/web/capturas/$1.png" try
+            for try in 1 2; do
+              timeout --kill-after=5 60 google-chrome --headless=new --no-sandbox --hide-scrollbars \
+                --lang="${LENG:-es-CO}" --accept-lang="${LENG:-es-CO}" --virtual-time-budget=8000 \
+                --window-size="$2,$3" --screenshot="$out" "${@:4}" "http://localhost:8080/${URL:-}" 2>/dev/null || true
+              if [ -s "$out" ]; then return 0; fi
+            done
+            echo "::warning::Captura $1: Chrome no respondió en dos intentos de 60 s"
           }
           # Sin datos en el enlace, el teléfono abre en el inicio (una tarjeta por calculadora).
           shot 320-claro 320 900
