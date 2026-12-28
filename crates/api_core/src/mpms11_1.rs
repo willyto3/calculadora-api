@@ -159,7 +159,7 @@ impl Group {
     }
 
     /// Límites de densidad observada para el Tipo 2, kg/m³ (§11.1.6.2 paso 1).
-    fn observed_limits(self) -> (f64, f64) {
+    pub(crate) fn observed_limits(self) -> (f64, f64) {
         match self {
             Group::Crude => (470.5, 1201.8),
             Group::Product => (470.4, 1209.5),

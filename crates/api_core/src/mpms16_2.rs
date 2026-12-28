@@ -8,12 +8,21 @@
 //! m, el volumen en m³, la densidad en kg/m³ y la masa en kg; con in H2O (a 68 °F) o psig, en
 //! ft, ft³, lb/ft³ y lb.
 
+use crate::mpms11_1::Group;
 use crate::norm::{Cite, Cited, Norm};
 
 const N: Norm = Norm::Mpms16_2;
 
 /// Pies cúbicos en un barril: 42 gal de 231 in³.
 pub const FT3_PER_BBL: f64 = 42.0 * 231.0 / 1728.0;
+
+/// kg/m³ en una lb/ft³: 0,45359237 kg en (0,3048 m)³.
+const KGM3_PER_LB_FT3: f64 = 0.45359237 / (0.3048 * 0.3048 * 0.3048);
+
+/// Líquido sobre P2, como fracción de H, por debajo del cual la densidad es dudosa. Si P2 está en
+/// el vapor, A.3 y A.4 dan un nivel igual a H y el ruido de los sensores lo pone a un lado o al
+/// otro. El 2 % es criterio nuestro: la norma no da número.
+const P2_MARGIN: f64 = 0.02;
 
 /// Unidad de las presiones manométricas.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,6 +56,18 @@ impl Pressure {
     /// Gravedad estándar en el sistema de la unidad (D.1), m/s² o ft/s².
     pub fn standard_gravity(self) -> f64 {
         if self.is_si() { 9.80665 } else { 32.17404856 }
+    }
+
+    /// Densidades que MPMS 11.1-2004 acepta a la temperatura de medida, lo más ancho de sus tres
+    /// grupos (§11.1.6.2 paso 1), en la unidad del sistema. Fuera de ahí no hay crudo ni producto.
+    /// La norma 16.2 no fija rango: compararlo es criterio nuestro.
+    pub fn density_limits(self) -> (f64, f64) {
+        let k = if self.is_si() { 1.0 } else { KGM3_PER_LB_FT3 };
+        let limits = Group::ALL.map(Group::observed_limits);
+        (
+            limits.iter().map(|x| x.0).fold(f64::INFINITY, f64::min) / k,
+            limits.iter().map(|x| x.1).fold(0.0, f64::max) / k,
+        )
     }
 
     /// Densidad del aire del ejemplo D.2: 1,2 kg/m³ o su equivalente en lb/ft³.
@@ -103,6 +124,15 @@ pub struct Level {
     pub head: f64,
 }
 
+impl Level {
+    /// ¿El líquido apenas pasa del sensor P2? Entonces P2 puede estar en el vapor y la densidad no
+    /// valer (§5.3 y §6.1.1).
+    pub fn barely_covers_p2(&self, x: &Reading) -> bool {
+        matches!(x.density, Density::Sensors { h, .. }
+            if self.level - x.hb - x.ho < h * (1.0 + P2_MARGIN))
+    }
+}
+
 impl Cited for Level {
     fn cite(&self) -> Cite {
         N.at("Apéndice A, A.3 y A.4")
@@ -117,7 +147,7 @@ pub enum Problem {
     /// La densidad del líquido no pasa de la del vapor o el aire.
     LightLiquid,
     /// El líquido no cubre el sensor P2: la densidad ya no se puede medir y se usa la última
-    /// (§5.3 y §6.1.2).
+    /// (§5.3 y §6.1.1).
     P2Uncovered,
     /// El nivel queda por debajo de P1 o por encima de P3.
     Level,
