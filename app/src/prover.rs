@@ -1,7 +1,9 @@
 //! Pantalla Probador: volumen base de un probador por extracción de agua (API MPMS 12.2.4), en
 //! unidades USC (in³, °F, psig), con dos modos: una pasada (llenados de las medidas de prueba)
-//! y el BPV con la repetibilidad de las pasadas o viajes aceptados.
+//! y el BPV con la repetibilidad de las pasadas o viajes aceptados. En un tanque abierto, cada
+//! corrida lleva las lecturas de sus escalas y el BPV objetivo (§12.2).
 
+use crate::conv::Row;
 use crate::form::Screen;
 use crate::i18n::Lang;
 use crate::modules::{
@@ -15,6 +17,7 @@ use api_core::mpms12_2_4 as w;
 
 const PASS: &[&str] = &["pasada"];
 const BPV: &[&str] = &["bpv"];
+const TANK: &[&str] = &["tanque"];
 
 const fn f(
     key: &'static str,
@@ -38,7 +41,7 @@ const fn f(
     }
 }
 
-static FIELDS: [Field; 12] = [
+static FIELDS: [Field; 15] = [
     f(
         "modo",
         ["Qué se calcula", "What is calculated", "O que se calcula"],
@@ -74,12 +77,13 @@ static FIELDS: [Field; 12] = [
         Kind::Area,
         false,
         Some([
-            "Uno por medida de prueba: volumen base (in³), lectura de la escala con su signo (in³), temperatura del agua (°F) y CTDW (de MPMS 11.2.3). Sin el CTDW, se calcula con MPMS 11.4.1 §6.7 desde Tp y Ttm.",
-            "One per test measure: base volume (in³), scale reading with its sign (in³), water temperature (°F) and CTDW (from MPMS 11.2.3). Without the CTDW, it is calculated with MPMS 11.4.1 §6.7 from Tp and Ttm.",
-            "Um por medida de prova: volume base (in³), leitura da escala com sinal (in³), temperatura da água (°F) e CTDW (da MPMS 11.2.3). Sem o CTDW, calcula-se com a MPMS 11.4.1 §6.7 a partir de Tp e Ttm.",
+            "Uno por medida de prueba: volumen base (in³), lectura de la escala con su signo (in³), temperatura del agua (°F) y CTDW (de MPMS 11.2.3). Sin el CTDW, se calcula con MPMS 11.4.1 §6.7 desde Tp y Ttm. Si una medida tiene otro Gcm, escríbelo de quinto número (×10⁻⁶ /°F); ahí, un CTDW de 0 se calcula.",
+            "One per test measure: base volume (in³), scale reading with its sign (in³), water temperature (°F) and CTDW (from MPMS 11.2.3). Without the CTDW, it is calculated with MPMS 11.4.1 §6.7 from Tp and Ttm. If a measure has a different Gcm, write it as the fifth number (×10⁻⁶ /°F); there, a CTDW of 0 is calculated.",
+            "Um por medida de prova: volume base (in³), leitura da escala com sinal (in³), temperatura da água (°F) e CTDW (da MPMS 11.2.3). Sem o CTDW, calcula-se com a MPMS 11.4.1 §6.7 a partir de Tp e Ttm. Se uma medida tiver outro Gcm, escreva-o como quinto número (×10⁻⁶ /°F); aí, um CTDW de 0 é calculado.",
         ]),
         PASS,
-    ),
+    )
+    .qty(),
     f(
         "gcm",
         [
@@ -115,7 +119,8 @@ static FIELDS: [Field; 12] = [
         true,
         None,
         PASS,
-    ),
+    )
+    .when("pared", &["simple", "doble"]),
     f(
         "gc",
         [
@@ -143,9 +148,17 @@ static FIELDS: [Field; 12] = [
             (
                 "doble",
                 [
-                    "Doble pared o tanque abierto (CPSp = 1)",
-                    "Double wall or open tank (CPSp = 1)",
-                    "Parede dupla ou tanque aberto (CPSp = 1)",
+                    "Doble pared (CPSp = 1)",
+                    "Double wall (CPSp = 1)",
+                    "Parede dupla (CPSp = 1)",
+                ],
+            ),
+            (
+                "tanque",
+                [
+                    "Tanque abierto (CPSp y CPLp = 1)",
+                    "Open tank (CPSp and CPLp = 1)",
+                    "Tanque aberto (CPSp e CPLp = 1)",
                 ],
             ),
         ]),
@@ -164,7 +177,8 @@ static FIELDS: [Field; 12] = [
         false,
         None,
         PASS,
-    ),
+    )
+    .when("pared", &["simple"]),
     f(
         "wt",
         [
@@ -176,7 +190,8 @@ static FIELDS: [Field; 12] = [
         false,
         None,
         PASS,
-    ),
+    )
+    .when("pared", &["simple"]),
     f(
         "e",
         [
@@ -188,23 +203,8 @@ static FIELDS: [Field; 12] = [
         false,
         None,
         PASS,
-    ),
-    f(
-        "volumenes",
-        [
-            "Volúmenes de las pasadas, WDzb (in³)",
-            "Pass volumes, WDzb (in³)",
-            "Volumes das passagens, WDzb (in³)",
-        ],
-        Kind::Area,
-        false,
-        Some([
-            "Separados por espacios o renglones, en el orden en que se hicieron.",
-            "Separated by spaces or lines, in the order they were run.",
-            "Separados por espaços ou linhas, na ordem em que foram feitos.",
-        ]),
-        BPV,
-    ),
+    )
+    .when("pared", &["simple"]),
     f(
         "tipo",
         ["Probador", "Prover", "Provador"],
@@ -225,54 +225,168 @@ static FIELDS: [Field; 12] = [
                     "Bidirecional: ida e volta somam uma viagem",
                 ],
             ),
+            (
+                "tanque",
+                [
+                    "Tanque abierto: corridas con sus escalas",
+                    "Open tank: runs with their scales",
+                    "Tanque aberto: corridas com as suas escalas",
+                ],
+            ),
         ]),
         false,
         None,
         BPV,
     ),
+    f(
+        "volumenes",
+        [
+            "Volúmenes de las pasadas, WDzb (in³)",
+            "Pass volumes, WDzb (in³)",
+            "Volumes das passagens, WDzb (in³)",
+        ],
+        Kind::Area,
+        false,
+        Some([
+            "Separados por espacios o renglones, en el orden en que se hicieron.",
+            "Separated by spaces or lines, in the order they were run.",
+            "Separados por espaços ou linhas, na ordem em que foram feitos.",
+        ]),
+        BPV,
+    )
+    .when("tipo", &["uni", "bi"])
+    .qty(),
+    f(
+        "corridas",
+        [
+            "Corridas: WDzb, SRu y SRl por renglón",
+            "Runs: WDzb, SRu and SRl per line",
+            "Corridas: WDzb, SRu e SRl por linha",
+        ],
+        Kind::Area,
+        false,
+        Some([
+            "WDzb en in³, de «Una pasada»; lecturas de la escala superior (SRu) e inferior (SRl) del tanque, con su signo. Sin escala inferior, SRl = 0.",
+            "WDzb in in³, from “One pass”; upper (SRu) and lower (SRl) scale readings of the tank, with their sign. Without a lower scale, SRl = 0.",
+            "WDzb em in³, de «Uma passagem»; leituras da escala superior (SRu) e inferior (SRl) do tanque, com sinal. Sem escala inferior, SRl = 0.",
+        ]),
+        BPV,
+    )
+    .when("tipo", TANK)
+    .qty(),
+    f(
+        "objetivo",
+        ["BPV objetivo", "Targeted BPV", "BPV alvo"],
+        Kind::Num,
+        false,
+        None,
+        BPV,
+    )
+    .when("tipo", TANK)
+    .narrow()
+    .qty(),
+    f(
+        "escala",
+        [
+            "Escalas y objetivo en",
+            "Scales and target in",
+            "Escalas e alvo em",
+        ],
+        Kind::Choice(&[
+            ("gal", ["galones", "gallons", "galões"]),
+            ("bbl", ["barriles", "barrels", "barris"]),
+        ]),
+        false,
+        None,
+        BPV,
+    )
+    .when("tipo", TANK)
+    .narrow(),
 ];
 
-/// Llenados completos (BMV, SR, Ttm, CTDW). Un renglón de tres números no trae el CTDW: se
-/// calcula con MPMS 11.4.1 §6.7 (agua en la medida de prueba sobre agua en el probador, a
-/// Ttm y Tp) y se marca como calculado.
-fn complete_fills(fills: &[Vec<f64>], tp: f64) -> Option<Vec<([f64; 4], Option<f64>)>> {
+/// Un llenado leído de su renglón, ya con el CTDW y el Gcm que usa el cálculo.
+struct FillLine {
+    bmv: f64,
+    sr: f64,
+    ttm: f64,
+    ctdw: f64,
+    /// CTDW sin redondear, si se calculó.
+    ctdw_raw: Option<f64>,
+    /// Gcm propio de la medida (×10⁻⁶ /°F), si el renglón lo trae.
+    own_gcm: Option<f64>,
+}
+
+/// Llenados completos. Cuatro números son BMV, SR, Ttm y CTDW; tres, sin el CTDW, que se calcula
+/// con MPMS 11.4.1 §6.7 (agua en la medida de prueba sobre agua en el probador, a Ttm y Tp). El
+/// Gcm propio de una medida (§10.2.1: vale el de su certificado) es siempre el quinto número, para
+/// que cuatro no puedan leerse de dos formas; en ese renglón, un CTDW de 0 se calcula.
+fn complete_fills(fills: &[Vec<f64>], tp: f64) -> Option<Vec<FillLine>> {
     fills
         .iter()
-        .map(|l| match l.as_slice() {
-            [b, sr, ttm, ctdw] => Some(([*b, *sr, *ttm, *ctdw], None)),
-            [b, sr, ttm] => {
-                let c = api_core::mpms11_4_1::ctdw(tp, *ttm, TempUnit::F).ok()?;
-                Some(([*b, *sr, *ttm, c.ctdw], Some(c.ctdw_raw)))
-            }
-            _ => None,
+        .map(|l| {
+            let (bmv, sr, ttm, given, own_gcm) = match l.as_slice() {
+                [b, sr, t] => (*b, *sr, *t, None, None),
+                [b, sr, t, c] => (*b, *sr, *t, Some(*c), None),
+                [b, sr, t, c, g] => (*b, *sr, *t, (*c != 0.0).then_some(*c), Some(*g)),
+                _ => return None,
+            };
+            let (ctdw, ctdw_raw) = match given {
+                Some(c) => (c, None),
+                None => {
+                    let c = api_core::mpms11_4_1::ctdw(tp, ttm, TempUnit::F).ok()?;
+                    (c.ctdw, Some(c.ctdw_raw))
+                }
+            };
+            Some(FillLine {
+                bmv,
+                sr,
+                ttm,
+                ctdw,
+                ctdw_raw,
+                own_gcm,
+            })
         })
         .collect()
 }
 
 /// Alguna temperatura de un CTDW calculado queda fuera de 1 a 40 °C (MPMS 11.4.1 §5).
-fn ctdw_out_of_range(full: &[([f64; 4], Option<f64>)], tp: f64) -> bool {
-    full.iter().any(|(l, c)| {
-        c.is_some()
-            && api_core::mpms11_4_1::ctdw(tp, l[2], TempUnit::F).is_ok_and(|x| x.out_of_range)
+fn ctdw_out_of_range(full: &[FillLine], tp: f64) -> bool {
+    full.iter().any(|l| {
+        l.ctdw_raw.is_some()
+            && api_core::mpms11_4_1::ctdw(tp, l.ttm, TempUnit::F).is_ok_and(|x| x.out_of_range)
     })
 }
 
-fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
-    if f.get("modo") == "bpv" {
-        return bpv(f, lang);
+/// El menor coeficiente que se acepta (×10⁻⁶): el del Invar, el menor de las tablas, es 0,8.
+/// Criterio nuestro, para no aceptar callado un 0,0000265 escrito como lo imprime la norma.
+const MIN_COEFFICIENT: f64 = 0.1;
+
+fn check_coefficient(lang: Lang, x: f64, key: &'static str) -> Result<f64, Problem> {
+    if x >= MIN_COEFFICIENT {
+        return Ok(x * 1e-6);
     }
+    let l = SPEC.label(lang, key);
+    Err(Problem::Bad(match lang {
+        Lang::Es => format!("«{l}» ya va en ×10⁻⁶: escribe 26,5, no 0,0000265."),
+        Lang::En => format!("“{l}” is already in ×10⁻⁶: write 26.5, not 0.0000265."),
+        Lang::Pt => format!("«{l}» já vai em ×10⁻⁶: escreva 26,5, não 0,0000265."),
+    }))
+}
+
+/// Una pasada lista para calcular: los llenados y los datos del probador.
+fn read_pass(f: &ModForm, lang: Lang) -> Result<(Vec<FillLine>, w::PassInput), Problem> {
     let fills = lines(f.get("llenados"))?;
     if fills.is_empty() {
         return Err(Problem::Missing("llenados"));
     }
-    if fills.iter().any(|l| l.len() != 4 && l.len() != 3) {
+    if fills.iter().any(|l| !(3..=5).contains(&l.len())) {
         return Err(Problem::Bad(
             pick(
                 lang,
                 &[
-                    "Cada llenado lleva cuatro números: BMV, SR, Ttm y CTDW (o tres, sin el CTDW, para calcularlo).",
-                    "Each fill takes four numbers: BMV, SR, Ttm and CTDW (or three, without the CTDW, to calculate it).",
-                    "Cada enchimento leva quatro números: BMV, SR, Ttm e CTDW (ou três, sem o CTDW, para calculá-lo).",
+                    "Cada llenado lleva cuatro números: BMV, SR, Ttm y CTDW (tres, sin el CTDW, para calcularlo; cinco, con el Gcm de esa medida).",
+                    "Each fill takes four numbers: BMV, SR, Ttm and CTDW (three, without the CTDW, to calculate it; five, with that measure's Gcm).",
+                    "Cada enchimento leva quatro números: BMV, SR, Ttm e CTDW (três, sem o CTDW, para calculá-lo; cinco, com o Gcm dessa medida).",
                 ],
             )
             .to_string(),
@@ -280,16 +394,7 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
     }
     let tp = need(f, "tp")?;
     let full = complete_fills(&fills, tp).ok_or(Problem::Missing("tp"))?;
-    let computed = full.iter().any(|(_, c)| c.is_some());
-    let fills: Vec<Vec<f64>> = full.iter().map(|(l, _)| l.to_vec()).collect();
-    let gcm = need(f, "gcm")? * 1e-6;
-    let double = f.get("pared") == "doble";
-    let (id, wt, e) = if double {
-        (0.0, 1.0, 1.0)
-    } else {
-        (need_pos(f, "id")?, need_pos(f, "wt")?, need_pos(f, "e")?)
-    };
-    if fills.iter().any(|l| l[0] <= 0.0 || l[3] <= 0.0) {
+    if full.iter().any(|l| l.bmv <= 0.0 || l.ctdw <= 0.0) {
         return Err(Problem::Bad(
             pick(
                 lang,
@@ -302,45 +407,99 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
             .to_string(),
         ));
     }
-    if !double && (wt <= 0.0 || e <= 0.0) {
+    // El Gcm general solo hace falta si algún renglón no trae el suyo.
+    let gcm = if full.iter().any(|l| l.own_gcm.is_none()) {
+        check_coefficient(lang, need(f, "gcm")?, "gcm")?
+    } else {
+        0.0
+    };
+    let mut list = Vec::with_capacity(full.len());
+    for l in &full {
+        list.push(w::Fill {
+            bmv: l.bmv,
+            sr: l.sr,
+            ttm: l.ttm,
+            gcm: match l.own_gcm {
+                Some(g) => check_coefficient(lang, g, "gcm")?,
+                None => gcm,
+            },
+            ctdw: l.ctdw,
+        });
+    }
+    let wall = f.get("pared");
+    let (id, wt, e) = if wall == "simple" {
+        (need_pos(f, "id")?, need_pos(f, "wt")?, need_pos(f, "e")?)
+    } else {
+        (0.0, 1.0, 1.0)
+    };
+    // Un tanque abierto está a la presión atmosférica: Pp = 0 (§12.2.3 paso 6).
+    let pp = if wall == "tanque" {
+        0.0
+    } else {
+        num(f, "pp", false)?.unwrap_or(0.0)
+    };
+    if pp < 0.0 {
+        return Err(Problem::Negative("pp"));
+    }
+    if pp * w::F_USC >= 1.0 {
         return Err(Problem::Bad(
             pick(
                 lang,
                 &[
-                    "El espesor y el módulo deben ser mayores que cero.",
-                    "Thickness and modulus must be greater than zero.",
-                    "A espessura e o módulo devem ser maiores que zero.",
+                    "Revisa la presión en el probador: con ese valor no hay CPLp del agua (§10.1.2).",
+                    "Check the prover pressure: there is no water CPLp with that value (§10.1.2).",
+                    "Revise a pressão no provador: com esse valor não há CPLp da água (§10.1.2).",
                 ],
             )
             .to_string(),
         ));
     }
-    let p = w::pass(&w::PassInput {
-        fills: fills
-            .iter()
-            .map(|l| w::Fill {
-                bmv: l[0],
-                sr: l[1],
-                ttm: l[2],
-                gcm,
-                ctdw: l[3],
-            })
-            .collect(),
+    let input = w::PassInput {
+        fills: list,
         tp,
-        pp: num(f, "pp", false)?.unwrap_or(0.0),
-        gc: need(f, "gc")? * 1e-6,
+        pp,
+        gc: check_coefficient(lang, need(f, "gc")?, "gc")?,
         id,
         e,
         wt,
         tb: 60.0,
         f: w::F_USC,
-        double_wall: double,
-    });
+        double_wall: wall != "simple",
+    };
+    Ok((full, input))
+}
+
+fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
+    if f.get("modo") == "bpv" {
+        return if f.get("tipo") == "tanque" {
+            tank_bpv(f, lang)
+        } else {
+            bpv(f, lang)
+        };
+    }
+    let (full, input) = read_pass(f, lang)?;
+    let tp = input.tp;
+    let computed = full.iter().any(|l| l.ctdw_raw.is_some());
+    let p = w::pass(&input);
+    // Una lectura SR que vacía la medida, o temperaturas imposibles, no dan un volumen.
+    if p.fills.iter().any(|x| x.bmva <= 0.0 || x.wd <= 0.0) {
+        return Err(Problem::Bad(
+            pick(
+                lang,
+                &[
+                    "Un llenado sale con volumen cero o negativo: revisa su SR y las temperaturas.",
+                    "A fill comes out with a zero or negative volume: check its SR and the temperatures.",
+                    "Um enchimento sai com volume zero ou negativo: revise a sua SR e as temperaturas.",
+                ],
+            )
+            .to_string(),
+        ));
+    }
     let mut each = Vec::new();
     for (i, x) in p.fills.iter().enumerate() {
         let k = i + 1;
-        if let Some(raw) = full[i].1 {
-            each.push(row(lang, &format!("CTDW {k}"), full[i].0[3], 6, raw, 9));
+        if let Some(raw) = full[i].ctdw_raw {
+            each.push(row(lang, &format!("CTDW {k}"), full[i].ctdw, 6, raw, 9));
         }
         each.push(row(lang, &format!("BMVa {k} (in³)"), x.bmva, 2, x.bmva, 2));
         each.push(row(lang, &format!("CCTS {k}"), x.ccts, 6, x.ccts, 6));
@@ -490,7 +649,7 @@ fn bpv(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
         )
         .to_string()
     } else if failing.is_empty() {
-        pick(lang, &["Sí", "Yes", "Sim"]).to_string()
+        pick(lang, &YES).to_string()
     } else {
         format!(
             "{}: {}",
@@ -498,31 +657,187 @@ fn bpv(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
             failing.join(", ")
         )
     };
-    rows.push(plain(
-        pick(
+    rows.push(plain(pick(lang, &WITHIN), verdict));
+    rows.extend(bpv_rows(lang, b));
+    Ok(vec![block(lang, &BASE_VOLUME, rows)])
+}
+
+const BASE_VOLUME: [&str; 3] = [
+    "Volumen base a 60 °F y 0 psig",
+    "Base volume at 60 °F and 0 psig",
+    "Volume base a 60 °F e 0 psig",
+];
+const WITHIN: [&str; 3] = ["Dentro de 0,020 %", "Within 0.020 %", "Dentro de 0,020 %"];
+const YES: [&str; 3] = ["Sí", "Yes", "Sim"];
+
+/// El BPV en in³, galones y barriles, cada uno con los decimales de la Tabla 8 para su tamaño.
+fn bpv_rows(lang: Lang, b: f64) -> [Row; 3] {
+    let converted = |name: &str, x: f64, dec: usize| {
+        let raw = (dec + 2).max(6);
+        row(lang, name, r(x, 10f64.powi(-(dec as i32))), dec, x, raw)
+    };
+    let (gal, bbl) = (b / w::IN3_PER_GAL, b / w::IN3_PER_BBL);
+    [
+        row(lang, "BPV (in³)", b, 4, b, 4),
+        converted("BPV (gal)", gal, w::gal_decimals(gal)),
+        converted("BPV (bbl)", bbl, w::bbl_decimals(bbl)),
+    ]
+}
+
+/// Corridas de un tanque abierto: WDzb, SRu y SRl (en in³) y el BPV objetivo (en in³).
+struct TankRuns {
+    runs: Vec<[f64; 3]>,
+    target: f64,
+    /// in³ por unidad de las escalas.
+    k: f64,
+    unit: &'static str,
+}
+
+impl TankRuns {
+    /// CPV de cada corrida (§12.2.3 paso 7).
+    fn cpv(&self) -> Vec<f64> {
+        self.runs
+            .iter()
+            .map(|[wdzb, u, l]| w::tank_cpv(*wdzb, u * self.k, l * self.k, self.target * self.k))
+            .collect()
+    }
+
+    /// Diferencia con el objetivo, en %.
+    fn off_target(&self, v: f64) -> f64 {
+        (v / (self.target * self.k) - 1.0) * 100.0
+    }
+}
+
+fn read_tank(f: &ModForm, lang: Lang) -> Result<TankRuns, Problem> {
+    let l = lines(f.get("corridas"))?;
+    if l.is_empty() {
+        return Err(Problem::Missing("corridas"));
+    }
+    let runs: Vec<[f64; 3]> = l
+        .iter()
+        .filter_map(|x| <[f64; 3]>::try_from(x.as_slice()).ok())
+        .collect();
+    // La escala superior marca el volumen acumulado y la inferior queda cerca de cero (§12.2.2).
+    if runs.len() != l.len() || runs.iter().any(|x| x[0] <= 0.0 || x[1] <= x[2]) {
+        return Err(Problem::Bad(
+            pick(
+                lang,
+                &[
+                    "Cada corrida lleva tres números: WDzb (mayor que cero), SRu y SRl, con SRu mayor que SRl.",
+                    "Each run takes three numbers: WDzb (greater than zero), SRu and SRl, with SRu greater than SRl.",
+                    "Cada corrida leva três números: WDzb (maior que zero), SRu e SRl, com SRu maior que SRl.",
+                ],
+            )
+            .to_string(),
+        ));
+    }
+    let (unit, k) = if f.get("escala") == "bbl" {
+        ("bbl", w::IN3_PER_BBL)
+    } else {
+        ("gal", w::IN3_PER_GAL)
+    };
+    let t = TankRuns {
+        runs,
+        target: need_pos(f, "objetivo")?,
+        k,
+        unit,
+    };
+    if t.cpv().iter().any(|x| *x <= 0.0) {
+        return Err(Problem::Bad(
+            pick(
+                lang,
+                &[
+                    "El CPV sale cero o negativo: revisa las escalas, el objetivo y su unidad.",
+                    "The CPV comes out zero or negative: check the scales, the target and their unit.",
+                    "O CPV sai zero ou negativo: revise as escalas, o alvo e a sua unidade.",
+                ],
+            )
+            .to_string(),
+        ));
+    }
+    Ok(t)
+}
+
+/// BPV de un tanque abierto (§12.2.3 paso 7 a §12.2.7): el CPV de cada corrida, su rango (dos
+/// corridas o más dentro de 0,020 %, §9.3 a), el promedio y lo que falta para el objetivo. Una
+/// sola corrida es la comprobación tras ajustar las escalas: a ±0,010 % del objetivo (§9.3 b).
+fn tank_bpv(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
+    let t = read_tank(f, lang)?;
+    let cpv = t.cpv();
+    let mut rows: Vec<Row> = cpv
+        .iter()
+        .enumerate()
+        .map(|(i, c)| row(lang, &format!("CPV {} (in³)", i + 1), *c, 4, *c, 4))
+        .collect();
+    let off_row = |x: f64| {
+        row(
             lang,
-            &["Dentro de 0,020 %", "Within 0.020 %", "Dentro de 0,020 %"],
-        ),
-        verdict,
-    ));
-    rows.push(row(lang, "BPV (in³)", b, 4, b, 4));
-    rows.push(row(lang, "BPV (gal)", r(b / 231.0, 1e-4), 4, b / 231.0, 6));
+            pick(
+                lang,
+                &[
+                    "Diferencia con el objetivo (%)",
+                    "Difference from target (%)",
+                    "Diferença com o alvo (%)",
+                ],
+            ),
+            r(x, 0.001),
+            3,
+            x,
+            5,
+        )
+    };
+    let yes_no = |ok: bool| pick(lang, if ok { &YES } else { &["No", "No", "Não"] }).to_string();
+    if let [only] = cpv[..] {
+        let off = t.off_target(only);
+        rows.push(off_row(off));
+        rows.push(plain(
+            pick(
+                lang,
+                &[
+                    "Dentro de ±0,010 %",
+                    "Within ±0.010 %",
+                    "Dentro de ±0,010 %",
+                ],
+            ),
+            yes_no(r(off, 0.001).abs() <= 0.010),
+        ));
+        return Ok(vec![block(lang, &BASE_VOLUME, rows).with_note_if(
+            true,
+            pick(
+                lang,
+                &[
+                    "Una sola corrida solo comprueba las escalas ya ajustadas (§9.3 b). El BPV sale de dos o más seguidas (§9.3 a).",
+                    "A single run only checks the scales once adjusted (§9.3 b). The BPV comes from two or more consecutive ones (§9.3 a).",
+                    "Uma só corrida apenas verifica as escalas já ajustadas (§9.3 b). O BPV sai de duas ou mais seguidas (§9.3 a).",
+                ],
+            ),
+        )]);
+    }
+    let range = w::range_percent(&cpv).unwrap_or(0.0);
+    let ok = r(range, 0.001) <= 0.020;
+    let b = w::bpv(&cpv).unwrap_or(0.0);
     rows.push(row(
         lang,
-        "BPV (bbl)",
-        r(b / 9702.0, 1e-5),
+        pick(lang, &["Rango (%)", "Range (%)", "Faixa (%)"]),
+        r(range, 0.001),
+        3,
+        range,
         5,
-        b / 9702.0,
-        7,
     ));
-    Ok(vec![block(
-        lang,
-        &[
-            "Volumen base a 60 °F y 0 psig",
-            "Base volume at 60 °F and 0 psig",
-            "Volume base a 60 °F e 0 psig",
-        ],
-        rows,
+    rows.push(plain(pick(lang, &WITHIN), yes_no(ok)));
+    rows.extend(bpv_rows(lang, b));
+    let off = t.off_target(b);
+    rows.push(off_row(off));
+    Ok(vec![block(lang, &BASE_VOLUME, rows).with_note_if(
+        ok && r(off, 0.001) != 0.0,
+        pick(
+            lang,
+            &[
+                "Ajusta las escalas hasta el objetivo y comprueba con una corrida más, a ±0,010 % (§9.3 b y §12.2.6).",
+                "Adjust the scales to the target and check with one more run, within ±0.010 % (§9.3 b and §12.2.6).",
+                "Ajuste as escalas até o alvo e verifique com mais uma corrida, a ±0,010 % (§9.3 b e §12.2.6).",
+            ],
+        ),
     )])
 }
 
@@ -534,9 +849,43 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
     let sec = |s: &str| localize_cite(lang, s);
     let mut out = Vec::new();
     if f.get("modo") == "bpv" {
-        let v = numbers(f.get("volumenes")).ok()?;
         let bi = f.get("tipo") == "bi";
-        let cpv: Vec<f64> = if bi {
+        let tank = (f.get("tipo") == "tanque")
+            .then(|| read_tank(f, lang).ok())
+            .flatten();
+        let v = if tank.is_some() {
+            Vec::new()
+        } else {
+            numbers(f.get("volumenes")).ok()?
+        };
+        let cpv: Vec<f64> = if let Some(t) = &tank {
+            let short = |x: f64| crate::i18n::n(lang, x.to_string());
+            t.runs
+                .iter()
+                .zip(t.cpv())
+                .enumerate()
+                .map(|(i, ([wdzb, u, l], c))| {
+                    out.push(step(
+                        &format!("CPV {}", i + 1),
+                        &sec("MPMS 12.2.4 §12.2.3, paso 7"),
+                        format!(
+                            "WDzb = {} in³; SRu = {} {un}; SRl = {} {un}; {} {} {un}; {} in³/{un}",
+                            fx(lang, *wdzb, 4),
+                            short(*u),
+                            short(*l),
+                            pick(lang, &["objetivo", "target", "alvo"]),
+                            short(t.target),
+                            t.k,
+                            un = t.unit
+                        ),
+                        c,
+                        4,
+                        "in³",
+                    ));
+                    c
+                })
+                .collect()
+        } else if bi {
             v.chunks(2)
                 .enumerate()
                 .map(|(i, c)| {
@@ -559,6 +908,32 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
         } else {
             v
         };
+        let off_step = |t: &TankRuns, x: f64| {
+            step(
+                pick(
+                    lang,
+                    &[
+                        "Diferencia con el BPV objetivo",
+                        "Difference from the targeted BPV",
+                        "Diferença com o BPV alvo",
+                    ],
+                ),
+                &sec("MPMS 12.2.4 §9.3 y §12.2.7"),
+                format!(
+                    "{} in³; {} {} in³",
+                    fx(lang, x, 4),
+                    pick(lang, &["objetivo", "target", "alvo"]),
+                    fx(lang, t.target * t.k, 4)
+                ),
+                t.off_target(x),
+                5,
+                "%",
+            )
+        };
+        if let (Some(t), [only]) = (&tank, &cpv[..]) {
+            out.push(off_step(t, *only));
+            return Some(out);
+        }
         let max = cpv.iter().copied().fold(f64::MIN, f64::max);
         let min = cpv.iter().copied().fold(f64::MAX, f64::min);
         out.push(step(
@@ -592,7 +967,11 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
                     "BPV: média dos volumes aceitos",
                 ],
             ),
-            &sec("MPMS 12.2.4 §8.1.12 y Tabla 8"),
+            &sec(if tank.is_some() {
+                "MPMS 12.2.4 §12.2.5 y Tabla 8"
+            } else {
+                "MPMS 12.2.4 §8.1.12 y Tabla 8"
+            }),
             format!(
                 "{} {}",
                 cpv.len(),
@@ -606,7 +985,7 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
             pick(lang, &["BPV en galones", "BPV in gallons", "BPV em galões"]),
             &sec("MPMS 12.2.4 Tabla 8"),
             format!("{} in³; 231 in³/gal", fx(lang, b, 4)),
-            b / 231.0,
+            b / w::IN3_PER_GAL,
             6,
             "gal",
         ));
@@ -617,19 +996,18 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
             ),
             &sec("MPMS 12.2.4 Tabla 8"),
             format!("{} in³; 9702 in³/bbl", fx(lang, b, 4)),
-            b / 9702.0,
+            b / w::IN3_PER_BBL,
             7,
             "bbl",
         ));
+        if let Some(t) = &tank {
+            out.push(off_step(t, b));
+        }
         return Some(out);
     }
-    let gcm = need(f, "gcm").ok()? * 1e-6;
-    let gc = need(f, "gc").ok()? * 1e-6;
-    let tp = need(f, "tp").ok()?;
-    let full = complete_fills(&lines(f.get("llenados")).ok()?, tp)?;
-    let fills: Vec<Vec<f64>> = full.iter().map(|(l, _)| l.to_vec()).collect();
-    let pp = num(f, "pp", false).ok()?.unwrap_or(0.0);
-    let double = f.get("pared") == "doble";
+    let (full, input) = read_pass(f, lang).ok()?;
+    let (gc, tp, pp) = (input.gc, input.tp, input.pp);
+    let wall = f.get("pared");
     let ctsp = w::cts(tp, 60.0, gc);
     out.push(step(
         pick(
@@ -651,23 +1029,23 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
         "",
     ));
     let mut wds = Vec::new();
-    for (i, l) in fills.iter().enumerate() {
+    for (i, (l, fill)) in full.iter().zip(&input.fills).enumerate() {
         let k = i + 1;
-        if let Some(raw) = full[i].1 {
+        if let Some(raw) = l.ctdw_raw {
             out.push(step(
                 &format!("CTDW {k}"),
                 &sec("MPMS 11.4.1 §6.7"),
                 format!(
                     "Tp = {} °F; Ttm = {} °F",
                     fx(lang, tp, 1),
-                    fx(lang, l[2], 1)
+                    fx(lang, l.ttm, 1)
                 ),
                 raw,
                 9,
                 "",
             ));
         }
-        let ctstm = w::cts(l[2], 60.0, gcm);
+        let ctstm = w::cts(l.ttm, 60.0, fill.gcm);
         out.push(step(
             &format!(
                 "{} {k}, CTStm",
@@ -679,21 +1057,24 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
             &sec("MPMS 12.2.4 §10.2.1.1"),
             format!(
                 "Ttm = {} °F; Gcm = {} ×10⁻⁶ /°F",
-                fx(lang, l[2], 1),
-                crate::i18n::n(lang, f.get("gcm").trim())
+                fx(lang, l.ttm, 1),
+                match l.own_gcm {
+                    Some(g) => crate::i18n::n(lang, g.to_string()),
+                    None => crate::i18n::n(lang, f.get("gcm").trim()),
+                }
             ),
-            1.0 + (l[2] - 60.0) * gcm,
+            1.0 + (l.ttm - 60.0) * fill.gcm,
             9,
             "",
         ));
-        let bmva = r(l[0] + l[1], 0.01);
+        let bmva = r(l.bmv + l.sr, 0.01);
         out.push(step(
             &format!("BMVa {k}"),
             &sec("MPMS 12.2.4 §12.1"),
             format!(
                 "BMV = {} in³; SR = {} in³",
-                fx(lang, l[0], 2),
-                fx(lang, l[1], 2)
+                fx(lang, l.bmv, 2),
+                fx(lang, l.sr, 2)
             ),
             bmva,
             2,
@@ -712,17 +1093,17 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
             9,
             "",
         ));
-        let wd = r(bmva * r(l[3], 1e-6) * ccts, 1e-4);
+        let wd = r(bmva * r(l.ctdw, 1e-6) * ccts, 1e-4);
         out.push(step(
             &format!("WD {k}"),
             &sec("MPMS 12.2.4 §12.1, paso 3"),
             format!(
                 "BMVa = {} in³; CTDW = {}; CCTS = {}",
                 fx(lang, bmva, 2),
-                fx(lang, l[3], 6),
+                fx(lang, l.ctdw, 6),
                 fx(lang, ccts, 6)
             ),
-            bmva * r(l[3], 1e-6) * ccts,
+            bmva * r(l.ctdw, 1e-6) * ccts,
             6,
             "in³",
         ));
@@ -748,30 +1129,37 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
         4,
         "in³",
     ));
-    let cpsp = if double {
-        out.push(step(
-            "CPSp",
-            &sec("MPMS 12.2.4 §10.2.2.1"),
-            pick(
-                lang,
-                &[
+    let cpsp = if input.double_wall {
+        let (section, why) = if wall == "tanque" {
+            (
+                "MPMS 12.2.4 §10.2.2.3",
+                [
+                    "tanque abierto: va en 1",
+                    "open tank: it is 1",
+                    "tanque aberto: vale 1",
+                ],
+            )
+        } else {
+            (
+                "MPMS 12.2.4 §10.2.2.2",
+                [
                     "doble pared: va en 1",
                     "double wall: it is 1",
                     "parede dupla: vale 1",
                 ],
             )
-            .to_string(),
+        };
+        out.push(step(
+            "CPSp",
+            &sec(section),
+            pick(lang, &why).to_string(),
             1.0,
             6,
             "",
         ));
         1.0
     } else {
-        let (id, wt, e) = (
-            need_pos(f, "id").ok()?,
-            need_pos(f, "wt").ok()?,
-            need_pos(f, "e").ok()?,
-        );
+        let (id, wt, e) = (input.id, input.wt, input.e);
         out.push(step(
             pick(
                 lang,
@@ -833,7 +1221,14 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
 
 fn cite(f: &ModForm, _lang: Lang) -> String {
     if f.get("modo") == "bpv" {
-        "API MPMS 12.2.4 (1997, R2022) §8.1.12, §9 y Tabla 8".to_string()
+        if f.get("tipo") == "tanque" {
+            "API MPMS 12.2.4 (1997, R2022) §9.3, §12.2.3 a §12.2.7 y Tabla 8"
+        } else {
+            "API MPMS 12.2.4 (1997, R2022) §8.1.12, §9 y Tabla 8"
+        }
+        .to_string()
+    } else if f.get("pared") == "tanque" {
+        "API MPMS 12.2.4 (1997, R2022) §7, §10 y §12.2".to_string()
     } else {
         "API MPMS 12.2.4 (1997, R2022) §7, §10 y §12.1".to_string()
     }
@@ -854,7 +1249,12 @@ pub static SPEC: Spec = Spec {
     fields: &FIELDS,
     compute,
     cite,
-    defaults: &[("modo", "pasada"), ("pared", "simple"), ("tipo", "uni")],
+    defaults: &[
+        ("modo", "pasada"),
+        ("pared", "simple"),
+        ("tipo", "uni"),
+        ("escala", "gal"),
+    ],
     steps,
 };
 
@@ -864,6 +1264,13 @@ pub const EJ1: &str = "?pantalla=probador&modo=pasada&llenados=6931.27%20-4%2086
 /// Ejemplo 2 de §13: BPV de tres viajes redondos.
 #[cfg(test)]
 pub const EJ2_BPV: &str = "?pantalla=probador&modo=bpv&tipo=bi&volumenes=21179.6724%2021207.2762%2021182.1331%2021208.6287%2021182.1628%2021207.7040";
+
+/// Ejemplo 4 de §13, corrida 1: tanque abierto con dos medidas de distinto Gcm.
+#[cfg(test)]
+pub const EJ4: &str = "?pantalla=probador&modo=pasada&pared=tanque&tp=70.2&gc=18.6&llenados=116202.2%20-300%2070.4%200.999976%2018.6%0A115502.5%20-280%2070.6%200.999951%2026.5";
+/// Ejemplo 4 de §13: BPV del tanque con las corridas 1 y 2.
+#[cfg(test)]
+pub const EJ4_BPV: &str = "?pantalla=probador&modo=bpv&tipo=tanque&objetivo=1000&corridas=231127.1048%201000.60%20-0.20%0A230921.0146%201000.60%200.60";
 
 #[cfg(test)]
 mod tests {
@@ -995,6 +1402,171 @@ mod tests {
         assert_eq!(get("BPV (bbl)"), "4.36912");
         assert_eq!(get("Range (%)"), "0.009");
         assert_eq!(get("Within 0.020 %"), "Yes");
+    }
+
+    fn run(q: &str) -> Vec<Block> {
+        let (f, p) = SPEC.parse_query(q);
+        assert!(p.is_empty(), "{p:?}");
+        compute(&f, Lang::Es).unwrap()
+    }
+
+    fn err(q: &str) -> String {
+        let (f, _) = SPEC.parse_query(q);
+        let e = compute(&f, Lang::Es).unwrap_err();
+        match e {
+            Problem::Bad(m) => m,
+            e => crate::modules::problem_text(&SPEC, Lang::Es, &e).unwrap_or(format!("{e:?}")),
+        }
+    }
+
+    fn value(b: &[Block], u: &str) -> String {
+        b.iter()
+            .flat_map(|b| &b.rows)
+            .find(|r| r.unit == u)
+            .unwrap_or_else(|| panic!("sin «{u}»"))
+            .rounded
+            .clone()
+    }
+
+    /// Ejemplo 4 (§13.4), tanque abierto: las tres corridas con el Gcm de cada medida, el BPV de
+    /// las dos primeras y la comprobación con la tercera, tras ajustar las escalas.
+    #[test]
+    fn example_4_open_tank() {
+        for (q, want) in [
+            (EJ4, "231127,1048"),
+            (
+                "?modo=pasada&pared=tanque&tp=72.5&gc=18.6&llenados=116202.2%20-300%2072.6%200.999987%2018.6%0A115502.5%20-490%2072.8%200.999961%2026.5",
+                "230921,0146",
+            ),
+            (
+                "?modo=pasada&pared=tanque&tp=73.6&gc=18.6&llenados=116202.2%20-300%2073.8%200.999973%2018.6%0A115502.5%20-345%2074.0%200.999947%2026.5",
+                "231064,5187",
+            ),
+        ] {
+            assert_eq!(value(&run(q), "WDzb (in³)"), want);
+        }
+        let b = run(EJ4_BPV);
+        // La norma los imprime a 0,1 in³: 230942,3; 230921,0; 230931,7; 0,009 %; −0,030 %.
+        assert_eq!(value(&b, "CPV 1 (in³)"), "230942,3048");
+        assert_eq!(value(&b, "CPV 2 (in³)"), "230921,0146");
+        assert_eq!(value(&b, "Rango (%)"), "0,009");
+        assert_eq!(value(&b, "Dentro de 0,020 %"), "Sí");
+        assert_eq!(value(&b, "BPV (in³)"), "230931,6597");
+        assert_eq!(value(&b, "BPV (gal)"), "999,704");
+        assert_eq!(value(&b, "Diferencia con el objetivo (%)"), "-0,030");
+        assert!(b[0].notes[0].contains("§9.3 b"));
+        let b = run("?modo=bpv&tipo=tanque&objetivo=1000&corridas=231064.5187%201000.60%200.40");
+        assert_eq!(value(&b, "CPV 1 (in³)"), "231018,3187");
+        assert_eq!(value(&b, "Diferencia con el objetivo (%)"), "0,008");
+        assert_eq!(value(&b, "Dentro de ±0,010 %"), "Sí");
+        assert!(b[0].rows.iter().all(|r| !r.unit.starts_with("BPV")));
+        // Con las escalas en barriles da lo mismo.
+        let b = run(
+            "?modo=bpv&tipo=tanque&escala=bbl&objetivo=100&corridas=970200%20100.05%200.05%0A970300%20100.05%200.05",
+        );
+        assert_eq!(value(&b, "CPV 2 (in³)"), "970300,0000");
+        assert_eq!(value(&b, "BPV (bbl)"), "100,0052");
+        // Los pasos terminan en los mismos números.
+        let (f, _) = SPEC.parse_query(EJ4_BPV);
+        for lang in [Lang::Es, Lang::En, Lang::Pt] {
+            let st = steps(&f, lang).unwrap();
+            assert_eq!(st[0].value, 230942.3048);
+            assert_eq!(r(st.last().unwrap().value, 0.001), -0.030);
+        }
+        let (f, _) = SPEC.parse_query(EJ4);
+        let st = steps(&f, Lang::En).unwrap();
+        assert_eq!(st.last().unwrap().value, 231127.1048);
+        let cts: Vec<&str> = st
+            .iter()
+            .filter(|x| x.what.ends_with("CTStm"))
+            .map(|x| x.data.as_str())
+            .collect();
+        assert!(
+            cts[0].contains("18.6") && cts[1].contains("26.5"),
+            "{cts:?}"
+        );
+        let cps = st.iter().find(|x| x.what == "CPSp").unwrap();
+        assert!(cps.section.ends_with("§10.2.2.3"));
+    }
+
+    /// El tanque se rechaza con datos incompletos y fuera de 0,020 % dice que no.
+    #[test]
+    fn open_tank_limits() {
+        let q = |runs: &str| format!("?modo=bpv&tipo=tanque&objetivo=1000&corridas={runs}");
+        assert!(err(&q("231127%201000.6")).starts_with("Cada corrida lleva tres"));
+        assert!(err(&q("231127%200.6%201000")).starts_with("Cada corrida lleva tres"));
+        assert_eq!(
+            err("?modo=bpv&tipo=tanque&corridas=231127%201000%200"),
+            "Missing(\"objetivo\")"
+        );
+        let b = run(&q("231000%201000%200%0A231100%201000%200"));
+        assert_eq!(value(&b, "Rango (%)"), "0,043");
+        assert_eq!(value(&b, "Dentro de 0,020 %"), "No");
+        assert!(b[0].notes.is_empty());
+        let b = run(&q("231030%201000%200"));
+        assert_eq!(value(&b, "Dentro de ±0,010 %"), "No");
+        // Una pasada de tanque no pide ni usa la presión.
+        assert_eq!(value(&run(&format!("{EJ4}&pp=39")), "CPLp"), "1,000000");
+    }
+
+    /// Gcm por llenado: el quinto número manda sobre el campo; con 0 en el CTDW, se calcula.
+    #[test]
+    fn own_gcm_is_the_fifth_number() {
+        let q = |line: &str| {
+            format!("?modo=pasada&pared=tanque&tp=70.2&gc=18.6&gcm=26.5&llenados={line}")
+        };
+        let w = |line: &str| value(&run(&q(line)), "WDzb (in³)");
+        let own = "116202.2%20-300%2070.4%200.999976%2018.6";
+        assert_eq!(w(own), "115899,7660");
+        assert_eq!(
+            w("116202.2%20-300%2070.4%200.999976%2026.5"),
+            w("116202.2%20-300%2070.4%200.999976")
+        );
+        assert_eq!(
+            w("116202.2%20-300%2070.4%200%2026.5"),
+            w("116202.2%20-300%2070.4")
+        );
+        // Con todos los Gcm en los renglones, el campo general no hace falta.
+        let all = q(own).replace("&gcm=26.5", "");
+        assert_eq!(value(&run(&all), "WDzb (in³)"), "115899,7660");
+        assert_eq!(err(&all.replace("%2018.6", "")), "Missing(\"gcm\")");
+    }
+
+    /// Un coeficiente escrito como lo imprime la norma (0,0000265), cero o negativo es un error que
+    /// dice cómo escribirlo; antes la corrección quedaba en 1 sin aviso.
+    #[test]
+    fn coefficients_are_in_millionths() {
+        for (from, to) in [
+            ("gcm=26.5", "gcm=0.0000265"),
+            ("gc=18.6", "gc=0.0000186"),
+            ("gc=18.6", "gc=-18.6"),
+            ("gcm=26.5", "gcm=0"),
+        ] {
+            let m = err(&EJ1.replace(from, to));
+            assert!(m.ends_with("escribe 26,5, no 0,0000265."), "{m}");
+        }
+        let m = err(&EJ4.replace("0.999976%2018.6", "0.999976%200.0000186"));
+        assert!(m.contains("Gcm") && m.contains("×10⁻⁶"), "{m}");
+    }
+
+    /// Datos que daban un CPLp o un volumen negativos.
+    #[test]
+    fn impossible_passes_are_rejected() {
+        assert!(err(&EJ1.replace("pp=39", "pp=400000")).contains("§10.1.2"));
+        assert!(err(&EJ1.replace("pp=39", "pp=-39")).contains("no puede ser negativo"));
+        assert!(err(&EJ1.replace("6931.27%20-4", "6931.27%20-7000")).contains("SR"));
+        assert!(err(&EJ1.replace("tp=86", "tp=-90000")).contains("temperaturas"));
+    }
+
+    /// Ejemplo 3 (§13.3): su BPV en barriles va a 6 decimales y el del ejemplo 2 en galones a 3
+    /// (Tabla 8). Las pasadas del 3 no salen aquí: su CTSp usa Ga, Gl y Td.
+    #[test]
+    fn bpv_decimals_follow_table_8() {
+        let b = run("?modo=bpv&volumenes=3480.7671%203481.0019%203480.7750");
+        assert_eq!(value(&b, "BPV (in³)"), "3480,8480");
+        assert_eq!(value(&b, "BPV (gal)"), "15,0686");
+        assert_eq!(value(&b, "BPV (bbl)"), "0,358776");
+        assert_eq!(value(&run(EJ2_BPV), "BPV (gal)"), "183,503");
     }
 
     fn verdict(q: &str) -> String {

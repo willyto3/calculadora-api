@@ -488,12 +488,14 @@ pub fn localize_cite(lang: Lang, s: &str) -> String {
             ("Tabla", "Table"),
             ("Ec.", "Eq."),
             (" a ", " to "),
+            ("paso", "step"),
         ],
         Lang::Pt => &[
             (" y ", " e "),
             ("Apéndice", "Apêndice"),
             ("Tabla", "Tabela"),
             ("Ec.", "Eq."),
+            ("paso", "passo"),
         ],
     };
     pairs
@@ -526,6 +528,13 @@ pub const EXAMPLES: &[(Screen, &str, Lang, &str)] = &[
         crate::prover::EJ2_BPV,
         Lang::En,
         "42389.1924",
+    ),
+    (Screen::Prover, crate::prover::EJ4, Lang::Es, "231127,1048"),
+    (
+        Screen::Prover,
+        crate::prover::EJ4_BPV,
+        Lang::En,
+        "230931.6597",
     ),
     (Screen::Marine, crate::marine::ANEXO_A, Lang::Es, "0,9986"),
     (Screen::Marine, crate::marine::A31, Lang::Es, "132,12"),
