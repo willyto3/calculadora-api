@@ -608,7 +608,7 @@ fn type_a_rounded(values: &[f64], a: &c3::TypeA) -> TypeARounded {
         mean,
         s: at_least(a.s, 6, 3),
         u,
-        percent: (!zero).then(|| u.0 * 100.0 / mean.0.abs()),
+        percent: (!zero).then_some(u.0 * 100.0 / mean.0.abs()),
     }
 }
 

@@ -88,7 +88,7 @@ pub fn primary(voyages: &[Voyage]) -> Result<Primary, NormError> {
         .map(|(x, out)| !out && (low..=high).contains(x))
         .collect();
     let (qv, qs) = sums(voyages, |i| qualifies[i]);
-    let vef_raw = (qualifies.iter().filter(|q| **q).count() >= 5).then(|| qv / qs);
+    let vef_raw = (qualifies.iter().filter(|q| **q).count() >= 5).then_some(qv / qs);
     Ok(Primary {
         ratios,
         rejected,
