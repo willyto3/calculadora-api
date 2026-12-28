@@ -1272,7 +1272,10 @@ fn range_text(lang: Lang, e: &RangeError) -> String {
     };
     // La sección de MPMS 11.1 que pone el límite (api_core::norm), si el texto no la nombra.
     let detail = match e.cite() {
-        Some(c) if !detail.contains('§') => format!("{detail}, {}", c.section),
+        Some(c) if !detail.contains('§') => {
+            let section = crate::modules::localize_cite(lang, c.section);
+            format!("{detail}, {section}")
+        }
         _ => detail,
     };
     format!("{prefix}: {detail}. {}", check_text(lang, check))
@@ -1421,6 +1424,18 @@ mod tests {
             error_text(Lang::En, &FormError::NotANumber("x".into())),
             "“x” is not a number. Use digits only, with a decimal point or comma."
         );
+    }
+
+    /// La sección que el texto no nombra se agrega en el idioma de la pantalla.
+    #[test]
+    fn added_section_is_localized() {
+        let e = FormError::Range(OutOfRange(RangeError::Rho60Group {
+            rho60: 520.7,
+            group: Group::Crude,
+        }));
+        assert!(error_text(Lang::Es, &e).contains(", §11.1.6.1 paso 3."));
+        assert!(error_text(Lang::En, &e).contains(", §11.1.6.1 step 3."));
+        assert!(error_text(Lang::Pt, &e).contains(", §11.1.6.1 passo 3."));
     }
 
     #[test]
