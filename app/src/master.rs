@@ -55,7 +55,7 @@ static FIELDS: [Field; 27] = [
         ["Líquido", "Liquid", "Líquido"],
         &[
             ("crudo", ["Crudo", "Crude oil", "Petróleo cru"]),
-            ("producto", ["Producto refinado", "Refined product", "Produto refinado"]),
+            ("producto", ["Producto", "Product", "Produto"]),
             ("agua", ["Agua", "Water", "Água"]),
         ],
         RUNS,
