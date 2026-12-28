@@ -310,6 +310,8 @@ pub enum Screen {
     Evap,
     /// Caudal por una placa de orificio (MPMS 14.3, AGA 3).
     Orifice,
+    /// Propiedades del gas natural por su composición (MPMS 14.5, GPA 2172).
+    Gas,
 }
 
 /// Calculadoras activas en la app de Android. Para activar otra, basta con agregarla aquí; las
@@ -347,7 +349,7 @@ impl Screen {
     }
 
     /// Las calculadoras, en el orden de las pestañas y de las tarjetas del inicio.
-    pub const ALL: [Screen; 16] = [
+    pub const ALL: [Screen; 17] = [
         Screen::Api,
         Screen::Vcf,
         Screen::Line,
@@ -364,6 +366,7 @@ impl Screen {
         Screen::Truck,
         Screen::Evap,
         Screen::Orifice,
+        Screen::Gas,
     ];
 
     pub fn key(self) -> &'static str {
@@ -385,6 +388,7 @@ impl Screen {
             Screen::Truck => "camion",
             Screen::Evap => "evaporacion",
             Screen::Orifice => "orificio",
+            Screen::Gas => "gas-natural",
         }
     }
 
