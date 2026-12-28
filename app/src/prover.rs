@@ -213,17 +213,17 @@ static FIELDS: [Field; 15] = [
             (
                 "uni",
                 [
-                    "Unidireccional: cada pasada es un volumen",
+                    "Unidireccional: un volumen por pasada",
                     "Unidirectional: each pass is a volume",
-                    "Unidirecional: cada passagem é um volume",
+                    "Unidirecional: um volume por passagem",
                 ],
             ),
             (
                 "bi",
                 [
-                    "Bidireccional: ida y vuelta suman un viaje",
-                    "Bidirectional: out and back add up to a round trip",
-                    "Bidirecional: ida e volta somam uma viagem",
+                    "Bidireccional: suma ida y vuelta",
+                    "Bidirectional: adds out and back",
+                    "Bidirecional: soma ida e volta",
                 ],
             ),
             (
@@ -231,7 +231,7 @@ static FIELDS: [Field; 15] = [
                 [
                     "Tanque abierto: corridas con sus escalas",
                     "Open tank: runs with their scales",
-                    "Tanque aberto: corridas com as suas escalas",
+                    "Tanque aberto: corridas com escalas",
                 ],
             ),
         ]),

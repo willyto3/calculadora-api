@@ -49,49 +49,49 @@ static FIELDS: [Field; 10] = [
             (
                 "xmr",
                 [
-                    "Límites de control: gráfico XmR (13.2)",
-                    "Control limits: XmR chart (13.2)",
-                    "Limites de controle: gráfico XmR (13.2)",
+                    "Límites: gráfico XmR (13.2)",
+                    "Limits: XmR chart (13.2)",
+                    "Limites: gráfico XmR (13.2)",
                 ],
             ),
             (
                 "rango",
                 [
-                    "Límites de control: rango de las corridas (13.2)",
-                    "Control limits: range of the runs (13.2)",
-                    "Limites de controle: faixa das corridas (13.2)",
+                    "Límites: rango de las corridas (13.2)",
+                    "Limits: range of the runs (13.2)",
+                    "Limites: faixa das corridas (13.2)",
                 ],
             ),
             (
                 "corridas",
                 [
-                    "Límites de control: factores de prueba (13.2)",
-                    "Control limits: trial factors (13.2)",
-                    "Limites de controle: fatores de prova (13.2)",
+                    "Límites: factores de prueba (13.2)",
+                    "Limits: trial factors (13.2)",
+                    "Limites: fatores de prova (13.2)",
                 ],
             ),
             (
                 "tipoa",
                 [
-                    "Incertidumbre Tipo A de valores repetidos (13.3)",
-                    "Type A uncertainty of repeated values (13.3)",
-                    "Incerteza Tipo A de valores repetidos (13.3)",
+                    "Tipo A: valores repetidos (13.3)",
+                    "Type A: repeated values (13.3)",
+                    "Tipo A: valores repetidos (13.3)",
                 ],
             ),
             (
                 "porrango",
                 [
-                    "Incertidumbre con el rango de n valores (13.3)",
-                    "Uncertainty from the range of n values (13.3)",
-                    "Incerteza pela faixa de n valores (13.3)",
+                    "Con el rango de n valores (13.3)",
+                    "From the range of n values (13.3)",
+                    "Pela faixa de n valores (13.3)",
                 ],
             ),
             (
                 "combinada",
                 [
-                    "Incertidumbre combinada y expandida (13.3)",
-                    "Combined and expanded uncertainty (13.3)",
-                    "Incerteza combinada e expandida (13.3)",
+                    "Combinada y expandida (13.3)",
+                    "Combined and expanded (13.3)",
+                    "Combinada e expandida (13.3)",
                 ],
             ),
         ]),

@@ -219,7 +219,7 @@ static FIELDS: [Field; 14] = [
                 "si",
                 [
                     "Por la proa (cuña al revés: se usa L − U)",
-                    "By the head (reverse wedge: L − U is used)",
+                    "By the head (reverse wedge: uses L − U)",
                     "Pela proa (cunha invertida: usa-se L − U)",
                 ],
             ),

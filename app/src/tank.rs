@@ -535,7 +535,8 @@ pub fn tank_steps(lang: Lang, f: &TankForm, r: &TankResult) -> Vec<Step> {
     let step =
         |what: &str, section: &str, data: String, value: f64, digits: usize, unit: &str| Step {
             what: what.to_string(),
-            section: section.to_string(),
+            // «Ec.», «Tabla», «y»… en el idioma de la pantalla.
+            section: crate::modules::localize_cite(lang, section),
             data,
             value,
             digits,

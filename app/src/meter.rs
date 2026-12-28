@@ -743,7 +743,8 @@ pub fn meter_steps(lang: Lang, f: &MeterForm, r: &TicketResult) -> Vec<Step> {
     let step =
         |what: &str, section: &str, data: String, value: f64, digits: usize, unit: &str| Step {
             what: what.to_string(),
-            section: section.to_string(),
+            // «Ec.», «Tabla», «y»… en el idioma de la pantalla.
+            section: crate::modules::localize_cite(lang, section),
             data,
             value,
             digits,
@@ -1219,7 +1220,7 @@ static ES: MeterTexts = MeterTexts {
     wt: "Espesor de pared (WT)",
     prover: "Tipo de probador",
     prover_int: "Detectores internos (Ec. 4)",
-    prover_cap: "Desplazador cautivo, detectores externos (Ec. 5)",
+    prover_cap: "Cautivo, con detectores externos",
     prover_dbl: "Doble pared (CPSp = 1)",
     imf: "IMF de la corrida",
     mf_run: "MF, datos promedio",
@@ -1347,7 +1348,7 @@ static EN: MeterTexts = MeterTexts {
     wt: "Wall thickness (WT)",
     prover: "Prover type",
     prover_int: "Internal detectors (Eq. 4)",
-    prover_cap: "Captive displacer, external detectors (Eq. 5)",
+    prover_cap: "Captive displacer, external detectors",
     prover_dbl: "Double wall (CPSp = 1)",
     imf: "Run IMF",
     mf_run: "MF, average data",
@@ -1475,7 +1476,7 @@ static PT: MeterTexts = MeterTexts {
     wt: "Espessura da parede (WT)",
     prover: "Tipo de provador",
     prover_int: "Detectores internos (Eq. 4)",
-    prover_cap: "Deslocador cativo, detectores externos (Eq. 5)",
+    prover_cap: "Deslocador cativo, detectores externos",
     prover_dbl: "Parede dupla (CPSp = 1)",
     imf: "IMF da corrida",
     mf_run: "MF, dados médios",
@@ -1768,7 +1769,12 @@ pub mod tests {
         assert_eq!(d[1].rounded, "849.1");
         let st = meter_steps(Lang::Pt, &f, &r);
         assert_eq!(st.last().unwrap().value, 31.586);
-        assert!(st.iter().any(|s| s.section.starts_with("MPMS 12.2 Ec. 13")));
+        // La cita va en el idioma de la pantalla.
+        assert!(st.iter().any(|s| s.section.starts_with("MPMS 12.2 Eq. 13")));
+        assert!(
+            st.iter()
+                .all(|s| !s.section.contains("Tabla ") && !s.section.contains(" y "))
+        );
     }
 
     #[test]

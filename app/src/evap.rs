@@ -90,9 +90,9 @@ static FIELDS: [Field; 36] = [
             (
                 "no",
                 [
-                    "Sin aislar, o solo la pared (aproximado)",
-                    "Not insulated, or shell only (approximate)",
-                    "Sem isolar, ou só o costado (aproximado)",
+                    "Sin aislar, o solo la pared (aprox.)",
+                    "Not insulated, or shell only (approx.)",
+                    "Sem isolar, ou só o costado (aprox.)",
                 ],
             ),
             (
