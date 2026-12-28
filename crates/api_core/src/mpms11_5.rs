@@ -264,10 +264,14 @@ pub fn round_half_up(x: f64, inc: f64) -> f64 {
     // El incremento es una potencia de 10: se trabaja con enteros de decimales.
     let decimals = (-inc.log10()).round().max(0.0) as i32;
     let scale = 10f64.powi(decimals);
-    // Corrige el error de representación (p. ej. 2.675 guardado como 2.67499999…).
-    let y = (x.abs() * scale * 1e9).round() / 1e9;
+    // Corrige el error de representación (p. ej. 2.675 guardado como 2.67499999…). La holgura
+    // crece con el número: con 145311.705 a 0.01 el error ya pasa de 1e-9.
+    let y = x.abs() * scale;
+    let whole = y.floor();
+    let tol = (y * 1e-15).max(5e-10);
+    let up = if y - whole >= 0.5 - tol { 1.0 } else { 0.0 };
     // `+ 0.0` quita el signo del cero (-0,001 a 2 decimales da 0,00 y no «-0,00»).
-    ((y + 0.5).floor() / scale).copysign(x) + 0.0
+    ((whole + up) / scale).copysign(x) + 0.0
 }
 
 /// Formato con `sig` cifras significativas (para los factores: la norma los da con 10).
@@ -290,6 +294,19 @@ mod tests {
         assert_eq!(round_half_up(0.125, 0.01), 0.13);
         assert_eq!(round_half_up(-1.25, 0.1), -1.3);
         assert_eq!(round_half_up(744.0791611, 0.01), 744.08);
+        // La mitad exacta también sube con números grandes (12.2 §6.2.2) y nada más sube.
+        assert_eq!(round_half_up(145311.705, 0.01), 145311.71);
+        assert_eq!(
+            round_half_up((20000.3697 + 20001.8416) / 2.0, 1e-4),
+            20001.1057
+        );
+        for k in (0..2_000_000u32).step_by(997) {
+            let half = (f64::from(k) * 2.0 + 1.0) / 200.0 + 140_000.0;
+            let want = (half * 100.0 + 0.4).round() / 100.0;
+            assert_eq!(round_half_up(half, 0.01), want, "{half}");
+            assert!(round_half_up(half - 1e-6, 0.01) < half, "{half}");
+        }
+        assert_eq!(round_half_up(2.999999999999, 0.01), 3.0);
         assert_eq!(significant(0.130313859, 10), "0.1303138590");
         assert_eq!(significant(158.879257, 10), "158.8792570");
     }

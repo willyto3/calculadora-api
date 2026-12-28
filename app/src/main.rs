@@ -2073,7 +2073,7 @@ fn ModuleScreen(
                                 },
                             }
                         }
-                        if let Some(h) = x.qty.then(|| i18n::qty_hint(lang, f.get(x.key))).flatten() {
+                        if let Some(h) = x.qty.then(|| i18n::qty_hint_any(lang, f.get(x.key))).flatten() {
                             p { class: "hint", "{h}" }
                         }
                         if let Some(h) = x.hint {

@@ -1055,6 +1055,22 @@ pub fn qty_hint(lang: Lang, s: &str) -> Option<String> {
     })
 }
 
+/// Como [`qty_hint`], para un cuadro con varios números o renglones: dice cuál se puede leer con
+/// separador de miles (el primero) y cómo se leyó.
+pub fn qty_hint_any(lang: Lang, s: &str) -> Option<String> {
+    let mut parts = s
+        .split(|c: char| c.is_whitespace() || c == ';')
+        .filter(|t| !t.is_empty());
+    let many = parts.clone().count() > 1;
+    let t = parts.find(|t| crate::form::ambiguous_thousands(t))?;
+    let hint = qty_hint(lang, t)?;
+    Some(if many {
+        format!("«{t}»: {hint}")
+    } else {
+        hint
+    })
+}
+
 fn range_text(lang: Lang, e: &RangeError) -> String {
     // El valor fuera de rango, con 4 decimales a lo más (antes salía con hasta 13).
     let num = |x: f64| {

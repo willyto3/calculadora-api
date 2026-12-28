@@ -316,14 +316,15 @@ pub fn round_increment(x: f64, inc: f64) -> f64 {
     let y = x.abs() / inc;
     let i = y.trunc();
     let frac = y - i;
-    let r = if (frac - 0.5).abs() < 1e-9 {
+    let r = if (frac - 0.5).abs() < (y * 1e-15).max(1e-9) {
         if i % 2.0 == 0.0 { i } else { i + 1.0 }
     } else {
         (y + 0.5).trunc()
     };
     let decimals = decimals_of(inc);
     let scale = 10f64.powi(decimals as i32);
-    ((r * inc * scale).round() / scale).copysign(x)
+    // `+ 0.0` quita el signo del cero: -0,001 a 2 decimales da 0,00 y no «-0,00».
+    ((r * inc * scale).round() / scale).copysign(x) + 0.0
 }
 
 /// Cantidad de decimales de un incremento como 0.05 o 0.00001.
