@@ -53,9 +53,9 @@ static FIELDS: [Field; 34] = [
             (
                 "usc",
                 [
-                    "in, psia, in H₂O, °F",
-                    "in, psia, in H₂O, °F",
-                    "in, psia, in H₂O, °F",
+                    "in, psia, °F",
+                    "in, psia, °F",
+                    "in, psia, °F",
                 ],
             ),
             ("si", ["mm, kPa, °C", "mm, kPa, °C", "mm, kPa, °C"]),
@@ -70,17 +70,17 @@ static FIELDS: [Field; 34] = [
             (
                 "gr",
                 [
-                    "Gas, con densidad relativa",
-                    "Gas, by relative density",
-                    "Gás, com densidade relativa",
+                    "Gas, por su Gr",
+                    "Gas, by its Gr",
+                    "Gás, por sua Gr",
                 ],
             ),
             (
                 "gas",
                 [
-                    "Gas, con su densidad",
-                    "Gas, by its density",
-                    "Gás, com a sua densidade",
+                    "Gas, por su ρ",
+                    "Gas, by its ρ",
+                    "Gás, por sua ρ",
                 ],
             ),
             ("liq", ["Líquido", "Liquid", "Líquido"]),
