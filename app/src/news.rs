@@ -30,6 +30,16 @@ pub const SHOWN: usize = 5;
 
 pub const ITEMS: &[Item] = &[
     Item {
+        version: "0.12.0",
+        place: Where::Web,
+        screen: Some(Screen::Orifice),
+        text: [
+            "Calculadora nueva, Placa de orificio (MPMS 14.3, AGA 3): caudal de gas natural o de un líquido, en unidades de campo o SI, y cuánto puede variar según tus equipos.",
+            "New calculator, Orifice meter (MPMS 14.3, AGA 3): flow of natural gas or a liquid, in field or SI units, and how much it can vary with your devices.",
+            "Calculadora nova, Placa de orifício (MPMS 14.3, AGA 3): vazão de gás natural ou de um líquido, em unidades de campo ou SI, e quanto pode variar conforme os seus equipamentos.",
+        ],
+    },
+    Item {
         version: "0.11.0",
         place: Where::Web,
         screen: Some(Screen::Evap),
