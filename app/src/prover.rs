@@ -249,6 +249,22 @@ fn complete_fills(fills: &[Vec<f64>], tp: f64) -> Option<Vec<([f64; 4], Option<f
         .collect()
 }
 
+/// Con las formas de los renglones ya revisadas, `complete_fills` solo falla si el agua no es
+/// líquida (MPMS 11.4.1, de 0 a 100 °C).
+fn water_not_liquid(lang: Lang) -> Problem {
+    Problem::Bad(
+        pick(
+            lang,
+            &[
+                "Para calcular el CTDW, las temperaturas del agua van de 32 a 212 °F (0 a 100 °C): revisa Tp y Ttm (MPMS 11.4.1 §5).",
+                "To calculate the CTDW, water temperatures go from 32 to 212 °F (0 to 100 °C): check Tp and Ttm (MPMS 11.4.1 §5).",
+                "Para calcular o CTDW, as temperaturas da água vão de 32 a 212 °F (0 a 100 °C): confira Tp e Ttm (MPMS 11.4.1 §5).",
+            ],
+        )
+        .to_string(),
+    )
+}
+
 /// Alguna temperatura de un CTDW calculado queda fuera de 1 a 40 °C (MPMS 11.4.1 §5).
 fn ctdw_out_of_range(full: &[([f64; 4], Option<f64>)], tp: f64) -> bool {
     full.iter().any(|(l, c)| {
@@ -279,20 +295,7 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
         ));
     }
     let tp = need(f, "tp")?;
-    // Con las formas de los renglones ya revisadas, lo que queda es agua que no es líquida.
-    let full = complete_fills(&fills, tp).ok_or_else(|| {
-        Problem::Bad(
-            pick(
-                lang,
-                &[
-                    "Para calcular el CTDW, las temperaturas del agua van de 32 a 212 °F (0 a 100 °C): revisa Tp y Ttm (MPMS 11.4.1 §5).",
-                    "To calculate the CTDW, water temperatures go from 32 to 212 °F (0 to 100 °C): check Tp and Ttm (MPMS 11.4.1 §5).",
-                    "Para calcular o CTDW, as temperaturas da água vão de 32 a 212 °F (0 a 100 °C): confira Tp e Ttm (MPMS 11.4.1 §5).",
-                ],
-            )
-            .to_string(),
-        )
-    })?;
+    let full = complete_fills(&fills, tp).ok_or_else(|| water_not_liquid(lang))?;
     let computed = full.iter().any(|(_, c)| c.is_some());
     let fills: Vec<Vec<f64>> = full.iter().map(|(l, _)| l.to_vec()).collect();
     let gcm = need(f, "gcm")? * 1e-6;
