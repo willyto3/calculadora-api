@@ -229,7 +229,7 @@ static FIELDS: [Field; 15] = [
             (
                 "tanque",
                 [
-                    "Tanque abierto: corridas con sus escalas",
+                    "Tanque abierto: corridas con escalas",
                     "Open tank: runs with their scales",
                     "Tanque aberto: corridas com escalas",
                 ],

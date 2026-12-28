@@ -148,7 +148,8 @@ export function liveSummary() {
     clearTimeout(tm);
     tm = setTimeout(update, 800);
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
-  update();
+  // Al abrir se espera igual: antes de leer el enlace y el idioma se ve un instante el ejemplo inicial.
+  tm = setTimeout(update, 800);
 }
 
 // Lleva al resultado completo y le pasa el foco (lector de pantalla).

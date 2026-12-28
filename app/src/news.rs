@@ -30,6 +30,46 @@ pub const SHOWN: usize = 5;
 
 pub const ITEMS: &[Item] = &[
     Item {
+        version: "0.11.2",
+        place: Where::Web,
+        screen: None,
+        text: [
+            "Las quince calculadoras se revisaron contra sus normas: más avisos cuando un dato no puede ser o la norma no lo cubre, y errores que dicen la sección.",
+            "All fifteen calculators were checked against their standards: more warnings when a value cannot be right or the standard does not cover it, and errors that name the section.",
+            "As quinze calculadoras foram conferidas com as suas normas: mais avisos quando um dado não pode ser ou a norma não o cobre, e erros que dizem a seção.",
+        ],
+    },
+    Item {
+        version: "0.11.2",
+        place: Where::Web,
+        screen: Some(Screen::Prover),
+        text: [
+            "Probador calcula tanques abiertos con sus escalas y el BPV objetivo (MPMS 12.2.4), y cada medida de prueba puede llevar su propio coeficiente.",
+            "Prover calculates open tanks with their scales and the target BPV (MPMS 12.2.4), and each test measure can have its own coefficient.",
+            "Provador calcula tanques abertos com as suas escalas e o BPV alvo (MPMS 12.2.4), e cada medida de prova pode ter o seu próprio coeficiente.",
+        ],
+    },
+    Item {
+        version: "0.11.2",
+        place: Where::Web,
+        screen: Some(Screen::Marine),
+        text: [
+            "En Medición marina, el factor de experiencia del buque resta el OBQ o ROB si lo escribes y deja fuera los viajes con error grueso, como pide MPMS 17.9.",
+            "In Marine measurement, the vessel experience factor deducts the OBQ or ROB if you type it and leaves out voyages with a gross error, as MPMS 17.9 asks.",
+            "Em Medição marítima, o fator de experiência do navio subtrai o OBQ ou ROB se você o digitar e deixa de fora as viagens com erro grosseiro, como pede a MPMS 17.9.",
+        ],
+    },
+    Item {
+        version: "0.11.2",
+        place: Where::Both,
+        screen: Some(Screen::Api),
+        text: [
+            "Gravedad API avisa si la referencia de la escala del hidrómetro o el menisco se salen de lo usual.",
+            "API Gravity warns you if the hydrometer scale reference or the meniscus is outside the usual values.",
+            "Gravidade API avisa se a referência da escala do densímetro ou o menisco saem do usual.",
+        ],
+    },
+    Item {
         version: "0.11.0",
         place: Where::Web,
         screen: Some(Screen::Evap),
