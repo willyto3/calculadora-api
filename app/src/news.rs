@@ -30,6 +30,16 @@ pub const SHOWN: usize = 5;
 
 pub const ITEMS: &[Item] = &[
     Item {
+        version: "0.11.1",
+        place: Where::Web,
+        screen: Some(Screen::Fluids),
+        text: [
+            "En Agua y etanol, mezclas para quien mezcla y mide (escenarios 1 a 3 de MPMS 11.3.4): con las corrientes medidas salen el volumen, la densidad y el % de etanol de la mezcla, y cuánta gasolina base entró.",
+            "In Water and ethanol, blends for those who blend and measure (scenarios 1 to 3 of MPMS 11.3.4): from the measured streams you get the blend's volume, density and ethanol %, and how much gasoline base went in.",
+            "Em Água e etanol, misturas para quem mistura e mede (cenários 1 a 3 da MPMS 11.3.4): com as correntes medidas saem o volume, a densidade e o % de etanol da mistura, e quanta gasolina base entrou.",
+        ],
+    },
+    Item {
         version: "0.11.0",
         place: Where::Web,
         screen: Some(Screen::Evap),

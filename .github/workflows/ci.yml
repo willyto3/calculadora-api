@@ -372,6 +372,16 @@ jobs:
           URL="$mz" shot 412-mezcla 412 2600
           URL="$mz" LENG=pt-BR shot 412-mezcla-portugues 412 2600 --force-dark-mode
           URL="$mz&pasos=1" shot 412-mezcla-pasos 412 5200
+          # Escenarios 1 a 3 de 11.3.4: ejemplo de la Tabla 2 (§6.2 a §6.4) y el escenario 3 sin resultado.
+          e0='?pantalla=agua-etanol&modo=mezcla&ut=F&up=psi&ve=49.644&te=76&pe=54&de=788&tb=53&pb=36&t=57&p=30'
+          URL="$e0&conocida=esc1&vb=50.603&db=781" shot 1366x650-mezcla-esc1 1366 650 "$desk"
+          URL="$e0&conocida=esc1&vb=50.603&db=781" shot 412-mezcla-esc1 412 3000
+          URL="$e0&conocida=esc1&vb=50.603&db=781" shot 320-mezcla-esc1 320 3400
+          URL="$e0&conocida=esc2&db=781&v=99.926" LENG=en-US shot 1366x650-mezcla-esc2-ingles 1366 1100 "$desk" --force-dark-mode
+          URL="$e0&conocida=esc2&db=781&v=99.926&pasos=1" shot 412-mezcla-esc2-pasos 412 6400
+          URL="$e0&conocida=esc3&v=99.926&dobs=785.023" LENG=pt-BR shot 412-mezcla-esc3-portugues 412 3000 --force-dark-mode
+          URL="$e0&conocida=esc3&v=99.926&dobs=740" shot 412-mezcla-esc3-sin-resultado 412 1500
+          URL='?pantalla=agua-etanol&modo=mezcla&conocida=esc2' shot 1366x650-mezcla-esc2-vacia 1366 650 "$desk"
           URL='?ayuda=1' shot 1366x650-ayuda 1366 650 "$desk"
           URL='?ayuda=1' shot 412-ayuda 412 1800
           URL='?ayuda=1' LENG=en-US shot 412-ayuda-ingles 412 1800

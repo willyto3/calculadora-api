@@ -13,14 +13,11 @@ En el orden acordado (ver `docs/decisiones.md`):
 
 - **5. GLP y LGN:** MPMS 11.2.4 (tablas 23E, 24E, 53E, 54E, 59E y 60E), 11.2.5 (presión de
   vapor) y 11.2.2/11.2.2M (CPL). Van juntas: el CPL necesita la presión de vapor.
-- **Escenarios 1 a 3 de MPMS 11.3.4** (§6.2 a §6.4 y Anexo C): para quien mezcla y mide los dos
-  componentes. La calculadora de agua y etanol (0.8.0) trae solo el escenario 4, el de quien
-  recibe la mezcla; Willy los dejó para después (23 dic).
 
 Después, según el plan de una sola app, cálculos de cantidades y medición:
 
 - Hechos: **MPMS 12.1.1** (Tanque), **12.2** (Medidor, con la prueba) y **11.3.3/11.3.4** (Agua
-  y etanol).
+  y etanol, con los cuatro escenarios de mezcla).
 - Hechos también: **MPMS 12.2.4** (Probador), **13.2 y 13.3** (Estadística) y **17.9 y 17.4**
   (Medición marina), en 0.10.0.
 - Hecho también: **MPMS 2.2A** (Aforo de tanques), en 0.11.0. Queda como idea armar la tabla de

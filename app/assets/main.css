@@ -504,6 +504,15 @@ p.error {
 .vcf-in > .hint { margin-bottom: var(--space-3); }
 .fluid-in > .hint { margin-bottom: var(--space-3); }
 .fluid-seg { margin-bottom: var(--space-3); }
+/* Mezclas, escenarios 1 a 3: una columna por corriente y una fila por magnitud, con su unidad al
+   lado del nombre. Lo que el escenario halla va como texto, a la altura del campo. */
+.blend-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1) var(--space-2); align-items: center; margin-bottom: var(--space-3); }
+.blend-grid input[type=text] { margin: 0; padding: 0 var(--space-2); }
+.blend-grid input[type=text]::placeholder { font-size: 0.8125rem; }
+.blend-col { font-size: 0.875rem; font-weight: 600; align-self: end; line-height: 1.2; }
+.blend-mag { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-2); font-size: 0.875rem; color: var(--muted); }
+.blend-mag select { width: auto; margin: 0; }
+.blend-grid .found { font-size: 0.8125rem; color: var(--muted); text-align: center; }
 .vcf-in > .link-btn { margin: var(--space-1) 0 var(--space-4); font: inherit; font-weight: 500; background: transparent; cursor: pointer; }
 #pantalla-titulo:focus { outline: none; }
 #pantalla-titulo:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

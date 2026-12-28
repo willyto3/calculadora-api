@@ -6,16 +6,18 @@
 //!   del Anexo E, CTPL, volumen y densidad.
 //! - Mezcla gasolina-etanol (API MPMS 11.3.4-2019): escenario 4 (con la densidad de la
 //!   mezcla) o la densidad de la gasolina base conocida; α y volumen en exceso, CTPL y
-//!   volumen a la base. Los escenarios 1 a 3 quedan para después.
+//!   volumen a la base. Los escenarios 1 a 3, para quien mezcla, están en `blending.rs`.
 
+use crate::blending::{self, Mix};
 use crate::conv::Row;
 use crate::form::{build_query, parse_num, url_decode};
 use crate::i18n::{Lang, n};
+use crate::modules::T3;
 use crate::steps::Step;
 use api_core::calculator::TempUnit;
 use api_core::mpms11_1::{OutOfRange, PressureUnit, RangeError};
 use api_core::mpms11_3_3::{self as e33, Ethanol, EthanolBase, EthanolGrade, EthanolInput};
-use api_core::mpms11_3_4::{self as e34, BlendFactors, Scenario4};
+use api_core::mpms11_3_4::{self as e34, BlendFactors, BlendingError, Scenario4};
 use api_core::mpms11_4_1::{
     self as w41, Ctdw, Water, WaterBase, WaterInput, WaterPressureUnit, WaterWarning,
 };
@@ -52,11 +54,22 @@ pub struct FluidsForm {
     pub d: String,
     pub d_kind: String,
     /// Mezcla: % de etanol nominal, densidad a 60 °F del etanol y de la mezcla o de la
-    /// gasolina base, según `known` (`mezcla` o `bob`).
+    /// gasolina base, según `known` (`mezcla` o `bob`; `esc1` a `esc3` en los escenarios 1 a 3).
     pub pct: String,
     pub rho_e: String,
     pub rho_m: String,
     pub known: String,
+    /// Mezcla, escenarios 1 a 3: volumen, temperatura y presión del etanol y de la gasolina base
+    /// (los de la mezcla son `v`, `t` y `p`), densidad de la gasolina base a 60 °F y densidad de
+    /// la mezcla a su t y P.
+    pub v_e: String,
+    pub t_e: String,
+    pub p_e: String,
+    pub v_b: String,
+    pub t_b: String,
+    pub p_b: String,
+    pub rho_b: String,
+    pub rho_obs: String,
 }
 
 impl Default for FluidsForm {
@@ -80,6 +93,14 @@ impl Default for FluidsForm {
             rho_e: String::new(),
             rho_m: String::new(),
             known: "mezcla".into(),
+            v_e: String::new(),
+            t_e: String::new(),
+            p_e: String::new(),
+            v_b: String::new(),
+            t_b: String::new(),
+            p_b: String::new(),
+            rho_b: String::new(),
+            rho_obs: String::new(),
         }
     }
 }
@@ -89,6 +110,8 @@ impl Default for FluidsForm {
 pub enum FluidsProblem {
     /// Falta un dato obligatorio (la clave del texto que lo nombra).
     Missing(&'static str),
+    /// Falta un dato obligatorio de los escenarios 1 a 3 (su nombre en los tres idiomas).
+    MissingName(T3),
     /// El texto no es un número.
     NotANumber(String),
     /// La norma no define el caso o la iteración no converge.
@@ -99,6 +122,10 @@ pub enum FluidsProblem {
     Pressure,
     /// Agua fuera de 0 a 100 °C.
     WaterTemperature,
+    /// Un volumen o una densidad de los escenarios 1 a 3 es cero o negativo.
+    NotPositive,
+    /// Sin resultado en los escenarios 1 a 3 de la mezcla.
+    Blending(BlendingError),
 }
 
 /// Avisos de la mezcla, que no detienen el cálculo.
@@ -139,6 +166,7 @@ pub enum FluidsResult {
     Ctdw(Ctdw),
     Ethanol(Ethanol),
     Blend(Blend),
+    Mix(Mix),
 }
 
 pub fn temp_unit_from_key(k: &str) -> TempUnit {
@@ -174,7 +202,7 @@ fn water_pressure(k: &str) -> WaterPressureUnit {
     }
 }
 
-fn pressure_unit(k: &str) -> PressureUnit {
+pub fn pressure_unit(k: &str) -> PressureUnit {
     match k {
         "psi" => PressureUnit::Psig,
         "bar" => PressureUnit::Bar,
@@ -207,6 +235,8 @@ impl FluidsForm {
             self.t.clear();
             self.t_prover.clear();
             self.t_measure.clear();
+            self.t_e.clear();
+            self.t_b.clear();
         }
     }
 
@@ -216,6 +246,9 @@ impl FluidsForm {
 
     /// Los datos obligatorios están vacíos: la pantalla muestra la ayuda y no un error.
     pub fn is_empty(&self) -> bool {
+        if let Some(sc) = blending::scenario(self) {
+            return blending::is_empty(self, sc);
+        }
         let fields: Vec<&String> = match self.mode.as_str() {
             "agua" if self.is_ctdw() => vec![&self.t_prover, &self.t_measure],
             "mezcla" => vec![&self.t, &self.pct, &self.rho_m],
@@ -225,6 +258,9 @@ impl FluidsForm {
     }
 
     pub fn compute(&self) -> Result<FluidsResult, FluidsProblem> {
+        if let Some(sc) = blending::scenario(self) {
+            return blending::compute(self, sc).map(FluidsResult::Mix);
+        }
         let num =
             |s: &str, key: &'static str, required: bool| -> Result<Option<f64>, FluidsProblem> {
                 if s.trim().is_empty() {
@@ -853,50 +889,40 @@ fn ethanol_steps_raw(lang: Lang, f: &FluidsForm, r: &Ethanol) -> Vec<Step> {
     ]
 }
 
-fn blend_steps_raw(lang: Lang, f: &FluidsForm, r: &Blend) -> Vec<Step> {
+/// Pasos comunes a todas las mezclas: volumen en exceso, α60 de la gasolina base, en exceso y de
+/// la mezcla, Fs, CTL y CPL.
+pub fn factor_steps(
+    lang: Lang,
+    phi: f64,
+    rho60_bob: f64,
+    excess: f64,
+    o: &BlendFactors,
+) -> Vec<Step> {
+    localize(lang, factor_steps_raw(lang, phi, rho60_bob, excess, o))
+}
+
+fn factor_steps_raw(
+    lang: Lang,
+    phi: f64,
+    rho60_bob: f64,
+    excess: f64,
+    o: &BlendFactors,
+) -> Vec<Step> {
     let c = texts(lang);
     let mut s = Vec::new();
     let num = |x: f64, d: usize| n(lang, format!("{x:.d$}"));
     s.push(step(
-        c.st_phi,
-        "MPMS 11.3.4 §6.5.2 paso 2",
-        format!("{} = {} %", c.pct_short, n(lang, f.pct.trim())),
-        r.phi,
-        4,
-        "",
-    ));
-    if let Some(sc) = &r.scenario {
-        for (i, it) in sc.steps.iter().enumerate() {
-            s.push(step(
-                &format!("{} {}", c.st_iteration, i + 1),
-                "MPMS 11.3.4 §6.5.2 pasos 3 a 7",
-                format!(
-                    "ρ60 BOB = {}; Vε = {}; ρ ajustada = {}; {} = {}",
-                    num(it.rho_bob_start, 3),
-                    num(it.excess_volume, 6),
-                    num(it.rho_bge_adjusted, 3),
-                    c.convergence,
-                    n(lang, format!("{:.2e}", it.convergence))
-                ),
-                it.rho_bob,
-                6,
-                "kg/m³",
-            ));
-        }
-    }
-    s.push(step(
         c.st_excess_volume,
         "MPMS 11.3.4 Ec. 5 y 6, Tabla 1",
-        format!("φ = {}; ρ60 BOB = {}", num(r.phi, 4), num(r.rho60_bob, 3)),
-        r.excess_volume,
+        format!("φ = {}; ρ60 BOB = {}", num(phi, 4), num(rho60_bob, 3)),
+        excess,
         9,
         "",
     ));
-    let o = &r.obs;
     s.push(step(
         c.st_alpha_bob,
         "MPMS 11.3.4 §5.1.4.4 y MPMS 11.1 §11.1.6.1",
-        format!("ρ60 BOB = {}", num(r.rho60_bob, 3)),
+        format!("ρ60 BOB = {}", num(rho60_bob, 3)),
         o.alpha60_bob,
         9,
         "1/°F",
@@ -904,7 +930,7 @@ fn blend_steps_raw(lang: Lang, f: &FluidsForm, r: &Blend) -> Vec<Step> {
     s.push(step(
         c.st_alpha_excess,
         "MPMS 11.3.4 Ec. 3",
-        format!("φ = {}", num(r.phi, 4)),
+        format!("φ = {}", num(phi, 4)),
         o.excess_alpha,
         9,
         "1/°F",
@@ -945,6 +971,48 @@ fn blend_steps_raw(lang: Lang, f: &FluidsForm, r: &Blend) -> Vec<Step> {
         9,
         "",
     ));
+    s
+}
+
+fn blend_steps_raw(lang: Lang, f: &FluidsForm, r: &Blend) -> Vec<Step> {
+    let c = texts(lang);
+    let mut s = Vec::new();
+    let num = |x: f64, d: usize| n(lang, format!("{x:.d$}"));
+    s.push(step(
+        c.st_phi,
+        "MPMS 11.3.4 §6.5.2 paso 2",
+        format!("{} = {} %", c.pct_short, n(lang, f.pct.trim())),
+        r.phi,
+        4,
+        "",
+    ));
+    if let Some(sc) = &r.scenario {
+        for (i, it) in sc.steps.iter().enumerate() {
+            s.push(step(
+                &format!("{} {}", c.st_iteration, i + 1),
+                "MPMS 11.3.4 §6.5.2 pasos 3 a 7",
+                format!(
+                    "ρ60 BOB = {}; Vε = {}; ρ ajustada = {}; {} = {}",
+                    num(it.rho_bob_start, 3),
+                    num(it.excess_volume, 6),
+                    num(it.rho_bge_adjusted, 3),
+                    c.convergence,
+                    n(lang, format!("{:.2e}", it.convergence))
+                ),
+                it.rho_bob,
+                6,
+                "kg/m³",
+            ));
+        }
+    }
+    s.extend(factor_steps_raw(
+        lang,
+        r.phi,
+        r.rho60_bob,
+        r.excess_volume,
+        &r.obs,
+    ));
+    let o = &r.obs;
     if f.base != "60F" {
         s.push(step(
             &format!("CTPL ({} → 60 °F)", c.observed),
@@ -1129,6 +1197,7 @@ pub struct FluidsTexts {
     pub bad_values: &'static str,
     pub invalid: &'static str,
     pub too_much_pressure: &'static str,
+    pub not_positive: &'static str,
     pub water_temp: &'static str,
     pub w_temp: &'static str,
     pub w_bias: &'static str,
@@ -1202,9 +1271,9 @@ static ES: FluidsTexts = FluidsTexts {
     d_hint: "En cualquier unidad: la otra sale en la misma.",
     pct: "Etanol nominal (% en volumen)",
     pct_short: "Etanol nominal",
-    known: "Densidad conocida a 60 °F",
-    known_blend: "De la mezcla (escenario 4)",
-    known_bob: "De la gasolina base",
+    known: "Datos que tienes",
+    known_blend: "Escenario 4: % nominal y ρ de mezcla",
+    known_bob: "% nominal y ρ de la gasolina base",
     rho_e: "Etanol a 60 °F (kg/m³)",
     rho_m: "Mezcla a 60 °F (kg/m³)",
     rho_bob_in: "Gasolina base a 60 °F (kg/m³)",
@@ -1239,6 +1308,7 @@ static ES: FluidsTexts = FluidsTexts {
     bad_values: "Revisa los datos: la presión, el volumen y las densidades no pueden ser negativos, y el % de etanol va de 0 a 100.",
     invalid: "La norma no define este caso: revisa la temperatura y las densidades.",
     too_much_pressure: "Con esta presión el factor de presión sale cero o negativo: revisa la presión (el Anexo E de MPMS 11.3.3 llega a 15 MPa).",
+    not_positive: "Los volúmenes y las densidades tienen que ser mayores que cero.",
     water_temp: "El agua va de 0 a 100 °C: fuera de ahí no es líquida a presión atmosférica (MPMS 11.4.1, alcance en §5).",
     w_temp: "La ecuación de densidad del agua vale de 1 a 40 °C. Fuera de ese rango la norma recomienda IAPWS-95 (§5).",
     w_bias: "Por encima de unos 800 kPa, el CPL del agua empieza a desviarse frente a IAPWS (§6.4).",
@@ -1304,9 +1374,9 @@ static EN: FluidsTexts = FluidsTexts {
     d_hint: "In any unit: the other one comes out in the same.",
     pct: "Nominal ethanol (% by volume)",
     pct_short: "Nominal ethanol",
-    known: "Known density at 60 °F",
-    known_blend: "Of the blend (scenario 4)",
-    known_bob: "Of the gasoline base",
+    known: "Data you have",
+    known_blend: "Scenario 4: nominal % and blend ρ",
+    known_bob: "Nominal % and gasoline base ρ",
     rho_e: "Ethanol at 60 °F (kg/m³)",
     rho_m: "Blend at 60 °F (kg/m³)",
     rho_bob_in: "Gasoline base at 60 °F (kg/m³)",
@@ -1341,6 +1411,7 @@ static EN: FluidsTexts = FluidsTexts {
     bad_values: "Check the data: pressure, volume and densities cannot be negative, and ethanol % goes from 0 to 100.",
     invalid: "The standard does not define this case: check the temperature and densities.",
     too_much_pressure: "At this pressure the pressure factor is zero or negative: check the pressure (MPMS 11.3.3 Annex E goes up to 15 MPa).",
+    not_positive: "Volumes and densities must be greater than zero.",
     water_temp: "Water goes from 0 to 100 °C: outside that it is not liquid at atmospheric pressure (MPMS 11.4.1, scope in §5).",
     w_temp: "The water density equation holds from 1 to 40 °C. Outside that range the standard recommends IAPWS-95 (§5).",
     w_bias: "Above about 800 kPa, the water CPL starts to drift from IAPWS (§6.4).",
@@ -1406,9 +1477,9 @@ static PT: FluidsTexts = FluidsTexts {
     d_hint: "Em qualquer unidade: a outra sai na mesma.",
     pct: "Etanol nominal (% em volume)",
     pct_short: "Etanol nominal",
-    known: "Densidade conhecida a 60 °F",
-    known_blend: "Da mistura (cenário 4)",
-    known_bob: "Da gasolina base",
+    known: "Dados que você tem",
+    known_blend: "Cenário 4: % nominal e ρ da mistura",
+    known_bob: "% nominal e ρ da gasolina base",
     rho_e: "Etanol a 60 °F (kg/m³)",
     rho_m: "Mistura a 60 °F (kg/m³)",
     rho_bob_in: "Gasolina base a 60 °F (kg/m³)",
@@ -1443,6 +1514,7 @@ static PT: FluidsTexts = FluidsTexts {
     bad_values: "Revise os dados: a pressão, o volume e as densidades não podem ser negativos, e o % de etanol vai de 0 a 100.",
     invalid: "A norma não define este caso: revise a temperatura e as densidades.",
     too_much_pressure: "Com esta pressão o fator de pressão sai zero ou negativo: revise a pressão (o Anexo E da MPMS 11.3.3 vai até 15 MPa).",
+    not_positive: "Os volumes e as densidades têm que ser maiores que zero.",
     water_temp: "A água vai de 0 a 100 °C: fora disso não é líquida à pressão atmosférica (MPMS 11.4.1, alcance no §5).",
     w_temp: "A equação de densidade da água vale de 1 a 40 °C. Fora dessa faixa a norma recomenda IAPWS-95 (§5).",
     w_bias: "Acima de uns 800 kPa, o CPL da água começa a se desviar da IAPWS (§6.4).",
@@ -1478,11 +1550,13 @@ static PT: FluidsTexts = FluidsTexts {
 /// Parámetros del enlace (`?pantalla=agua-etanol&…`): `modo` (`agua`, `etanol`, `mezcla`),
 /// `base` (`60F`, `15C`, `20C`), `t`, `ut` (`C`, `F`), `p`, `up` (`kpa`, `psi`, `bar`), `v`,
 /// `calc` (`densidad`, `ctdw`), `baro`, `tp`, `tm`, `grado` (`99`, `95`), `d`, `td`
-/// (`base`, `obs`), `pct`, `de`, `dm` y `conocida` (`mezcla`, `bob`). Un valor que no
-/// sirve se ignora y se reporta por su nombre.
-pub const FLUIDS_LINK_PARAMS: [&str; 18] = [
+/// (`base`, `obs`), `pct`, `de`, `dm` y `conocida` (`mezcla`, `bob`, `esc1`, `esc2`, `esc3`). Los
+/// escenarios 1 a 3 suman `ve`, `te` y `pe` (etanol), `vb`, `tb`, `pb` y `db` (gasolina base) y
+/// `dobs` (densidad de la mezcla a t y P). Un valor que no sirve se ignora y se reporta por su
+/// nombre.
+pub const FLUIDS_LINK_PARAMS: [&str; 26] = [
     "modo", "base", "t", "ut", "p", "up", "v", "calc", "baro", "tp", "tm", "grado", "d", "td",
-    "pct", "de", "dm", "conocida",
+    "pct", "de", "dm", "conocida", "ve", "te", "pe", "vb", "tb", "pb", "db", "dobs",
 ];
 
 impl FluidsForm {
@@ -1499,6 +1573,14 @@ impl FluidsForm {
             pct: String::new(),
             rho_e: String::new(),
             rho_m: String::new(),
+            v_e: String::new(),
+            t_e: String::new(),
+            p_e: String::new(),
+            v_b: String::new(),
+            t_b: String::new(),
+            p_b: String::new(),
+            rho_b: String::new(),
+            rho_obs: String::new(),
             ..self.clone()
         }
     }
@@ -1525,6 +1607,14 @@ impl FluidsForm {
             ("de", &self.rho_e),
             ("dm", &self.rho_m),
             ("conocida", &self.known),
+            ("ve", &self.v_e),
+            ("te", &self.t_e),
+            ("pe", &self.p_e),
+            ("vb", &self.v_b),
+            ("tb", &self.t_b),
+            ("pb", &self.p_b),
+            ("db", &self.rho_b),
+            ("dobs", &self.rho_obs),
         ])
     }
 }
@@ -1553,7 +1643,7 @@ pub fn fluids_from_query(query: &str) -> (FluidsForm, Vec<&'static str>) {
             "calc" => Some(&["densidad", "ctdw"]),
             "grado" => Some(&["99", "95"]),
             "td" => Some(&["base", "obs"]),
-            "conocida" => Some(&["mezcla", "bob"]),
+            "conocida" => Some(&["mezcla", "bob", "esc1", "esc2", "esc3"]),
             _ => None,
         };
         let ok = match choice {
@@ -1591,6 +1681,14 @@ pub fn fluids_from_query(query: &str) -> (FluidsForm, Vec<&'static str>) {
                         "d" => f.d = v,
                         "pct" => f.pct = v,
                         "de" => f.rho_e = v,
+                        "ve" => f.v_e = v,
+                        "te" => f.t_e = v,
+                        "pe" => f.p_e = v,
+                        "vb" => f.v_b = v,
+                        "tb" => f.t_b = v,
+                        "pb" => f.p_b = v,
+                        "db" => f.rho_b = v,
+                        "dobs" => f.rho_obs = v,
                         _ => f.rho_m = v,
                     }
                 }
@@ -1606,6 +1704,7 @@ pub fn fluids_from_query(query: &str) -> (FluidsForm, Vec<&'static str>) {
         f.t.clear();
         f.t_prover.clear();
         f.t_measure.clear();
+        f.t_e.clear();
     }
     (f, problems)
 }
