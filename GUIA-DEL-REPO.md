@@ -9,8 +9,9 @@ cerrado en [`COMPLETADOS.md`](./COMPLETADOS.md) y las decisiones en
 
 ## Para seguir desde cualquier sesión
 
-Willy trabaja este repo desde dos cuentas de Claude y a veces sin el chat donde nació. Este repo
-tiene que bastar para retomarlo: lo que no esté aquí no lo sabe la otra sesión.
+Willy tiene dos cuentas de Claude, `[personal]` y `[team]`. Desde el 28 de diciembre de 2026, la
+cuenta `[team]` lleva este repo y la `[personal]` no lo toca. Se trabaja a veces sin el chat donde nació,
+así que este repo tiene que bastar para retomarlo: lo que no esté aquí no lo sabe la otra sesión.
 
 - **Al empezar:** leer esta guía, `docs/decisiones.md` y `PENDIENTES.md`, traer `main` al día y
   revisar los issues y pull requests abiertos. No basta con lo que recuerde el chat.
@@ -20,10 +21,10 @@ tiene que bastar para retomarlo: lo que no esté aquí no lo sabe la otra sesió
 - **Tareas:** antes de empezar un punto, abrir un issue asignado a quien lo hace, para no repetir
   trabajo. El issue lleva solo el título y el enlace a la lista, sin copiar el detalle, y lo cierra el
   pull request.
-- **Punto tomado:** un issue o pull request abierto quiere decir que alguien ya tiene ese punto. Nadie
-  más lo toca, tampoco desde la otra cuenta.
+- **Punto tomado:** un issue o pull request abierto quiere decir que ese punto ya se está trabajando en
+  otra conversación. No se empieza de nuevo.
 - **Las dos cuentas de Willy:** usan el mismo usuario de GitHub, así que la asignación no dice cuál
-  trabaja el punto. El título del issue empieza por `[personal]` o `[team]`, según la cuenta.
+  trabaja el punto. Como la cuenta `[team]` lleva el repo, el título del issue empieza por `[team]`.
 - **Cambios:** en una rama corta desde `main` y con pull request. Las aprobaciones las hace Willy:
   nada se une sin su visto bueno. Nadie hace push directo a `main`: ese push publica la web.
 - **Al terminar:** en el mismo pull request, pasar el punto de su lista a `COMPLETADOS.md`, anotar

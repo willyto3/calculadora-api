@@ -10,6 +10,12 @@ decisión cambia, se agrega la nueva y en la anterior se escribe «reemplazada p
 motivo se anota solo si consta; si no, se deja «no consta». «Willy» en Referencia quiere decir que
 la decidió él en la conversación.
 
+## Trabajo en el repo
+
+| Fecha | Decisión | Motivo | Referencia |
+|---|---|---|---|
+| 2026-12-28 | La cuenta `[team]` lleva este repo y la `[personal]` no lo toca. Cada punto va en un issue con `[team]` al inicio del título | No repetir trabajo entre las dos cuentas | Willy, #73 |
+
 ## Producto y plataforma
 
 | Fecha | Decisión | Motivo | Referencia |
