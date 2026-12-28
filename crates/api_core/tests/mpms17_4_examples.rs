@@ -2,6 +2,7 @@
 
 use api_core::mpms11_5::round_half_up as r;
 use api_core::mpms17_4::*;
+use api_core::norm::Reason;
 
 #[test]
 fn example_a3_1() {
@@ -73,7 +74,7 @@ fn no_wedge_is_an_error() {
             by_head,
             ..A31
         };
-        assert_eq!(wedge(&i), Err(WedgeError::GaugePoint));
+        assert_eq!(wedge(&i).unwrap_err().reason, Reason::GaugePoint);
     }
     // A = −0,008 por la popa: daba −0,83 bbl.
     let i = WedgeInput {
@@ -85,17 +86,17 @@ fn no_wedge_is_an_error() {
         l: 30.0,
         ..A31
     };
-    assert_eq!(wedge(&i), Err(WedgeError::NoLiquid));
+    assert_eq!(wedge(&i).unwrap_err().reason, Reason::NoLiquid);
     // Lo mismo por la proa, con el punto a 0,5 del mamparo de proa.
     let i = WedgeInput {
         u: 29.5,
         by_head: true,
         ..i
     };
-    assert_eq!(wedge(&i), Err(WedgeError::NoLiquid));
+    assert_eq!(wedge(&i).unwrap_err().reason, Reason::NoLiquid);
     assert_eq!(
-        wedge(&WedgeInput { trim: 0.0, ..A31 }),
-        Err(WedgeError::Data)
+        wedge(&WedgeInput { trim: 0.0, ..A31 }).unwrap_err().reason,
+        Reason::Invalid
     );
 }
 

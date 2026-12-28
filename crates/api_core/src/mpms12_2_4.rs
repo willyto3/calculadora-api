@@ -10,7 +10,7 @@
 //! el rango de repetibilidad es (máx − mín) / mín · 100 (§9.4). Redondeo en un paso, la mitad
 //! hacia arriba (§7.1). El CTDW es dato: la norma lo toma de MPMS 11.2.3 y aquí no se calcula.
 
-use crate::norm::{Cite, Cited, Norm};
+use crate::norm::{Cite, Cited, Norm, NormError, Reason};
 
 const N: Norm = Norm::Mpms12_2_4;
 
@@ -146,15 +146,25 @@ pub fn bbl_decimals(bbl: f64) -> usize {
 }
 
 /// Rango de repetibilidad en %, sin redondear (§9.4; el límite es 0,020 %, §9.1 a §9.3).
-pub fn range_percent(volumes: &[f64]) -> Option<f64> {
+pub fn range_percent(volumes: &[f64]) -> Result<f64, NormError> {
+    if volumes.len() < 2 {
+        return Err(N.at("§9.4").error(Reason::at_least(volumes.len(), 2)));
+    }
     let max = volumes.iter().copied().fold(f64::NAN, f64::max);
     let min = volumes.iter().copied().fold(f64::NAN, f64::min);
-    (volumes.len() >= 2 && min > 0.0).then_some((max - min) / min * 100.0)
+    if min > 0.0 {
+        Ok((max - min) / min * 100.0)
+    } else {
+        Err(N.at("§9.4").error(Reason::Invalid))
+    }
 }
 
 /// BPV = promedio de los volúmenes aceptados, a 4 decimales en in³ (§8.1.12, Tabla 8).
-pub fn bpv(volumes: &[f64]) -> Option<f64> {
-    (!volumes.is_empty()).then(|| r(volumes.iter().sum::<f64>() / volumes.len() as f64, 1e-4))
+pub fn bpv(volumes: &[f64]) -> Result<f64, NormError> {
+    if volumes.is_empty() {
+        return Err(N.at("§8.1.12").error(Reason::at_least(0, 1)));
+    }
+    Ok(r(volumes.iter().sum::<f64>() / volumes.len() as f64, 1e-4))
 }
 
 impl Cited for PassResult {

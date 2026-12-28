@@ -11,10 +11,12 @@
 //! En los ejemplos el volumen neto sale del GSV ya redondeado a 0,01 bbl, y aquí también.
 //! La norma no dice cómo redondear una mitad: sube (supuesto).
 
-use crate::mpms11_1::{self, Group, OutOfRange, RangeError, api_to_kgm3, check_t_p};
-use crate::norm::{Cite, Cited, Norm};
+use crate::mpms11_1::{self, Group, api_to_kgm3, check_t_p};
+use crate::norm::{Cite, Cited, Norm, NormError, Reason};
 
 const N: Norm = Norm::Mpms18_2;
+/// Dónde están las ecuaciones del volumen y sus incertidumbres.
+const EQUATIONS: Cite = N.at("§13.2 y Anexo B");
 
 /// K0 del crudo como lo usa el Anexo B (MPMS 11.1 lleva más cifras).
 const K0: f64 = 341.0;
@@ -115,7 +117,7 @@ pub struct Delivery {
 
 impl Cited for Delivery {
     fn cite(&self) -> Cite {
-        N.at("§13.2 y Anexo B")
+        EQUATIONS
     }
 }
 
@@ -124,7 +126,7 @@ impl Cited for Delivery {
 /// En el estático, la ecuación impresa para la incertidumbre omite la de la lectura del agua
 /// libre, pero el ±0,42 bbl del ejemplo 1 solo sale con ella. Se incluye; con cero queda la
 /// ecuación impresa.
-pub fn gross_volume(v: &Volume) -> Option<Uncertain> {
+pub fn gross_volume(v: &Volume) -> Result<Uncertain, NormError> {
     let out = match v {
         Volume::Static {
             opening: a,
@@ -136,7 +138,7 @@ pub fn gross_volume(v: &Volume) -> Option<Uncertain> {
         } => {
             let all = [a, ta, b, tb, w, tw];
             if !all.iter().all(|x| x.valid() && x.value >= 0.0) {
-                return None;
+                return Err(EQUATIONS.error(Reason::Invalid));
             }
             Uncertain {
                 value: (b.value * tb.value - a.value * ta.value).abs() - w.value * tw.value,
@@ -152,7 +154,7 @@ pub fn gross_volume(v: &Volume) -> Option<Uncertain> {
             meter_factor: m,
         } => {
             if ![a, b, m].iter().all(|x| x.valid() && x.value >= 0.0) {
-                return None;
+                return Err(EQUATIONS.error(Reason::Invalid));
             }
             let indicated = b.value - a.value;
             Uncertain {
@@ -161,20 +163,24 @@ pub fn gross_volume(v: &Volume) -> Option<Uncertain> {
             }
         }
     };
-    (out.value > 0.0).then_some(out)
+    if out.value > 0.0 {
+        Ok(out)
+    } else {
+        Err(EQUATIONS.error(Reason::NoVolume))
+    }
 }
 
 /// Cantidades de la entrega con su incertidumbre.
-pub fn delivery(v: &Volume, c: &Conditions) -> Result<Delivery, OutOfRange> {
-    let invalid = || OutOfRange(RangeError::InvalidReading);
-    let gross = gross_volume(v).ok_or_else(invalid)?;
+pub fn delivery(v: &Volume, c: &Conditions) -> Result<Delivery, NormError> {
+    let gross = gross_volume(v)?;
     let all = [c.api60, c.t_f, c.p_psig, c.sw];
-    if !all.iter().all(|x| x.valid())
-        || c.p_psig.value < 0.0
-        || !(0.0..100.0).contains(&c.sw.value)
-        || c.api60.value <= -131.5
+    if !all.iter().all(|x| x.valid()) || c.p_psig.value < 0.0 || !(0.0..100.0).contains(&c.sw.value)
     {
-        return Err(invalid());
+        return Err(EQUATIONS.error(Reason::Invalid));
+    }
+    // Con esa gravedad API no hay densidad.
+    if c.api60.value <= -131.5 {
+        return Err(Norm::Mpms11_1.at("§11.1.5.1").error(Reason::Invalid));
     }
     let (t, dt, p) = (c.t_f.value, c.t_f.value - 60.0, c.p_psig.value);
     check_t_p(t, p)?;
@@ -203,7 +209,7 @@ pub fn delivery(v: &Volume, c: &Conditions) -> Result<Delivery, OutOfRange> {
     // hay entrega, ni ± relativo que dar.
     let reported = N.round(gsv, 0.01);
     if !(reported.is_finite() && reported > 0.0) {
-        return Err(invalid());
+        return Err(EQUATIONS.error(Reason::NoVolume));
     }
     let nsv = reported * csw.value;
     let terms = [gross.relative(), r_ctl, r_cpl, csw.relative()];

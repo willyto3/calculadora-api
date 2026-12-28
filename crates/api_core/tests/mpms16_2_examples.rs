@@ -4,6 +4,7 @@
 
 use api_core::mpms11_5::round_half_up as r;
 use api_core::mpms16_2::*;
+use api_core::norm::Reason;
 
 fn close(a: f64, b: f64) {
     assert!((a - b).abs() <= 1e-11 * b.abs(), "{a} != {b}");
@@ -82,7 +83,7 @@ fn example_d2_customary() {
 fn table_a2() {
     let row = [0.01, 0.02, 0.05, 0.1].map(|p| r(accuracy(p, 0.0, 0.1).unwrap(), 0.01));
     assert_eq!(row, [0.10, 0.10, 0.11, 0.14]);
-    assert_eq!(accuracy(-0.1, 0.0, 0.1), None);
+    assert!(accuracy(-0.1, 0.0, 0.1).is_err());
 }
 
 /// La unidad de presión solo cambia N: kPa, mbar y bar dan lo mismo que Pa.
@@ -136,23 +137,23 @@ fn defaults() {
 
 #[test]
 fn bad_data() {
-    let bad = |e: Problem, f: fn(&mut Reading)| {
+    let bad = |e: Reason, f: fn(&mut Reading)| {
         let mut x = si();
         f(&mut x);
-        assert_eq!(level(&x), Err(e));
+        assert_eq!(level(&x).unwrap_err().reason, e);
     };
-    bad(Problem::Data, |x| x.p1 = 0.0);
-    bad(Problem::Data, |x| x.g = 0.0);
-    bad(Problem::Data, |x| x.hb = -5.0);
-    bad(Problem::Data, |x| {
+    bad(Reason::Invalid, |x| x.p1 = 0.0);
+    bad(Reason::Invalid, |x| x.g = 0.0);
+    bad(Reason::Invalid, |x| x.hb = -5.0);
+    bad(Reason::Invalid, |x| {
         x.density = Density::Sensors {
             p2: 101537.1275,
             h: 2.5,
         }
     });
-    bad(Problem::LightLiquid, |x| x.density = Density::Manual(1.0));
+    bad(Reason::LightLiquid, |x| x.density = Density::Manual(1.0));
     // El nivel no puede pasar del sensor de vapor.
-    bad(Problem::Level, |x| {
+    bad(Reason::Level, |x| {
         x.vapor = Some(Vapor {
             p3: 0.0,
             ht: 5.0,
@@ -165,17 +166,23 @@ fn bad_data() {
         water,
         roof: 0.0,
     };
-    assert_eq!(mass(&si(), &t(10.0, 10.0, 0.0)), Err(Problem::Volumes));
-    assert_eq!(mass(&si(), &t(10.0, 5.0, 6.0)), Err(Problem::Volumes));
     assert_eq!(
-        mass(&si(), &t(f64::INFINITY, 5.0, 0.0)),
-        Err(Problem::Volumes)
+        mass(&si(), &t(10.0, 10.0, 0.0)).unwrap_err().reason,
+        Reason::Volumes
+    );
+    assert_eq!(
+        mass(&si(), &t(10.0, 5.0, 6.0)).unwrap_err().reason,
+        Reason::Volumes
+    );
+    assert_eq!(
+        mass(&si(), &t(f64::INFINITY, 5.0, 0.0)).unwrap_err().reason,
+        Reason::Volumes
     );
     let heavy = Tank {
         roof: 2e6,
         ..t(1000.0, 0.0, 0.0)
     };
-    assert_eq!(mass(&si(), &heavy), Err(Problem::Roof));
+    assert_eq!(mass(&si(), &heavy).unwrap_err().reason, Reason::Roof);
     // Dos metros de líquido con el sensor P2 a tres: P2 mide vapor y la densidad no vale.
     let dry = Reading {
         p1: 850.0 * 9.80665 * 2.0,
@@ -184,7 +191,7 @@ fn bad_data() {
         g: 9.80665,
         ..si()
     };
-    assert_eq!(level(&dry), Err(Problem::P2Uncovered));
+    assert_eq!(level(&dry).unwrap_err().reason, Reason::P2Uncovered);
 }
 
 /// Congelados de la segunda implementación.
@@ -266,7 +273,10 @@ fn noisy_p2_in_the_vapor_is_flagged() {
         ho: 0.0,
     };
     for noise in [-20.0, -2.0, 0.0] {
-        assert_eq!(level(&x(9990.0, noise, None)), Err(Problem::P2Uncovered));
+        assert_eq!(
+            level(&x(9990.0, noise, None)).unwrap_err().reason,
+            Reason::P2Uncovered
+        );
     }
     for noise in [0.5, 2.0, 20.0] {
         let x = x(9990.0, noise, None);

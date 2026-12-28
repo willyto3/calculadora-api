@@ -9,7 +9,7 @@
 //! ft, ft³, lb/ft³ y lb.
 
 use crate::mpms11_1::Group;
-use crate::norm::{Cite, Cited, Norm};
+use crate::norm::{Cite, Cited, Norm, NormError, Reason};
 
 const N: Norm = Norm::Mpms16_2;
 
@@ -139,50 +139,34 @@ impl Cited for Level {
     }
 }
 
-/// Por qué los datos no dan un resultado.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Problem {
-    /// Un dato imposible: presión, gravedad, altura o densidad.
-    Data,
-    /// La densidad del líquido no pasa de la del vapor o el aire.
-    LightLiquid,
-    /// El líquido no cubre el sensor P2: la densidad ya no se puede medir y se usa la última
-    /// (§5.3 y §6.1.1).
-    P2Uncovered,
-    /// El nivel queda por debajo de P1 o por encima de P3.
-    Level,
-    /// Los volúmenes no caben uno en otro.
-    Volumes,
-    /// El techo pesa más que el líquido.
-    Roof,
-}
-
-/// Densidad (A.3) y nivel (A.4).
-pub fn level(x: &Reading) -> Result<Level, Problem> {
+/// Densidad (A.3) y nivel (A.4). Si el líquido no cubre el sensor P2, la densidad ya no se puede
+/// medir y se usa la última (§5.3 y §6.1.1).
+pub fn level(x: &Reading) -> Result<Level, NormError> {
+    let bad = |section, reason| Err(N.at(section).error(reason));
     let n = x.unit.n();
     let base = [x.p1, x.g, x.air, x.hb, x.ho];
     if base.iter().any(|v| !v.is_finite()) || x.p1 <= 0.0 || x.g <= 0.0 || x.air < 0.0 || x.hb < 0.0
     {
-        return Err(Problem::Data);
+        return bad("§A.3 y §A.4", Reason::Invalid);
     }
     let density = match x.density {
         Density::Sensors { p2, h } if h > 0.0 && p2.is_finite() && p2 < x.p1 => {
             n * (x.p1 - p2) / (x.g * h) + x.air
         }
         Density::Manual(d) if d.is_finite() => d,
-        _ => return Err(Problem::Data),
+        _ => return bad("§A.3", Reason::Invalid),
     };
     let (p3, ht, dv) = match x.vapor {
         Some(v) if v.p3.is_finite() && v.ht > 0.0 => (v.p3, v.ht, v.dv.unwrap_or(x.air)),
-        Some(_) => return Err(Problem::Data),
+        Some(_) => return bad("§A.4", Reason::Invalid),
         // Con DV = DA la altura Ht se cancela en A.4 y A.6.
         None => (0.0, 0.0, x.air),
     };
     if dv.is_nan() || dv < 0.0 {
-        return Err(Problem::Data);
+        return bad("§A.4", Reason::Invalid);
     }
     if density <= dv {
-        return Err(Problem::LightLiquid);
+        return bad("§A.4", Reason::LightLiquid);
     }
     let pressure = n * (x.p1 - p3) / x.g;
     let above = (pressure - ht * (dv - x.air)) / (density - dv);
@@ -191,10 +175,10 @@ pub fn level(x: &Reading) -> Result<Level, Problem> {
     // referencia HTG; con Ho distinto de cero hay que descontarlo.
     let head = pressure - dv * (ht - above) + x.air * ht;
     if above.is_nan() || above <= 0.0 || level <= 0.0 || (x.vapor.is_some() && above > ht) {
-        return Err(Problem::Level);
+        return bad("§6.1.1 y §A.4", Reason::Level);
     }
     if matches!(x.density, Density::Sensors { h, .. } if above <= h * (1.0 + 1e-9)) {
-        return Err(Problem::P2Uncovered);
+        return bad("§5.3 y §6.1.1", Reason::P2Uncovered);
     }
     Ok(Level {
         density,
@@ -237,18 +221,25 @@ impl Cited for Mass {
 }
 
 /// Masa del producto (A.5 a A.9).
-pub fn mass(x: &Reading, t: &Tank) -> Result<Mass, Problem> {
+pub fn mass(x: &Reading, t: &Tank) -> Result<Mass, NormError> {
+    let bad = |section, reason| Err(N.at(section).error(reason));
     let l = level(x)?;
     let v = [t.volume, t.heel, t.water, t.roof];
-    if v.iter().any(|a| !a.is_finite() || *a < 0.0) || t.volume <= t.heel || t.water > t.heel {
-        return Err(Problem::Volumes);
+    if v.iter().any(|a| !a.is_finite() || *a < 0.0) {
+        return bad("§A.5 a §A.8", Reason::Volumes);
+    }
+    if t.volume <= t.heel {
+        return bad("§A.5", Reason::Volumes);
+    }
+    if t.water > t.heel {
+        return bad("§A.7", Reason::Volumes);
     }
     let area = (t.volume - t.heel) / (l.level - x.hb - x.ho);
     let head = area * l.head;
     let heel = (t.heel - t.water) * l.density;
     let mass = head + heel - t.roof;
     if mass <= 0.0 {
-        return Err(Problem::Roof);
+        return bad("§A.8", Reason::Roof);
     }
     Ok(Mass {
         area,
@@ -260,9 +251,10 @@ pub fn mass(x: &Reading, t: &Tank) -> Result<Mass, Problem> {
 }
 
 /// Exactitud de la masa en ± % de la lectura (A.10), con las de P1, la gravedad local y el área.
-pub fn accuracy(p1: f64, g: f64, area: f64) -> Option<f64> {
-    [p1, g, area]
-        .iter()
-        .all(|x| *x >= 0.0 && x.is_finite())
-        .then(|| (p1 * p1 + g * g + area * area).sqrt())
+pub fn accuracy(p1: f64, g: f64, area: f64) -> Result<f64, NormError> {
+    if [p1, g, area].iter().all(|x| *x >= 0.0 && x.is_finite()) {
+        Ok((p1 * p1 + g * g + area * area).sqrt())
+    } else {
+        Err(N.at("§A.10").error(Reason::Invalid))
+    }
 }

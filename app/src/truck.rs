@@ -6,12 +6,13 @@ use crate::form::{FormError, Screen};
 use crate::i18n::{Lang, error_text, n};
 use crate::modules::{
     Block, Field, ModForm, Problem, Spec, T3, block, fx, localize_cite, need, need_nonneg,
-    need_pos, num, pick, row, step,
+    need_pos, norm_problem, num, pick, row, step,
 };
 use crate::steps::Step;
-use api_core::mpms11_1::RangeError;
+use api_core::mpms11_1::{OutOfRange, RangeError};
 use api_core::mpms11_5::round_half_up as r;
 use api_core::mpms18_2 as c;
+use api_core::norm::Reason;
 
 const STATIC: &[&str] = &["estatico"];
 const DYNAMIC: &[&str] = &["dinamico"];
@@ -240,7 +241,7 @@ fn volume(f: &ModForm) -> Result<c::Volume, Problem> {
 
 fn delivery(f: &ModForm, lang: Lang) -> Result<c::Delivery, Problem> {
     let v = volume(f)?;
-    if c::gross_volume(&v).is_none() {
+    if let Err(e) = c::gross_volume(&v) {
         let t: T3 = if f.get("modo") == "dinamico" {
             [
                 "La lectura después de cargar debe ser mayor que la de antes.",
@@ -254,7 +255,7 @@ fn delivery(f: &ModForm, lang: Lang) -> Result<c::Delivery, Problem> {
                 "Com esses níveis não sobra volume carregado: confira os níveis e a água livre.",
             ]
         };
-        return Err(Problem::Bad(pick(lang, &t).to_string()));
+        return Err(norm_problem(lang, &e, pick(lang, &t)));
     }
     let u = c::Uncertain::new;
     let sw = need_nonneg(f, "sw")?;
@@ -277,22 +278,29 @@ fn delivery(f: &ModForm, lang: Lang) -> Result<c::Delivery, Problem> {
         p_psig: u(delta(f, "p")?, delta(f, "dp")?),
         sw: u(sw, delta(f, "dsw")?),
     };
-    c::delivery(&v, &x).map_err(|e| {
+    c::delivery(&v, &x).map_err(|e| match &e.reason {
         // El volumen y los demás datos ya se revisaron: solo queda que redondee a cero.
-        if e.0 == RangeError::InvalidReading && x.api60.value > -131.5 {
-            return Problem::Bad(
-                pick(
-                    lang,
-                    &[
-                        "El volumen cargado redondea a 0,00 bbl: revisa las lecturas.",
-                        "The loaded volume rounds to 0.00 bbl: check the readings.",
-                        "O volume carregado arredonda para 0,00 bbl: confira as leituras.",
-                    ],
-                )
-                .to_string(),
-            );
+        Reason::NoVolume => norm_problem(
+            lang,
+            &e,
+            pick(
+                lang,
+                &[
+                    "El volumen cargado redondea a 0,00 bbl: revisa las lecturas.",
+                    "The loaded volume rounds to 0.00 bbl: check the readings.",
+                    "O volume carregado arredonda para 0,00 bbl: confira as leituras.",
+                ],
+            ),
+        ),
+        // Los rangos de MPMS 11.1 ya tienen su texto, con su sección.
+        reason => {
+            let range = match reason {
+                Reason::Range(r) => r.clone(),
+                _ => RangeError::InvalidReading,
+            };
+            let text = error_text(lang, &FormError::Range(OutOfRange(range)));
+            norm_problem(lang, &e, &text)
         }
-        Problem::Bad(error_text(lang, &FormError::Range(e)))
     })
 }
 

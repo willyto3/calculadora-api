@@ -8,7 +8,7 @@
 //! El ejemplo de la norma (§5) redondea cada intermedio a dos o tres cifras; aquí se calcula sin
 //! redondear.
 
-use crate::norm::{Cite, Cited, Norm};
+use crate::norm::{Cite, Cited, Norm, NormError, Reason};
 use std::f64::consts::PI;
 
 const N: Norm = Norm::Mpms19_1;
@@ -127,21 +127,6 @@ pub struct Input {
     pub vents: Vents,
 }
 
-/// Por qué no hay resultado.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Problem {
-    /// Medidas o niveles que no caben en el tanque.
-    Tank,
-    /// Temperaturas, insolación o absortancia imposibles.
-    Climate,
-    /// Un dato del producto, del movimiento o de los venteos imposible.
-    Data,
-    /// Hace falta la presión de vapor a la temperatura máxima y mínima de la superficie.
-    NeedsExtremes,
-    /// La presión de vapor llega a la atmosférica: el producto hierve y la norma no vale (§1).
-    Boiling,
-}
-
 /// Temperaturas en °R.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Temperatures {
@@ -203,7 +188,8 @@ impl Cited for Loss {
 
 /// Temperaturas (§4.2.4 a §4.2.6). No dependen del producto: con la de la superficie se busca la
 /// presión de vapor.
-pub fn temperatures(c: &Climate) -> Option<Temperatures> {
+pub fn temperatures(c: &Climate) -> Result<Temperatures, NormError> {
+    let bad = |section| N.at(section).error(Reason::Invalid);
     let ok = |t: f64| t.is_finite() && t > -RANKINE;
     match *c {
         Climate::Ambient {
@@ -220,14 +206,14 @@ pub fn temperatures(c: &Climate) -> Option<Temperatures> {
                 || !(0.0..=1.0).contains(&absorptance)
                 || bulk.is_some_and(|t| !ok(t))
             {
-                return None;
+                return Err(bad("§4.2.4"));
             }
             let sun = absorptance * insolation;
             let air = (max + min) / 2.0 + RANKINE;
             let bulk = bulk.map_or(air + 0.003 * sun, |t| t + RANKINE);
             let surface = 0.4 * air + 0.6 * bulk + 0.005 * sun;
             let vapor_range = 0.7 * (max - min) + 0.02 * sun;
-            Some(Temperatures {
+            Ok(Temperatures {
                 bulk,
                 surface,
                 surface_max: surface + 0.25 * vapor_range,
@@ -236,7 +222,7 @@ pub fn temperatures(c: &Climate) -> Option<Temperatures> {
                 vapor_range,
             })
         }
-        Climate::Insulated { bulk } => ok(bulk).then_some(Temperatures {
+        Climate::Insulated { bulk } if ok(bulk) => Ok(Temperatures {
             bulk: bulk + RANKINE,
             surface: bulk + RANKINE,
             surface_max: bulk + RANKINE,
@@ -244,8 +230,12 @@ pub fn temperatures(c: &Climate) -> Option<Temperatures> {
             vapor: bulk + RANKINE,
             vapor_range: 0.0,
         }),
+        Climate::Insulated { .. } => Err(bad("§4.2.4")),
         Climate::Cycles { bulk, max, min, .. } => {
-            (ok(bulk) && ok(max) && ok(min) && min <= bulk && bulk <= max).then_some(Temperatures {
+            if !(ok(bulk) && ok(max) && ok(min) && min <= bulk && bulk <= max) {
+                return Err(bad("§4.2.5"));
+            }
+            Ok(Temperatures {
                 bulk: bulk + RANKINE,
                 surface: bulk + RANKINE,
                 surface_max: max + RANKINE,
@@ -269,7 +259,8 @@ pub fn roof_outage(diameter: f64, roof: Roof) -> f64 {
 }
 
 /// Diámetro, altura del espacio de vapor y recorrido del nivel, ft (§4.2.2, §4.2.3 y Ec. 25).
-fn geometry(t: &Tank) -> Option<(f64, f64, f64)> {
+fn geometry(t: &Tank) -> Result<(f64, f64, f64), NormError> {
+    let bad = || N.at("§4.2.2 y §4.2.3").error(Reason::Dimensions);
     let pos = |x: f64| x.is_finite() && x > 0.0;
     match *t {
         Tank::Vertical {
@@ -294,21 +285,24 @@ fn geometry(t: &Tank) -> Option<(f64, f64, f64)> {
                 || !(min_level..=max_level).contains(&average)
                 || !roof_ok
             {
-                return None;
+                return Err(bad());
             }
-            Some((
+            Ok((
                 diameter,
                 shell - average + roof_outage(diameter, roof),
                 max_level - min_level,
             ))
         }
-        Tank::Horizontal { length, diameter } => (pos(length) && pos(diameter)).then(|| {
-            (
+        Tank::Horizontal { length, diameter } => {
+            if !(pos(length) && pos(diameter)) {
+                return Err(bad());
+            }
+            Ok((
                 (4.0 * length * diameter / PI).sqrt(),
                 PI * diameter / 8.0,
                 PI * diameter / 4.0,
-            )
-        }),
+            ))
+        }
     }
 }
 
@@ -337,17 +331,20 @@ pub fn vent_factor(kn: f64, v: &Vents, pva: f64) -> f64 {
 }
 
 /// Pérdida anual en reposo, de trabajo y total (§4).
-pub fn loss(x: &Input) -> Result<Loss, Problem> {
-    let t = temperatures(&x.climate).ok_or(Problem::Climate)?;
-    let (d, outage, travel) = geometry(&x.tank).ok_or(Problem::Tank)?;
+pub fn loss(x: &Input) -> Result<Loss, NormError> {
+    let bad = |section| Err(N.at(section).error(Reason::Invalid));
+    let t = temperatures(&x.climate)?;
+    let (d, outage, travel) = geometry(&x.tank)?;
     let v = &x.vents;
     let nonneg = |a: f64| a.is_finite() && a >= 0.0;
     if !nonneg(v.max)
         || !(v.min.is_finite() && (v.min <= 0.0 || v.min < v.max) && v.min + v.atmosphere > 0.0)
         || !(v.atmosphere.is_finite() && v.atmosphere > 0.0)
-        || !(x.vapor_weight.is_finite() && x.vapor_weight > 0.0)
     {
-        return Err(Problem::Data);
+        return bad("§4.2.5");
+    }
+    if !(x.vapor_weight.is_finite() && x.vapor_weight > 0.0) {
+        return bad("§4.2.6");
     }
     let area = PI * d * d / 4.0;
     let (displaced, rises) = match x.movement {
@@ -355,7 +352,7 @@ pub fn loss(x: &Input) -> Result<Loss, Problem> {
         Movement::LevelRises(h) => (h * area, h),
     };
     if !nonneg(displaced) {
-        return Err(Problem::Data);
+        return bad("§4.3.2");
     }
     let (pva, extremes) = match x.pressure {
         VaporPressure::Constants { a, b } => {
@@ -364,18 +361,21 @@ pub fn loss(x: &Input) -> Result<Loss, Problem> {
         }
         VaporPressure::Values { average, extremes } => (average, extremes),
     };
-    if !nonneg(pva) || extremes.is_some_and(|(hi, lo)| !nonneg(lo) || lo > pva || pva > hi) {
-        return Err(Problem::Data);
+    if !nonneg(pva) {
+        return bad("§4.2.4");
+    }
+    if extremes.is_some_and(|(hi, lo)| !nonneg(lo) || lo > pva || pva > hi) {
+        return bad("§4.2.5");
     }
     if pva >= v.atmosphere {
-        return Err(Problem::Boiling);
+        return Err(N.at("§1").error(Reason::Boiling));
     }
     let vent_range = if v.leaky { 0.0 } else { v.max - v.min };
     let cycles = match x.climate {
         Climate::Ambient { .. } => 365.0,
         Climate::Insulated { .. } => 0.0,
         Climate::Cycles { per_year, .. } if nonneg(per_year) => per_year,
-        Climate::Cycles { .. } => return Err(Problem::Climate),
+        Climate::Cycles { .. } => return bad("§4.2.1"),
     };
     let ambient = matches!(x.climate, Climate::Ambient { .. });
     let (expansion, expansion_by) = if cycles == 0.0 {
@@ -383,7 +383,7 @@ pub fn loss(x: &Input) -> Result<Loss, Problem> {
     } else if ambient && pva <= 0.1 && vent_range <= 0.063 {
         (0.0018 * t.vapor_range, Expansion::LowVolatility)
     } else {
-        let (hi, lo) = extremes.ok_or(Problem::NeedsExtremes)?;
+        let (hi, lo) = extremes.ok_or(N.at("§4.2.5").error(Reason::NeedsExtremes))?;
         let k = t.vapor_range / t.surface + (hi - lo - vent_range) / (v.atmosphere - pva);
         (k.clamp(0.0, 1.0), Expansion::General)
     };
