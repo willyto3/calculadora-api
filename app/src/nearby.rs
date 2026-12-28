@@ -136,9 +136,9 @@ const TITLE: T3 = [
     "Tabela curta em torno do seu dado",
 ];
 const META: T3 = [
-    "Cuánto cambia el VCF si la lectura varía un poco",
-    "How much the VCF changes if the reading varies a little",
-    "Quanto muda o VCF se a leitura variar um pouco",
+    "El VCF si la lectura varía un poco",
+    "The VCF if the reading varies a little",
+    "O VCF se a leitura variar um pouco",
 ];
 const STEP: T3 = ["Paso", "Step", "Passo"];
 const CAPTION: T3 = [
