@@ -200,9 +200,9 @@ static FIELDS: [Field; 10] = [
         Kind::Area,
         false,
         Some([
-            "Coeficiente de sensibilidad, incertidumbre estándar y, si está correlacionada, un número de grupo (correlación +1 dentro del grupo). Todas relativas o todas absolutas.",
-            "Sensitivity coefficient, standard uncertainty and, if correlated, a group number (correlation +1 within the group). All relative or all absolute.",
-            "Coeficiente de sensibilidade, incerteza padrão e, se correlacionada, um número de grupo (correlação +1 dentro do grupo). Todas relativas ou todas absolutas.",
+            "Coeficiente de sensibilidad, incertidumbre estándar y, si está correlacionada, un número de grupo (correlación +1 dentro del grupo; si es −1, cambia el signo de c). Todas relativas o todas absolutas.",
+            "Sensitivity coefficient, standard uncertainty and, if correlated, a group number (correlation +1 within the group; if it is −1, change the sign of c). All relative or all absolute.",
+            "Coeficiente de sensibilidade, incerteza padrão e, se correlacionada, um número de grupo (correlação +1 dentro do grupo; se for −1, troque o sinal de c). Todas relativas ou todas absolutas.",
         ]),
         COMB,
     ),
@@ -240,6 +240,19 @@ const TWO_MF: [&str; 3] = [
     "At least two meter factors are needed.",
     "São precisos pelo menos dois fatores do medidor.",
 ];
+
+/// Nota de los límites con menos de siete MF (13.2 Anexo C.1.4: se recalculan con cada prueba
+/// hasta reunir siete).
+const FEW_MF: [&str; 3] = [
+    "Con menos de 7 MF los límites aún dicen poco: se recalculan con cada prueba hasta reunir 7 (Anexo C.1.4).",
+    "With fewer than 7 MF the limits still say little: they are recalculated at each proving until there are 7 (Annex C.1.4).",
+    "Com menos de 7 MF os limites ainda dizem pouco: são recalculados a cada prova até reunir 7 (Anexo C.1.4).",
+];
+
+/// Bloque de los límites de control, con la nota si son pocos MF.
+fn limits_block(lang: Lang, title: &[&'static str; 3], l: &c2::Limits, mfs: usize) -> Block {
+    block(lang, title, limits_rows(lang, l)).with_note_if(mfs < 7, pick(lang, &FEW_MF))
+}
 
 fn limits_rows(lang: Lang, l: &c2::Limits) -> Vec<crate::conv::Row> {
     let mut v = vec![
@@ -329,17 +342,17 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
                     ],
                 )
             })?;
-            Ok(vec![block(lang, &title, limits_rows(lang, &l))])
+            Ok(vec![limits_block(lang, &title, &l, mfs.len())])
         }
         "corridas" => {
             let t = lines(f.get("pruebas"))?;
             let l = c2::limits_from_trials(&t).ok_or_else(|| bad(lang, TWO_TRIALS))?;
-            Ok(vec![block(lang, &title, limits_rows(lang, &l))])
+            Ok(vec![limits_block(lang, &title, &l, t.len())])
         }
         "tipoa" => {
             let v = numbers(f.get("valores"))?;
             let a = c3::type_a(&v).ok_or_else(|| bad(lang, TWO_VALUES))?;
-            let u = c3::round(a.u, 1e-7);
+            let t = type_a_rounded(&v, &a);
             Ok(vec![
                 block(
                     lang,
@@ -352,10 +365,10 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
                         row(
                             lang,
                             pick(lang, &["Promedio", "Mean", "Média"]),
-                            r(a.mean, 1e-5),
-                            5,
+                            t.mean.0,
+                            t.mean.1,
                             a.mean,
-                            8,
+                            t.mean.1 + 3,
                         ),
                         row(
                             lang,
@@ -367,30 +380,25 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
                                     "Desvio padrão, s",
                                 ],
                             ),
-                            r(a.s, 1e-6),
-                            6,
+                            t.s.0,
+                            t.s.1,
                             a.s,
-                            9,
+                            t.s.1 + 3,
                         ),
-                        row(lang, "u = s / √n", u, 7, a.u, 10),
+                        row(lang, "u = s / √n", t.u.0, t.u.1, a.u, t.u.1 + 3),
                     ]
                     .into_iter()
                     // u (%) como en 13.3 §5.5.5.4: u y el promedio ya redondeados (el ejemplo 1 da
-                    // 0,0000927 × 100 / 0,97444 = 0,00951 %). Con promedio cero no hay porcentaje.
-                    .chain((r(a.mean, 1e-5) != 0.0).then(|| {
-                        row(
-                            lang,
-                            "u (%)",
-                            r(u * 100.0 / r(a.mean, 1e-5), 1e-5),
-                            5,
-                            a.u_rel * 100.0,
-                            8,
-                        )
-                    }))
+                    // 0,0000927 × 100 / 0,97444 = 0,00951 %), sobre el promedio sin signo. Con
+                    // promedio cero no hay porcentaje.
+                    .chain(
+                        t.percent
+                            .map(|p| row(lang, "u (%)", r(p, 1e-5), 5, a.u_rel.abs() * 100.0, 8)),
+                    )
                     .collect(),
                 )
                 .with_note_if(
-                    r(a.mean, 1e-5) == 0.0,
+                    t.percent.is_none(),
                     pick(
                         lang,
                         &[
@@ -426,6 +434,17 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
                     row(lang, "s = w / D(n)", r(s, 1e-6), 6, s, 9),
                     row(lang, "u = s / √n", r(u, 1e-7), 7, u, 10),
                 ],
+            )
+            .with_note_if(
+                n >= 12,
+                pick(
+                    lang,
+                    &[
+                        "Con 12 valores o más, el rango es una aproximación más pobre: mejor la Tipo A con todos los valores (Anexo E).",
+                        "With 12 or more values the range is a poorer approximation: better the Type A with all the values (Annex E).",
+                        "Com 12 valores ou mais, a faixa é uma aproximação mais pobre: melhor a Tipo A com todos os valores (Anexo E).",
+                    ],
+                ),
             )])
         }
         "combinada" => {
@@ -481,7 +500,7 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
                         row(lang, "u_c", v, d, uc, 10)
                     },
                     {
-                        let (v, d) = sig(big, 1);
+                        let (v, d) = u95(big);
                         row(
                             lang,
                             &format!("U (k = {})", crate::i18n::n(lang, format!("{k}"))),
@@ -497,35 +516,89 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
         _ => {
             let mfs = numbers(f.get("mf"))?;
             let l = c2::limits_xmr(&mfs).ok_or_else(|| bad(lang, TWO_MF))?;
-            Ok(vec![block(
+            Ok(vec![limits_block(
                 lang,
                 &[
                     "Límites de control (XmR)",
                     "Control limits (XmR)",
                     "Limites de controle (XmR)",
                 ],
-                limits_rows(lang, &l),
+                &l,
+                mfs.len(),
             )])
         }
     }
 }
 
 /// Redondeo a `n` cifras significativas (mitad hacia arriba): valor y decimales que se muestran.
-/// La U se reporta con una cifra y la u_c con tres, como en los ejemplos de 13.3 (Anexo B.1:
-/// u = 0,0339 % y U = 0,07 %; Anexo D: «a lo sumo dos cifras significativas»). Así una U pequeña
-/// nunca sale 0,0000.
+/// La u_c se reporta con tres (Anexo B.1: u = 0,0339 %). Así una u pequeña nunca sale 0,0000.
 fn sig(x: f64, n: i32) -> (f64, usize) {
     if x == 0.0 || !x.is_finite() {
         return (x, (n - 1).max(0) as usize);
     }
-    let mut d = (n - 1 - x.abs().log10().floor() as i32).max(0);
-    let mut v = c3::round(x, 10f64.powi(-d));
+    let order = |x: f64| x.abs().log10().floor() as i32;
+    let mut d = n - 1 - order(x);
+    let mut v = round_to(x, d);
     // Si al redondear sube de orden (0,0996 → 0,10), se quita un decimal.
-    if v != 0.0 && (n - 1 - v.abs().log10().floor() as i32).max(0) < d {
+    if v != 0.0 && n - 1 - order(v) < d {
         d -= 1;
-        v = c3::round(x, 10f64.powi(-d));
+        v = round_to(x, d);
     }
-    (v, d as usize)
+    (v, d.max(0) as usize)
+}
+
+/// Redondeo a `d` decimales; con `d` negativo, a decenas, centenas, etc.
+fn round_to(x: f64, d: i32) -> f64 {
+    if d >= 0 {
+        c3::round(x, 10f64.powi(-d))
+    } else {
+        let k = 10f64.powi(-d);
+        c3::round(x / k, 1.0) * k
+    }
+}
+
+/// U expandida para reportar (13.3 Anexo D, §D.3): dos cifras significativas si empieza por 1 y
+/// una si empieza de 2 a 9 (Anexo B.1: 0,07 %; B.3: 0,6 %; ejemplo B2: 0,12 L).
+fn u95(x: f64) -> (f64, usize) {
+    // Con doce cifras, un 0,2 guardado como 0,19999999999999998 empieza por 2.
+    let first = sig(x, 12).0;
+    let starts_with_one =
+        first > 0.0 && first / 10f64.powi(first.log10().floor() as i32) < 2.0 - 1e-9;
+    sig(x, if starts_with_one { 2 } else { 1 })
+}
+
+/// Tipo A redondeada para la pantalla: valor y decimales de cada renglón.
+struct TypeARounded {
+    mean: (f64, usize),
+    s: (f64, usize),
+    u: (f64, usize),
+    /// u en % del promedio, con los dos ya redondeados; `None` con promedio cero.
+    percent: Option<f64>,
+}
+
+/// Promedio a 5 decimales, s a 6 y u a 7, como el ejemplo 1 de 13.3 §5.5.5.4 (factores de
+/// medidor). Con valores mucho menores que un MF se dan los decimales que hagan falta para
+/// conservar las cifras de ese ejemplo: cinco en el promedio y tres en s y u (criterio nuestro).
+fn type_a_rounded(values: &[f64], a: &c3::TypeA) -> TypeARounded {
+    let at_least = |x: f64, dec: usize, figures: i32| {
+        let d = sig(x, figures).1.max(dec);
+        (r(x, 10f64.powi(-(d as i32))), d)
+    };
+    let top = values.iter().fold(0.0f64, |m, x| m.max(x.abs()));
+    // Un promedio que solo es el resto de sumar valores que se anulan cuenta como cero.
+    let zero = a.mean.abs() <= top * 1e-12;
+    let mean = if zero {
+        (0.0, 5)
+    } else {
+        at_least(a.mean, 5, 5)
+    };
+    let u = at_least(a.u, 7, 3);
+    TypeARounded {
+        mean,
+        s: at_least(a.s, 6, 3),
+        u,
+        percent: (!zero).then(|| u.0 * 100.0 / mean.0.abs()),
+    }
 }
 
 fn mean(v: &[f64]) -> f64 {
@@ -734,13 +807,14 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
         "tipoa" => {
             let v = numbers(f.get("valores")).ok()?;
             let a = c3::type_a(&v)?;
+            let t = type_a_rounded(&v, &a);
             let sec = localize_cite(lang, "MPMS 13.3 §5.5.5, Ec. 4");
             out.push(step(
                 pick(lang, &["Promedio", "Mean", "Média"]),
                 &sec,
                 format!("n = {}", v.len()),
                 a.mean,
-                9,
+                t.mean.1 + 4,
                 "",
             ));
             out.push(step(
@@ -755,10 +829,9 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
                 &sec,
                 format!("n = {}", v.len()),
                 a.s,
-                9,
+                t.s.1 + 3,
                 "",
             ));
-            let u = c3::round(a.u, 1e-7);
             out.push(step(
                 pick(
                     lang,
@@ -769,13 +842,12 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
                     ],
                 ),
                 &sec,
-                format!("s = {}; n = {}", fx(lang, c3::round(a.s, 1e-6), 6), v.len()),
+                format!("s = {}; n = {}", fx(lang, t.s.0, t.s.1), v.len()),
                 a.u,
-                10,
+                t.u.1 + 3,
                 "",
             ));
-            let m = r(a.mean, 1e-5);
-            if m != 0.0 {
+            if let Some(percent) = t.percent {
                 out.push(step(
                     pick(
                         lang,
@@ -788,11 +860,11 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
                     &localize_cite(lang, "MPMS 13.3 §5.5.5.4"),
                     format!(
                         "u = {}; {} {}",
-                        fx(lang, u, 7),
+                        fx(lang, t.u.0, t.u.1),
                         pick(lang, &["promedio", "mean", "média"]),
-                        fx(lang, m, 5)
+                        fx(lang, t.mean.0, t.mean.1)
                     ),
-                    u * 100.0 / m,
+                    percent,
                     8,
                     "%",
                 ));
@@ -975,7 +1047,7 @@ fn cite(f: &ModForm, _lang: Lang) -> String {
         "corridas" => "API MPMS 13.2 (2018) §8.4 y Anexo C.1.1".to_string(),
         "tipoa" => "API MPMS 13.3 (2017) §5.5.5, Ec. 4".to_string(),
         "porrango" => "API MPMS 13.3 (2017) Anexo E".to_string(),
-        "combinada" => "API MPMS 13.3 (2017) §4.17, §5.8 y §5.9, Ec. 7, 7a y 7b".to_string(),
+        "combinada" => "API MPMS 13.3 (2017) §4.17, §5.8, §5.9 y §D.3, Ec. 7, 7a y 7b".to_string(),
         _ => "API MPMS 13.2 (2018) §8.4 y Anexo C.1.3".to_string(),
     }
 }
@@ -1052,11 +1124,96 @@ mod tests {
         let b = compute(&f, Lang::Es).unwrap();
         assert_eq!(get(&b, "u_c"), "0,0000200");
         assert_eq!(get(&b, "U (k = 2)"), "0,00004");
-        // Ejemplo 1 de 13.3: u = 0,0000927 y U = 0,0002 con k = 2.
+        // Con la u del ejemplo 1 de 13.3, U = 0,0001854: empieza por 1, dos cifras.
         let (f, _) = SPEC.parse_query("?modo=combinada&componentes=1%200.0000927");
         let b = compute(&f, Lang::Es).unwrap();
-        assert_eq!(get(&b, "U (k = 2)"), "0,0002");
+        assert_eq!(get(&b, "U (k = 2)"), "0,00019");
         assert_eq!(sig(0.0996, 1), (0.1, 1));
+        assert_eq!(sig(1234.0, 3), (1230.0, 0));
+    }
+
+    /// 13.3 §D.3: la U que empieza por 1 va con dos cifras; de 2 a 9, con una.
+    #[test]
+    fn expanded_uncertainty_starting_with_one_has_two_figures() {
+        let u = |components: &str| {
+            let q = format!("?modo=combinada&componentes={components}");
+            get(
+                &compute(&SPEC.parse_query(&q).0, Lang::Es).unwrap(),
+                "U (k = 2)",
+            )
+        };
+        assert_eq!(u("1%200.07"), "0,14");
+        assert_eq!(u("1%200.075"), "0,15");
+        assert_eq!(u("1%200.1"), "0,2");
+        assert_eq!(u("1%200.045"), "0,09");
+        assert_eq!(u("1%208.2"), "16");
+        assert_eq!(u("1%2070"), "140");
+        assert_eq!(u("1%20160"), "300");
+        assert_eq!(u95(0.19999999999999998), (0.2, 1));
+        // Anexo B, ejemplo B2: dos medidas de 100 L, r = +1; la norma da U = 0,12 L.
+        assert_eq!(u("1%200.03%201%0A1%200.03%201"), "0,12");
+        // Anexo B.3 (medidor de orificio): u = 0,3225 % con las u ya redondeadas (la norma, sin
+        // redondearlas, 0,3222 %) y U = 0,6 %. La r = −1 de Zf1 entra con el signo de c.
+        let b3 = "1%200.119%201%0A-0.5%200.130%201%0A0.5%200.070%201%0A0.5%200.050%0A1%200.300\
+                  %0A-0.12%200.042%0A2.13%200.009%0A1%200.005%0A0.5%200.080%0A0.5%200.094%0A-0.5%200.071";
+        assert_eq!(u(b3), "0,6");
+    }
+
+    /// Anexo E, ejemplos 1 y 2: la u de 5 corridas en 0,05 % y de 3 en 0,02 %. Con 12 o más, nota.
+    #[test]
+    fn annex_e_ranges() {
+        let run = |q: &str| compute(&SPEC.parse_query(q).0, Lang::Es).unwrap();
+        // Por la t de Student al 95 % (2,7765 y 4,3027) dan 0,027 % y 0,029 %.
+        let b = run("?modo=porrango&w=0.05&nv=5");
+        assert_eq!(get(&b, "u = s / √n"), "0,0096134");
+        assert_eq!(r(0.0096134 * 2.7765, 1e-3), 0.027);
+        assert!(b[0].notes.is_empty());
+        let b = run("?modo=porrango&w=0.02&nv=3");
+        assert_eq!(get(&b, "u = s / √n"), "0,0068204");
+        assert_eq!(r(0.0068204 * 4.3027, 1e-3), 0.029);
+        assert!(run("?modo=porrango&w=0.05&nv=11")[0].notes.is_empty());
+        assert!(run("?modo=porrango&w=0.05&nv=12")[0].notes[0].contains("Anexo E"));
+    }
+
+    /// 13.2 Anexo C.1.4: con menos de siete MF, nota.
+    #[test]
+    fn few_meter_factors_have_a_note() {
+        let notes = |q: &str| {
+            compute(&SPEC.parse_query(q).0, Lang::Es).unwrap()[0]
+                .notes
+                .len()
+        };
+        let six = "?modo=xmr&mf=1.0001%201.0003%200.9999%201.0002%201.0001%201.0000";
+        assert_eq!(notes(six), 1);
+        assert_eq!(notes(&format!("{six}%201.0002")), 0);
+        assert_eq!(notes("?modo=corridas&pruebas=1%201.0001%0A1%201.0002"), 1);
+        assert_eq!(notes("?modo=rango&mf=1%201.001&rr=0.03%200.03&n=5"), 1);
+    }
+
+    /// Tipo A con valores que no son MF: sin perder cifras, sin porcentaje negativo y sin decir
+    /// «promedio cero» cuando no lo es.
+    #[test]
+    fn type_a_away_from_meter_factors() {
+        let run = |q: &str| compute(&SPEC.parse_query(q).0, Lang::Es).unwrap();
+        let b = run("?modo=tipoa&valores=0.000012%200.000014%200.000018");
+        assert_eq!(get(&b, "Promedio"), "0,000014667");
+        assert_eq!(get(&b, "u = s / √n"), "0,00000176");
+        // Antes 18 %; sin redondear, 12,03 %.
+        let p: f64 = get(&b, "u (%)").replace(',', ".").parse().unwrap();
+        assert!((p - 12.03).abs() < 0.05, "{p}");
+        let b = run("?modo=tipoa&valores=0.000001%200.000002%200.000003");
+        assert!(b[0].notes.is_empty());
+        assert_eq!(get(&b, "Promedio"), "0,0000020000");
+        let b = run("?modo=tipoa&valores=-10.1%20-10.2%20-10.3");
+        assert_eq!(get(&b, "Promedio"), "-10,20000");
+        assert_eq!(get(&b, "u (%)"), "0,56603");
+        // Valores que se anulan: el promedio es cero, aunque la suma deje un resto.
+        let b = run("?modo=tipoa&valores=-0.3%200.1%200.2");
+        assert!(b[0].rows.iter().all(|r| r.unit != "u (%)"));
+        // Los pasos usan los mismos números.
+        let (f, _) = SPEC.parse_query("?modo=tipoa&valores=-10.1%20-10.2%20-10.3");
+        let st = steps(&f, Lang::Es).unwrap();
+        assert_eq!(r(st.last().unwrap().value, 1e-5), 0.56603);
     }
 
     /// Tipo A con promedio cero: sin «inf», con una nota.
