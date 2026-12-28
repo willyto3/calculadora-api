@@ -283,9 +283,9 @@ const ETHANOL: T3 = ["Etanol", "Ethanol", "Etanol"];
 const BASE: T3 = ["Gasolina base", "Gasoline base", "Gasolina base"];
 const BLEND: T3 = ["Mezcla", "Blend", "Mistura"];
 const VOLUME: T3 = [
-    "Volumen (la misma unidad en los tres)",
-    "Volume (same unit in all three)",
-    "Volume (a mesma unidade nos três)",
+    "Volumen (misma unidad)",
+    "Volume (same unit)",
+    "Volume (mesma unidade)",
 ];
 const TEMPERATURE: T3 = ["Temperatura", "Temperature", "Temperatura"];
 const PRESSURE: T3 = [
@@ -337,19 +337,19 @@ pub const OPTIONS: [(&str, T3); 3] = [
 fn hint(sc: u8) -> T3 {
     match sc {
         1 => [
-            "Con el etanol y la gasolina base medidos salen el volumen, la densidad y el % de etanol de la mezcla. Si escribes el volumen medido de la mezcla, se usa ese.",
-            "With ethanol and gasoline base measured, you get the blend's volume, density and ethanol %. If you enter the measured blend volume, that one is used.",
-            "Com o etanol e a gasolina base medidos saem o volume, a densidade e o % de etanol da mistura. Se você digitar o volume medido da mistura, usa-se esse.",
+            "Salen el volumen, la densidad y el % de etanol de la mezcla. Si escribes su volumen medido, se usa ese.",
+            "You get the blend's volume, density and ethanol %. If you enter its measured volume, that one is used.",
+            "Saem o volume, a densidade e o % de etanol da mistura. Se você digitar o volume medido dela, usa-se esse.",
         ],
         2 => [
-            "Con el etanol y la mezcla medidos y la densidad de la gasolina base, sale por iteración cuánta gasolina base entró. Su temperatura y su presión solo hacen falta para el volumen que marcaría su medidor.",
-            "With ethanol and blend measured and the gasoline base density, the amount of gasoline base is found by iteration. Its temperature and pressure are only needed for the volume its meter would show.",
-            "Com o etanol e a mistura medidos e a densidade da gasolina base, sai por iteração quanta gasolina base entrou. A temperatura e a pressão dela só são necessárias para o volume que o medidor dela marcaria.",
+            "Sale por iteración cuánta gasolina base entró. Su temperatura y presión solo dan el volumen de su medidor.",
+            "The amount of gasoline base is found by iteration. Its temperature and pressure only give its meter volume.",
+            "Sai por iteração quanta gasolina base entrou. A temperatura e a pressão dela só dão o volume do seu medidor.",
         ],
         _ => [
-            "Con el etanol, la mezcla y la densidad de la mezcla a su temperatura y presión, salen por iteración el volumen y la densidad de la gasolina base. La temperatura y la presión de la base solo hacen falta para el volumen que marcaría su medidor.",
-            "With the ethanol, the blend and the blend density at its temperature and pressure, the volume and density of the gasoline base are found by iteration. The base's temperature and pressure are only needed for the volume its meter would show.",
-            "Com o etanol, a mistura e a densidade da mistura a sua temperatura e pressão, saem por iteração o volume e a densidade da gasolina base. A temperatura e a pressão da base só são necessárias para o volume que o medidor dela marcaria.",
+            "Salen por iteración el volumen y la densidad de la gasolina base. Su temperatura y presión solo dan el volumen de su medidor.",
+            "The gasoline base volume and density are found by iteration. Its temperature and pressure only give its meter volume.",
+            "Saem por iteração o volume e a densidade da gasolina base. A temperatura e a pressão dela só dão o volume do seu medidor.",
         ],
     }
 }

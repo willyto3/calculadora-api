@@ -2234,7 +2234,10 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
             div { class: "col",
                 section { class: "card fluid-in",
                     h2 { id: "pantalla-titulo", tabindex: "-1", "{c.title}" }
-                    p { class: "hint", "{c.hint}" }
+                    // En los escenarios 1 a 3 cada corriente tiene su temperatura y su presión.
+                    if blending.is_none() {
+                        p { class: "hint", "{c.hint}" }
+                    }
                     div { class: "seg fluid-seg", role: "group", aria_label: "{c.mode}",
                         for (key , label) in modes {
                             button {
