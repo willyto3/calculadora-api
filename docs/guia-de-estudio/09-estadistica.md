@@ -12,7 +12,7 @@ número. ¿Desde cuál deberías sospechar que algo cambió?
 
 | Campo | Escribe | Por qué |
 |---|---|---|
-| Qué se calcula | Límites de control: gráfico XmR (13.2) | Solo hay un factor por prueba |
+| Qué se calcula | gráfico XmR (13.2) | Solo hay un factor por prueba |
 | Factores de medidor (MF), en orden | 1,0008 1,0010 1,0007 1,0009 | Del más viejo al más nuevo |
 | Factores de medidor (MF), en orden | 1,0011 1,0008 1,0010 1,0009 | Los cuatro siguientes, en la misma casilla |
 

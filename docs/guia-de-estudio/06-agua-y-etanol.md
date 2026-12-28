@@ -12,7 +12,7 @@ Para una calibración pasaron 12 500 litros de agua limpia a 29,5 °C y 250 kPa.
 
 | Campo | Escribe | Por qué |
 |---|---|---|
-| Fluido | Agua | Esta norma es solo para agua limpia |
+| Elige el fluido | Agua | Esta norma es solo para agua limpia |
 | Cálculo | Densidad y CTPL | Lo que lleva el volumen a la base |
 | Base | 15 °C | La que pide el certificado |
 | Temperatura (°C) | 29,5 | Entre 1 y 40 °C vale la ecuación de la norma |

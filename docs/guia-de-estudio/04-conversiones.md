@@ -36,7 +36,7 @@ métricas debería marcar una báscula?
 | MT | **718,5707 MT** |
 | lb | 1584177,3 lb |
 | MT/bbl | 0,1437141429 MT/bbl |
-| bbl/MT | 6,958257410 bbl/MT |
+| bbl/MT | 6,95826 bbl/MT |
 
 ## Cómo se lee
 

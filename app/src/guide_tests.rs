@@ -114,6 +114,7 @@ fn screen_text(q: &str) -> String {
     let out = out
         .replace("&lt;", "<")
         .replace("&gt;", ">")
+        .replace("&#38;", "&")
         .replace("&quot;", "\"")
         .replace("&#39;", "'")
         .replace("&#x27;", "'")
@@ -293,4 +294,29 @@ fn guide_check_notices_a_wrong_number() {
         numbers_in("P1 = -0,30 % a 60 °F", ','),
         [(-0.30, 2), (60.0, 0)]
     );
+}
+
+#[test]
+fn guide_try() {
+    for q in [
+        "tipo=api&valor=26.8&t=91.4&t2=91.4&ut=F&grupo=producto&menisco=-0.1&cert-termometro=0.2",
+        "pantalla=vcf&api=24.7&t=60&ut=F&p=0&up=psig&grupo=crudo&base=60F&v=8250",
+        "pantalla=conversiones&md=24.7&umd=api&grupo=crudo&q=5000&uq=bbl&masa=vacio",
+        "pantalla=probador&modo=pasada&llenados=11551.20%2012.5%2081.4%0A11550.60%20-6%2081.6&gcm=26.5&tp=81.2&pp=0&gc=18.6&pared=simple&id=12&wt=0.375&e=30000000",
+        "pantalla=estadistica&modo=xmr&mf=1.0007%0A1.0008%0A1.0008%0A1.0009%0A1.0009%0A1.0010%0A1.0010%0A1.0011",
+        "pantalla=marina&modo=primario&viajes=512340%20511420%0A498760%20497710%0A505215%20504480%0A520330%20519290%0A488945%20488160%0A518000%20514720",
+        "pantalla=aforo&modo=circunferencia&c=377.42&t=0.5&cinta=0.0154&salto=no",
+        "pantalla=masa-presion&modo=masa&up=kpa&p1=92.4&dens=p2&p2=71.35&h=2.5&techo=fijo&p3=0.6&ht=14.6",
+        "pantalla=camion&modo=estatico&lo=17.5&lc=9.25&dl=0.005&lt=20&dlt=0.01&api=33.4&dapi=0.1&t=86&dt=0.5&p=0&dp=0&sw=0.25&dsw=0.05",
+        "pantalla=camion&modo=estatico&lo=17.5&lc=9.25&dl=0.01&lt=20&dlt=0.01&api=33.4&dapi=0.1&t=86&dt=0.25&p=0&dp=0&sw=0.25&dsw=0.05",
+        "pantalla=evaporacion&modo=vertical&dv=60&hs=40&hlx=37&hln=4&techo=cono&aislado=no&tmax=88&tmin=72&sol=1600&abs=0.25&prod=crudo&mv=50&pv=valor&pva=2.80&pvx=3.05&pvn=2.56&mov=q&q=600000&junta=sold",
+        "pantalla=tanque&base=60F&tov=84310.55&fw=126.40&d=24.7&ud=api&grupo=crudo&tl=98.6&sw=0.35&ctsh=no&masa=aire&ton=mt",
+        "pantalla=marina&modo=primario&viajes=512340%20511420%0A498760%20497710%0A505215%20504480%0A520330%20519290%0A488945%20488160%0A515600%20514720",
+        "pantalla=orificio&modo=caudal&u=usc&fluido=gr&d=3&dt=6.065&mp=304&mt=carbono&dp=160&p=450&toma=arriba&t=85&gr=0.62&zs=0.9977&zf=0.9420&pasos=1",
+        "pantalla=probador&modo=gravimetrico&sis=usc&sent=uni&pg=interno&elev=8600&dpes=7.84&gcg=18.6&idg=12&wtg=0.375&eg=30000000&gin=377125%2082%2081.2%2042%200%20240%0A377140%2082%2081.3%2042%200%20330%0A377135%2082%2081.3%2042%200%20240&pasos=1",
+        "pantalla=gas-natural&modo=gas&u=usc&comp=Metano%2094%201010%200.5539%200.0116%0AEtano%206%201769.7%201.0382%200.0238&pb=14.73&agua=saturado&pasos=1",
+        "pantalla=gas-natural&modo=gas&u=usc&comp=Metano%2094%201010%200.5539%200.0116%0AEtano%206%201769.7%201.0382%200.0238&pb=14.73&agua=base&pasos=1",
+    ] {
+        println!("PANTALLA ?{q}\n{}\n{:?}\n", screen_text(q), problems(q));
+    }
 }

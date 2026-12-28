@@ -15,12 +15,12 @@ Todos van en la misma casilla, un viaje por renglón, primero el buque y luego l
 | Campo | Escribe | Por qué |
 |---|---|---|
 | Qué se calcula | VEF, método primario (17.9) | Hay viajes suficientes |
-| Viajes: TCV del buque y de tierra por renglón | 512340 511420 | Viaje 1 |
-| Viajes: TCV del buque y de tierra por renglón | 498760 497710 | Viaje 2 |
-| Viajes: TCV del buque y de tierra por renglón | 505215 504480 | Viaje 3 |
-| Viajes: TCV del buque y de tierra por renglón | 520330 519290 | Viaje 4 |
-| Viajes: TCV del buque y de tierra por renglón | 488945 488160 | Viaje 5 |
-| Viajes: TCV del buque y de tierra por renglón | 515600 514720 | Viaje 6 |
+| Viajes: TCV del buque | 512340 511420 | Viaje 1 |
+| Viajes: TCV del buque | 498760 497710 | Viaje 2 |
+| Viajes: TCV del buque | 505215 504480 | Viaje 3 |
+| Viajes: TCV del buque | 520330 519290 | Viaje 4 |
+| Viajes: TCV del buque | 488945 488160 | Viaje 5 |
+| Viajes: TCV del buque | 515600 514720 | Viaje 6 |
 
 El TCV es el volumen total calculado a la base, con el agua incluida. El del buque va sin lo que ya
 traía a bordo antes de cargar.
