@@ -91,9 +91,9 @@ static FIELDS: [Field; 14] = [
         Kind::Area,
         false,
         Some([
-            "Un renglón por viaje. Si el TCV del buque va sin descontar, escribe el OBQ o el ROB como tercer número y la app lo resta. Solo cargues o solo descargues, en las mismas unidades, hasta 20, sin el viaje actual ni los que la norma rechaza (§5.2 y §6.1).",
-            "One line per voyage. If the vessel TCV is not yet reduced, type the OBQ or ROB as a third number and the app deducts it. Only loadings or only discharges, in the same units, up to 20, without the current voyage or those the standard rejects (§5.2 and §6.1).",
-            "Uma linha por viagem. Se o TCV do navio não está descontado, digite o OBQ ou o ROB como terceiro número e o app o subtrai. Só carregamentos ou só descargas, nas mesmas unidades, até 20, sem a viagem atual nem as que a norma rejeita (§5.2 e §6.1).",
+            "Un renglón por viaje. El OBQ o ROB puede ir aparte, como tercer número, y la app lo resta. Solo cargues o solo descargues, en las mismas unidades, hasta 20, sin el viaje actual ni los rechazados (§5.2).",
+            "One line per voyage. The OBQ or ROB can go apart, as a third number, and the app deducts it. Only loadings or only discharges, in the same units, up to 20, without the current voyage or rejected ones (§5.2).",
+            "Uma linha por viagem. O OBQ ou ROB pode ir à parte, como terceiro número, e o app o subtrai. Só carregamentos ou só descargas, nas mesmas unidades, até 20, sem a viagem atual nem as rejeitadas (§5.2).",
         ]),
         &["primario"],
     )
