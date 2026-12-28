@@ -9,6 +9,7 @@ use crate::modules::{
     need_pos, num, pick, row, step,
 };
 use crate::steps::Step;
+use api_core::mpms11_1::RangeError;
 use api_core::mpms11_5::round_half_up as r;
 use api_core::mpms18_2 as c;
 
@@ -276,7 +277,23 @@ fn delivery(f: &ModForm, lang: Lang) -> Result<c::Delivery, Problem> {
         p_psig: u(delta(f, "p")?, delta(f, "dp")?),
         sw: u(sw, delta(f, "dsw")?),
     };
-    c::delivery(&v, &x).map_err(|e| Problem::Bad(error_text(lang, &FormError::Range(e))))
+    c::delivery(&v, &x).map_err(|e| {
+        // El volumen y los demás datos ya se revisaron: solo queda que redondee a cero.
+        if e.0 == RangeError::InvalidReading && x.api60.value > -131.5 {
+            return Problem::Bad(
+                pick(
+                    lang,
+                    &[
+                        "El volumen cargado redondea a 0,00 bbl: revisa las lecturas.",
+                        "The loaded volume rounds to 0.00 bbl: check the readings.",
+                        "O volume carregado arredonda para 0,00 bbl: confira as leituras.",
+                    ],
+                )
+                .to_string(),
+            );
+        }
+        Problem::Bad(error_text(lang, &FormError::Range(e)))
+    })
 }
 
 /// «valor ± incertidumbre», redondeado y sin redondear.
@@ -367,6 +384,16 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
             "El nivel subió: se toma como medido en el camión. Si es el tanque, los niveles están cambiados.",
             "The level rose: it is taken as measured in the truck. If it is the tank, the levels are swapped.",
             "O nível subiu: entende-se que foi medido no caminhão. Se é o tanque, os níveis estão trocados.",
+        ]),
+    );
+    let wet = matches!(volume(f)?, c::Volume::Static { water, closing, .. }
+        if water.value > 0.0 && water.value >= closing.value);
+    let net = net.with_note_if(
+        wet,
+        p([
+            "El agua libre llega al nivel final: pudo salir agua con el crudo. Debe quedar al menos 4 in bajo la salida (§8).",
+            "The free water reaches the final level: water may have left with the crude. It should stay at least 4 in below the outlet (§8).",
+            "A água livre chega ao nível final: pode ter saído água com o petróleo. Deve ficar ao menos 4 in abaixo da saída (§8).",
         ]),
     );
     let blank = SPEC
@@ -669,5 +696,25 @@ mod tests {
             err("?modo=dinamico&ivo=9&ivc=1&mf=1&api=42.5&t=60&sw=0"),
             Problem::Bad(_)
         ));
+    }
+
+    /// Sin volumen a 0,01 bbl hay un mensaje, no un NaN; y el agua hasta el nivel final avisa.
+    #[test]
+    fn tiny_volume_and_high_water() {
+        let q = EX2
+            .replace("ivo=106474.26", "ivo=1")
+            .replace("ivc=106650.92", "ivc=1.004");
+        let (f, _) = SPEC.parse_query(&q);
+        assert!(matches!(compute(&f, Lang::Es), Err(Problem::Bad(m)) if m.contains("0,00 bbl")));
+        assert!(steps(&f, Lang::Es).is_none());
+        let q = "?lo=12&lc=3&lt=20&api=42&t=80&sw=0.1";
+        let wet = |lw: &str| {
+            run(&format!("{q}&lw={lw}"), Lang::Es)[0]
+                .notes
+                .iter()
+                .any(|x| x.contains("4 in"))
+        };
+        assert!(wet("3.5") && wet("3"));
+        assert!(!wet("1") && !wet("0"));
     }
 }

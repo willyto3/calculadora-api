@@ -104,8 +104,10 @@ pub enum Movement {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Vents {
-    /// Ajuste de presión y de vacío (negativo), psig.
+    /// Ajuste máximo de presión, PBX, psig.
     pub max: f64,
+    /// Ajuste mínimo, PBN, psig: negativo si es de vacío; positivo, menor que el máximo, en un
+    /// tanque que se mantiene a presión (§4.2.5).
     pub min: f64,
     /// Presión atmosférica del sitio, psia.
     pub atmosphere: f64,
@@ -341,7 +343,7 @@ pub fn loss(x: &Input) -> Result<Loss, Problem> {
     let v = &x.vents;
     let nonneg = |a: f64| a.is_finite() && a >= 0.0;
     if !nonneg(v.max)
-        || !(v.min.is_finite() && v.min <= 0.0 && v.min + v.atmosphere > 0.0)
+        || !(v.min.is_finite() && (v.min <= 0.0 || v.min < v.max) && v.min + v.atmosphere > 0.0)
         || !(v.atmosphere.is_finite() && v.atmosphere > 0.0)
         || !(x.vapor_weight.is_finite() && x.vapor_weight > 0.0)
     {
