@@ -37,7 +37,8 @@ Después, según el plan de una sola app, cálculos de cantidades y medición:
   escritas a mano. Queda fuera el método riguroso de compresibilidad, que pide una tabla completa
   de la norma, y como idea la energía por masa y la de los líquidos (Anexos D y E).
 - Hecho también: **MPMS 12.2.5** (Medidor maestro), en 0.12.0. **MPMS 4.9.3** describe el mismo
-  método en el campo, se calcula con 12.2.5 y no trae ejemplos: no necesita pantalla propia.
+  método en el campo, se calcula con 12.2.5 y no trae ejemplos: no necesita pantalla propia. **MPMS 4.9.2** (waterdraw) se calcula con
+  12.2.4, que ya está en Probador, y **MPMS 4.9.4** (gravimétrico) es un modo de esa pantalla.
 - **ASTM D3230 e ISO 13528** · **decisión pendiente**: no son normas API; decidir si entran.
 
 Cada módulo sigue los mismos pasos: portar, pasar los ejemplos de la norma, comparar con otra

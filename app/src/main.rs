@@ -17,6 +17,7 @@ mod modules;
 mod news;
 mod orifice;
 mod prover;
+mod prover_gm;
 mod puente;
 mod recon;
 mod share;
@@ -3417,7 +3418,7 @@ fn screen_norm(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Tank => "API MPMS 12.1.1",
         Screen::Fluids => t.header_fluids,
         Screen::Meter => "API MPMS 12.2",
-        Screen::Prover => "API MPMS 12.2.4",
+        Screen::Prover => "API MPMS 12.2.4 · 4.9.4",
         Screen::Stats => "API MPMS 13.2 · 13.3",
         Screen::Marine => "API MPMS 17.9 · 17.4",
         Screen::Strapping => "API MPMS 2.2A",

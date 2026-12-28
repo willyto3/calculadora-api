@@ -1,6 +1,7 @@
 //! Pantalla Probador: volumen base de un probador por extracción de agua (API MPMS 12.2.4), en
 //! unidades USC (in³, °F, psig), con dos modos: una pasada (llenados de las medidas de prueba)
-//! y el BPV con la repetibilidad de las pasadas o viajes aceptados.
+//! y el BPV con la repetibilidad de las pasadas o viajes aceptados. El tercer modo, pesando el
+//! agua (API MPMS 4.9.4), está en `prover_gm`.
 
 use crate::form::Screen;
 use crate::i18n::Lang;
@@ -8,6 +9,7 @@ use crate::modules::{
     Block, Field, Kind, ModForm, Problem, Spec, block, fx, lines, localize_cite, need, need_pos,
     num, numbers, pick, plain, row, step,
 };
+use crate::prover_gm as gm;
 use crate::steps::Step;
 use api_core::calculator::TempUnit;
 use api_core::mpms11_5::round_half_up as r;
@@ -38,7 +40,7 @@ const fn f(
     }
 }
 
-static FIELDS: [Field; 12] = [
+const WATERDRAW: [Field; 12] = [
     f(
         "modo",
         ["Qué se calcula", "What is calculated", "O que se calcula"],
@@ -57,6 +59,14 @@ static FIELDS: [Field; 12] = [
                     "BPV y repetibilidad",
                     "BPV and repeatability",
                     "BPV e repetibilidade",
+                ],
+            ),
+            (
+                gm::MODE,
+                [
+                    "Volumen base pesando el agua",
+                    "Base volume by weighing the water",
+                    "Volume base pesando a água",
                 ],
             ),
         ]),
@@ -232,6 +242,20 @@ static FIELDS: [Field; 12] = [
     ),
 ];
 
+static FIELDS: [Field; WATERDRAW.len() + gm::FIELDS.len()] = {
+    let mut all = [WATERDRAW[0]; WATERDRAW.len() + gm::FIELDS.len()];
+    let mut i = 0;
+    while i < all.len() {
+        all[i] = if i < WATERDRAW.len() {
+            WATERDRAW[i]
+        } else {
+            gm::FIELDS[i - WATERDRAW.len()]
+        };
+        i += 1;
+    }
+    all
+};
+
 /// Llenados completos (BMV, SR, Ttm, CTDW). Un renglón de tres números no trae el CTDW: se
 /// calcula con MPMS 11.4.1 §6.7 (agua en la medida de prueba sobre agua en el probador, a
 /// Ttm y Tp) y se marca como calculado.
@@ -258,8 +282,10 @@ fn ctdw_out_of_range(full: &[([f64; 4], Option<f64>)], tp: f64) -> bool {
 }
 
 fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
-    if f.get("modo") == "bpv" {
-        return bpv(f, lang);
+    match f.get("modo") {
+        "bpv" => return bpv(f, lang),
+        gm::MODE => return gm::compute(f, lang),
+        _ => {}
     }
     let fills = lines(f.get("llenados"))?;
     if fills.is_empty() {
@@ -530,6 +556,9 @@ fn bpv(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
 /// (WDz, CPSp, CPLp y WDzb); en BPV, los viajes, el rango y el BPV. Los valores son los mismos
 /// que da la pantalla; se omiten si el cálculo no sale.
 fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
+    if f.get("modo") == gm::MODE {
+        return gm::steps(f, lang);
+    }
     compute(f, lang).ok()?;
     let sec = |s: &str| localize_cite(lang, s);
     let mut out = Vec::new();
@@ -832,11 +861,12 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
 }
 
 fn cite(f: &ModForm, _lang: Lang) -> String {
-    if f.get("modo") == "bpv" {
-        "API MPMS 12.2.4 (1997, R2022) §8.1.12, §9 y Tabla 8".to_string()
-    } else {
-        "API MPMS 12.2.4 (1997, R2022) §7, §10 y §12.1".to_string()
+    match f.get("modo") {
+        "bpv" => "API MPMS 12.2.4 (1997, R2022) §8.1.12, §9 y Tabla 8",
+        gm::MODE => "API MPMS 4.9.4 (2010, R2021) §5.2 y Anexo A",
+        _ => "API MPMS 12.2.4 (1997, R2022) §7, §10 y §12.1",
     }
+    .to_string()
 }
 
 pub static SPEC: Spec = Spec {
@@ -847,14 +877,21 @@ pub static SPEC: Spec = Spec {
         "Volume base do provador",
     ],
     intro: [
-        "Calibración por extracción de agua (waterdraw), en in³, °F y psig. El CTDW de cada llenado se toma de MPMS 11.2.3 o, si se deja vacío, se calcula con MPMS 11.4.1. No cubre los probadores de volumen pequeño con detectores externos.",
-        "Waterdraw calibration, in in³, °F and psig. Each fill's CTDW comes from MPMS 11.2.3 or, if left out, is calculated with MPMS 11.4.1. It does not cover small volume provers with external detectors.",
-        "Calibração por extração de água (waterdraw), em in³, °F e psig. O CTDW de cada enchimento vem da MPMS 11.2.3 ou, se ficar vazio, é calculado com a MPMS 11.4.1. Não cobre os provadores de pequeno volume com detectores externos.",
+        "Calibración con agua, medida con medidas de prueba (waterdraw; in³, °F y psig) o pesada en una balanza (MPMS 4.9.4). Con medidas de prueba, el CTDW se toma de MPMS 11.2.3 o, vacío, se calcula con MPMS 11.4.1, y no cubre los detectores externos; pesando el agua, sí.",
+        "Calibration with water, measured with test measures (waterdraw; in³, °F and psig) or weighed on a scale (MPMS 4.9.4). With test measures, the CTDW comes from MPMS 11.2.3 or, if left out, is calculated with MPMS 11.4.1, and external detectors are not covered; by weighing the water, they are.",
+        "Calibração com água, medida com medidas de prova (waterdraw; in³, °F e psig) ou pesada em uma balança (MPMS 4.9.4). Com medidas de prova, o CTDW vem da MPMS 11.2.3 ou, vazio, é calculado com a MPMS 11.4.1, e não cobre os detectores externos; pesando a água, sim.",
     ],
     fields: &FIELDS,
     compute,
     cite,
-    defaults: &[("modo", "pasada"), ("pared", "simple"), ("tipo", "uni")],
+    defaults: &[
+        ("modo", "pasada"),
+        ("pared", "simple"),
+        ("tipo", "uni"),
+        ("sis", "usc"),
+        ("pg", "interno"),
+        ("sent", "uni"),
+    ],
     steps,
 };
 

@@ -32,6 +32,16 @@ pub const ITEMS: &[Item] = &[
     Item {
         version: "0.12.0",
         place: Where::Web,
+        screen: Some(Screen::Prover),
+        text: [
+            "Probador: volumen base pesando el agua (método gravimétrico, MPMS 4.9.4), en unidades de campo o SI, también con detectores externos y con tanques.",
+            "Prover: base volume by weighing the water (gravimetric method, MPMS 4.9.4), in field or SI units, also with external detectors and with tanks.",
+            "Provador: volume base pesando a água (método gravimétrico, MPMS 4.9.4), em unidades de campo ou SI, também com detectores externos e com tanques.",
+        ],
+    },
+    Item {
+        version: "0.12.0",
+        place: Where::Web,
         screen: Some(Screen::Master),
         text: [
             "Calculadora nueva, Medidor maestro (MPMS 12.2.5): volumen base de un probador de campo en tres pasos, con la repetibilidad y las reglas de cada uno.",
