@@ -769,6 +769,14 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                     p { class: "hint", "{t.scale_hint}" }
                 }
             }
+            // Fuera del desplegable, para que se vean aunque esté cerrado (por ejemplo, desde un
+            // enlace). No detienen el cálculo.
+            if f.unusual_meniscus() {
+                p { class: "warn", role: "status", "{i18n::meniscus_warning(lang, kind)}" }
+            }
+            if let Some(x) = f.unusual_scale() {
+                p { class: "warn", role: "status", "{i18n::scale_warning(lang, x)}" }
+            }
             FormTools {
                 lang,
                 query: f.to_query(),
@@ -991,7 +999,7 @@ fn BaseResults(
                 p_psig: 0.0,
             }
             if !r.converged {
-                p { class: "warn", "{t.not_converged}" }
+                p { class: "warn", "{i18n::not_converged(lang, group, r.rho60)}" }
             }
             // A la vista, la cita corta; la nota de la tabla y el redondeo van en los pasos.
             p { class: "cite",
@@ -1345,7 +1353,8 @@ fn ConvScreen(conv: Signal<conv::ConvForm>, lang: Lang) -> Element {
                             h3 { "{c.mv_qty_head}" }
                             ConvRows { lang, rows: conv::qty_rows(lang, q), head: c.mv_rounded }
                             p { class: "hint", "{c.mv_kg_note}" }
-                            if f.in_air() {
+                            // Desde °API o DR, los dos volúmenes pesan lo mismo (Ec. 31 y 33).
+                            if f.in_air() && d.vcf_from_15 {
                                 p { class: "hint", "{c.mv_air_note}" }
                             }
                         }
@@ -2926,7 +2935,7 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                                     ZoneWarnings { lang, group: form::group_from_key(&f.group), rho60: r.rho60, t_f: m.t_f, p_psig: m.p_psig, at_meter: true }
                                 }
                                 if !r.converged {
-                                    p { class: "warn", "{t.not_converged}" }
+                                    p { class: "warn", "{i18n::not_converged(lang, form::group_from_key(&f.group), r.rho60)}" }
                                 }
                                 if [&f.p, &f.mp].iter().any(|x| form::parse_num(x).is_some_and(|x| x < 0.0)) {
                                     p { class: "warn", "{t.negative_pressure}" }
@@ -3033,9 +3042,11 @@ fn vcf_card(lang: Lang, v: &form::VcfResult, d: VcfShare) -> share::Card {
 #[component]
 fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) -> Element {
     let t = lang.tr();
-    let f = vcf.read().effective(from_result.as_ref());
+    let mut f = vcf.read().effective(from_result.as_ref());
+    // Sin resultado de Gravedad API no hay enlace: la densidad es la escrita.
+    f.linked &= from_result.is_some();
+    let linked = f.linked;
     let res = f.compute(from_result.as_ref());
-    let linked = f.linked && from_result.is_some();
     // Lo que muestran los campos de densidad: el resultado (enlazado) o lo escrito.
     let (kind, value, group) = match (&from_result, linked) {
         (Some(fr), true) => {
@@ -3271,7 +3282,7 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                                 }
                                 ZoneWarnings { lang, group: v.group, rho60: v.rho60, t_f: v.vcf.t_f, p_psig: v.vcf.p_psig }
                                 if !v.converged {
-                                    p { class: "warn", "{t.not_converged}" }
+                                    p { class: "warn", "{i18n::not_converged(lang, v.group, v.rho60)}" }
                                 }
                                 if form::parse_num(&f.p).is_some_and(|x| x < 0.0) {
                                     p { class: "warn", "{t.negative_pressure}" }
@@ -3934,6 +3945,90 @@ mod tests {
         assert!(render(Lang::En, "").contains("four significant figures"));
         // Con presión ya no es el densímetro de laboratorio.
         assert!(!render(Lang::Es, "500").contains("ASTM D4052 (§14)"));
+    }
+
+    /// Menisco raro y escala lejos de 15 °C, 60 °F y 20 °C: aviso a la vista, sin quitar el
+    /// resultado. Lo usual no avisa.
+    #[test]
+    fn unusual_hydrometer_corrections_warn() {
+        #[component]
+        fn A(q: String, lang: Lang) -> Element {
+            let obs = use_signal(|| form::from_query(&q).unwrap().form);
+            rsx! { ObservedSection { obs, lang } }
+        }
+        let render = |q: &str, lang| {
+            let d = form::from_query(q).unwrap();
+            assert!(d.problems.is_empty() && d.form.compute().is_ok(), "{q}");
+            let props = AProps { q: q.into(), lang };
+            let mut dom = VirtualDom::new_with_props(A, props);
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        };
+        let metric = "?tipo=d15&valor=858.29&t=25&ut=C";
+        let api = "?tipo=api&valor=33.2&t=77&ut=F";
+        let scale = "Escala referida a";
+        let men = "Lo usual para el menisco";
+        for (q, scale_on, men_on) in [
+            (format!("{metric}&escala=60"), true, false),
+            (format!("{metric}&escala=2000"), true, false),
+            (format!("{metric}&escala=15.56"), false, false),
+            (format!("{metric}&escala=20&menisco=1.4"), false, false),
+            (format!("{metric}&menisco=-0.7"), false, true),
+            (format!("{api}&menisco=50"), false, true),
+            (format!("{api}&menisco=0.1"), false, true),
+            (format!("{api}&menisco=-0.1"), false, false),
+            (format!("{api}&menisco=-0.5"), false, false),
+            (
+                "?tipo=dr&valor=0.85&t=77&ut=F&menisco=0.07".into(),
+                false,
+                true,
+            ),
+            (
+                "?tipo=dr&valor=0.85&t=77&ut=F&menisco=0.0007".into(),
+                false,
+                false,
+            ),
+        ] {
+            let html = render(&q, Lang::Es);
+            assert_eq!(html.contains(scale), scale_on, "{q}");
+            assert_eq!(html.contains(men), men_on, "{q}");
+        }
+        let en = render(&format!("{api}&menisco=50"), Lang::En);
+        assert!(en.contains("−0.1 °API: check the sign"));
+        assert!(
+            render(&format!("{metric}&escala=60"), Lang::Pt).contains("Escala referida a 60 °C")
+        );
+    }
+
+    /// Sin converger: junto a una frontera de subgrupo el resultado sirve (§11.1.6.2 paso 6) y en
+    /// el límite que imprime §11.1.2.3 se dice que es el límite; ninguno pide «revisar los datos».
+    #[test]
+    fn not_converged_says_why() {
+        #[component]
+        fn L(q: String) -> Element {
+            let line = use_signal(|| form::line_from_query(&q).form);
+            let vcf = use_signal(|| form::vcf_from_query(&q).form);
+            rsx! {
+                if q.contains("linea") {
+                    LineScreen { line, lang: Lang::Es }
+                } else {
+                    VcfScreen { vcf, from_result: None, lang: Lang::Es }
+                }
+            }
+        }
+        let render = |q: &str| {
+            let mut dom = VirtualDom::new_with_props(L, LProps { q: q.into() });
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        };
+        let edge = render(
+            "?pantalla=linea&tipo=kgm3&valor=784.6127299442651&t=86&ut=F&p=1500&up=psig&grupo=producto&base=60F",
+        );
+        assert!(edge.contains("junto a la frontera entre dos subgrupos"));
+        assert!(edge.contains("sin llegar al criterio de convergencia"));
+        let limit = render("?pantalla=vcf&d20=606.12&t=15&ut=C");
+        assert!(limit.contains("a 60 °F se toma 610,6 kg/m³"), "{limit}");
+        assert!(!limit.contains("frontera"));
     }
 
     #[test]

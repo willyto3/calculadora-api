@@ -10,6 +10,7 @@
 //! - §11.1.6.2 Tipo 2: densidad observada → densidad a 60 °F (iterativo)
 //! - §11.1.7.1 Tipo 1M: densidad a 15/20 °C → VCF a t y P
 //! - §11.1.7.2 Tipo 2M: densidad observada (°C) → densidad a 15/20 °C
+//! - §11.1.6.3 y §11.1.7.3, Tipos 3 y 3M: de la condición observada a otra
 //!
 //! Todo en doble precisión (f64) y sin redondear intermedios; solo el CTPL final se
 //! redondea a 5 decimales (§11.1.5.4). La iteración del Tipo 2 usa Newton con derivada
@@ -17,8 +18,7 @@
 //! máximo 15 iteraciones), igual que el script de Python.
 //!
 //! No incluye la corrección por dilatación del vidrio del hidrómetro (HYC): eso es
-//! ASTM D1298 §10 (módulo [`crate::d1298`]). Tampoco cubre GLP/LGN (MPMS 11.2.4) ni los
-//! tipos 3 y 3M.
+//! ASTM D1298 §10 (módulo [`crate::d1298`]). Tampoco cubre GLP/LGN (MPMS 11.2.4).
 
 use std::fmt;
 
@@ -170,6 +170,14 @@ impl Group {
     fn rho60_limits(self) -> (f64, f64) {
         let r = self.ranges();
         (r[0].0, r[r.len() - 1].1)
+    }
+
+    /// ¿Es `rho60` justo uno de los límites del grupo? Sirve para explicar un resultado con
+    /// `converged = false`: o ρ60 quedó recortado en el límite, o la iteración oscila junto a
+    /// una frontera entre subgrupos (§11.1.6.2 paso 6).
+    pub fn is_rho60_limit(self, rho60: f64) -> bool {
+        let (lo, hi) = self.rho60_limits();
+        rho60 == lo || rho60 == hi
     }
 }
 

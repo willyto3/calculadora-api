@@ -6,6 +6,7 @@ use api_core::calculator::{
     ReadingKind, TempUnit, Vcf, VcfInput, report,
 };
 use api_core::d1298::{Base, ReadingUnit};
+use api_core::mpms11_1::f_to_c;
 use api_core::{Group, OutOfRange, PressureUnit};
 
 /// Error del formulario. El texto lo arma `i18n` en el idioma elegido.
@@ -235,6 +236,28 @@ impl ObservedForm {
     /// La lectura es de densidad en kg/m³ (escala de 15 o 20 °C): admite la Ec. 10.
     pub fn takes_scale(&self) -> bool {
         matches!(self.kind.as_str(), "d15" | "d20")
+    }
+
+    /// Referencia de escala que se sale de lo usual: a más de 1 °C de 15 °C, 60 °F y 20 °C, casi
+    /// siempre es una temperatura en °F. El margen es criterio nuestro (D1298 no fija uno).
+    pub fn unusual_scale(&self) -> Option<f64> {
+        let x = parse_num(&self.scale).filter(|_| self.takes_scale())?;
+        [15.0, f_to_c(60.0), 20.0]
+            .iter()
+            .all(|r| (x - r).abs() > 1.0)
+            .then_some(x)
+    }
+
+    /// Menisco con el signo contrario al de la Tabla 1 de D1298 o de más de cinco veces su mayor
+    /// valor. El margen es criterio nuestro: §9.2.12.2 deja determinar otro en el laboratorio.
+    pub fn unusual_meniscus(&self) -> bool {
+        // Mayor corrección de la Tabla 1, en la unidad de la lectura.
+        let table = match kind_from_key(&self.kind) {
+            ReadingKind::Api => -0.1,
+            ReadingKind::RelativeDensity => 0.0014,
+            ReadingKind::Density15 | ReadingKind::Density20 => 1.4,
+        };
+        parse_num(&self.meniscus).is_some_and(|x| x * table < 0.0 || x / table > 5.0 + 1e-9)
     }
 
     /// `true` mientras falte la lectura o la temperatura: no es un error, solo faltan datos.
