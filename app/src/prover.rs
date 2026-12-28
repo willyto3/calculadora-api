@@ -877,9 +877,9 @@ pub static SPEC: Spec = Spec {
         "Volume base do provador",
     ],
     intro: [
-        "Calibración con agua, medida con medidas de prueba (waterdraw; in³, °F y psig) o pesada en una balanza (MPMS 4.9.4). Con medidas de prueba, el CTDW se toma de MPMS 11.2.3 o, vacío, se calcula con MPMS 11.4.1, y no cubre los detectores externos; pesando el agua, sí.",
-        "Calibration with water, measured with test measures (waterdraw; in³, °F and psig) or weighed on a scale (MPMS 4.9.4). With test measures, the CTDW comes from MPMS 11.2.3 or, if left out, is calculated with MPMS 11.4.1, and external detectors are not covered; by weighing the water, they are.",
-        "Calibração com água, medida com medidas de prova (waterdraw; in³, °F e psig) ou pesada em uma balança (MPMS 4.9.4). Com medidas de prova, o CTDW vem da MPMS 11.2.3 ou, vazio, é calculado com a MPMS 11.4.1, e não cobre os detectores externos; pesando a água, sim.",
+        "Calibración con agua, medida con medidas de prueba (waterdraw, en in³, °F y psig) o pesada en una balanza. Sin el CTDW, se calcula con MPMS 11.4.1. Con detectores externos, solo pesando el agua.",
+        "Calibration with water, measured with test measures (waterdraw, in in³, °F and psig) or weighed on a scale. Without the CTDW, it is calculated with MPMS 11.4.1. With external detectors, only by weighing the water.",
+        "Calibração com água, medida com medidas de prova (waterdraw, em in³, °F e psig) ou pesada em uma balança. Sem o CTDW, ele é calculado com a MPMS 11.4.1. Com detectores externos, só pesando a água.",
     ],
     fields: &FIELDS,
     compute,
