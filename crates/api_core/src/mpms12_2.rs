@@ -22,7 +22,7 @@
 //! Prueba del medidor (§9.5, §10.5 y §12): por corrida, GSVp = BPV · CTSp · CPSp · CTLp · CPLp
 //! (Ec. 14 a 16) e ISVm = IVm · CTLm · CPLm (Ec. 11), con IVm = pulsos / NKF (Ec. 9); IMF =
 //! GSVp / ISVm (Ec. 19). Con el método de datos promedio se hace lo mismo con los promedios de
-//! las corridas y da el MF directo (Ec. 23). Factores a 6 decimales, volúmenes de prueba a 7
+//! las corridas (Ec. 23) y da el MF directo (Ec. 24). Factores a 6 decimales, volúmenes de prueba a 7
 //! cifras significativas, IMF a 6 decimales y MF a 4 (Tablas 7 y 8).
 
 use crate::calculator::{
@@ -114,7 +114,29 @@ pub struct TicketResult {
     pub vcf: calculator::Vcf,
 }
 
+fn base_temp(base: Base) -> f64 {
+    match base {
+        Base::F60 => 60.0,
+        Base::C15 => 15.0,
+        Base::C20 => 20.0,
+    }
+}
+
 impl TicketInput {
+    /// El CTL del tiquete va en 1: medidor compensado por temperatura (§9.2.5).
+    pub fn ctl_is_one(&self) -> bool {
+        self.temp_compensated
+    }
+
+    /// El CPL del tiquete va en 1: compensado por presión (§9.2.5) o CMF (§9.6.4).
+    pub fn cpl_is_one(&self) -> bool {
+        self.press_compensated || self.factor == FactorKind::Cmf
+    }
+
+    fn base_temp(&self) -> f64 {
+        base_temp(self.base)
+    }
+
     fn temp_unit(&self) -> TempUnit {
         match self.base {
             Base::F60 => TempUnit::F,
@@ -197,26 +219,26 @@ pub fn ticket(input: &TicketInput) -> Result<TicketResult> {
             (r.rho60, r.rho_base)
         }
     };
-    // §9.2: CTL y CPL de MPMS 11.1 por separado, de las condiciones del medidor a la base.
+    // §9.2: CTL y CPL de MPMS 11.1 por separado, de las condiciones del medidor a la base. Lo que
+    // va en 1 no usa su temperatura o su presión («N/A» en el ejemplo D.4): no limita el cálculo.
+    let (one_ctl, one_cpl) = (input.ctl_is_one(), input.cpl_is_one());
     let vcf = calculator::volume_correction(&VcfInput {
         rho60,
         group: input.group,
-        t: input.t,
+        t: if one_ctl && one_cpl {
+            input.base_temp()
+        } else {
+            input.t
+        },
         t_unit,
-        p: input.p,
+        p: if one_cpl { 0.0 } else { input.p },
         p_unit: input.p_unit,
         base: input.base,
     })?;
-    let ctl = if input.temp_compensated {
-        1.0
-    } else {
-        round_half_up(vcf.ctl, 1e-6)
-    };
-    let cpl = if input.press_compensated || input.factor == FactorKind::Cmf {
-        1.0
-    } else {
-        round_half_up(vcf.cpl, 1e-6)
-    };
+    let ctl_raw = if one_ctl { 1.0 } else { vcf.ctl };
+    let cpl_raw = if one_cpl { 1.0 } else { vcf.cpl };
+    let ctl = round_half_up(ctl_raw, 1e-6);
+    let cpl = round_half_up(cpl_raw, 1e-6);
     let mf = round_half_up(input.mf, 1e-4);
     let csw_raw = csw(input.sw_percent);
     let csw = round_half_up(csw_raw, 1e-5);
@@ -233,9 +255,9 @@ pub fn ticket(input: &TicketInput) -> Result<TicketResult> {
         rho60,
         price_density,
         ctl,
-        ctl_raw: vcf.ctl,
+        ctl_raw,
         cpl,
-        cpl_raw: vcf.cpl,
+        cpl_raw,
         mf,
         csw,
         iv,
@@ -320,7 +342,7 @@ pub struct ProverRun {
     pub rho60: f64,
 }
 
-/// Medidor maestro usado como patrón (§12.2.3): GSVmm = (pulsos / NKFmm) · MMF · CTLmm · CPLmm,
+/// Medidor maestro usado como patrón (§12.2.2 y §12.6.4): GSVmm = (pulsos / NKFmm) · MMF · CTLmm · CPLmm,
 /// con la temperatura y presión del maestro en `ProverRun::tp` y `pp`; el acero no entra.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MasterMeter {
@@ -357,7 +379,7 @@ pub struct ProveResult {
     pub isvm: f64,
     /// GSVp / ISVm a 6 decimales (IMF de la corrida, Ec. 19).
     pub imf: f64,
-    /// GSVp / ISVm a 4 decimales: el MF con el método de datos promedio (Ec. 23).
+    /// GSVp / ISVm a 4 decimales: el MF con el método de datos promedio (Ec. 24).
     pub mf: f64,
     /// Cada valor antes de su propio redondeo (con los factores anteriores ya redondeados,
     /// como manda la cadena de la Tabla 8).
@@ -397,14 +419,15 @@ pub fn cts(steel: &ProverSteel, tp: f64, td: Option<f64>, tb: f64) -> f64 {
     }
 }
 
-/// CPSp (Ec. 6 y 7) sin redondear, con ID = OD − 2·WT y la presión base 0 manométrica.
+/// CPSp (Ec. 6 y 7) sin redondear, con ID = OD − 2·WT y la presión base 0 manométrica. Una presión
+/// negativa cuenta como 0, igual que en el CPL (MPMS 11.1 §11.1.6.2).
 /// `prove_run` rechaza OD ≤ 2·WT (pared más gruesa que el tubo, p. ej. con OD y WT invertidos).
 pub fn cps(steel: &ProverSteel, pp: f64) -> f64 {
     if steel.no_pressure {
         return 1.0;
     }
     let id = steel.od - 2.0 * steel.wt;
-    1.0 + id * pp / (steel.e * steel.wt)
+    1.0 + id * pp.max(0.0) / (steel.e * steel.wt)
 }
 
 /// Una corrida de la prueba (§10.5 y §12.2).
@@ -430,11 +453,7 @@ pub fn prove_run(input: &ProveInput) -> Result<ProveResult> {
         Base::F60 => TempUnit::F,
         _ => TempUnit::C,
     };
-    let tb = match input.base {
-        Base::F60 => 60.0,
-        Base::C15 => 15.0,
-        Base::C20 => 20.0,
-    };
+    let tb = base_temp(input.base);
     let liquid = |t: f64, p: f64| {
         calculator::volume_correction(&VcfInput {
             rho60: r.rho60,

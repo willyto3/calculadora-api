@@ -1814,7 +1814,7 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                     label { "{c.p}"
                         div { class: "unit",
                             {input(f.p.clone(), |w, v| w.p = v)}
-                            {pick_named(lang.tr().unit, f.p_unit.clone(), p_opts, |w, v| w.p_unit = v)}
+                            {pick_named(lang.tr().unit, f.p_unit.clone(), p_opts, |w, v| w.set_p_unit(v))}
                         }
                     }
                     p { class: "hint", "{c.avg_hint}" }
@@ -1853,7 +1853,7 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                     if f.prove == "run" {
                         p { class: "hint", "{c.prove_run_hint}" }
                         label { "{c.prover}"
-                            {pick(f.prover.clone(), vec![("interno", c.prover_int.into()), ("cautivo", c.prover_cap.into()), ("doble", c.prover_dbl.into()), ("maestro", c.prover_mm.into())], |w, v| w.prover = v)}
+                            {pick(f.prover.clone(), vec![("interno", c.prover_int.into()), ("cautivo", c.prover_cap.into()), ("doble", c.prover_dbl.into()), ("tanque", c.prover_tank.into()), ("maestro", c.prover_mm.into())], |w, v| w.prover = v)}
                         }
                         if f.prover == "maestro" {
                             p { class: "hint", "{c.mm_hint}" }
@@ -1861,14 +1861,14 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                                 label { "{c.nmm}"
                                     {input(f.nmm.clone(), |w, v| w.nmm = v)}
                                 }
-                                label { "{c.nkfmm}"
+                                label { "{c.nkfmm} ({c.per_pulse}/{vu})"
                                     {input(f.nkfmm.clone(), |w, v| w.nkfmm = v)}
                                 }
                             }
                             label { "{c.mmf_label}"
                                 {input(f.mmf.clone(), |w, v| w.mmf = v)}
                             }
-                            label { "{c.nkf}"
+                            label { "{c.nkf} ({c.per_pulse}/{vu})"
                                 {input(f.nkf.clone(), |w, v| w.nkf = v)}
                             }
                         } else {
@@ -1876,10 +1876,13 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                                 label { "{c.bpv} ({vu})"
                                     {input(f.bpv.clone(), |w, v| w.bpv = v)}
                                 }
-                                label { "{c.nkf}"
+                                label { "{c.nkf} ({c.per_pulse}/{vu})"
                                     {input(f.nkf.clone(), |w, v| w.nkf = v)}
                                 }
                             }
+                        }
+                        if f.prover == "tanque" {
+                            p { class: "hint", "{c.tank_hint}" }
                         }
                         label { "{c.pulses}"
                             {input(f.pulses.clone(), |w, v| w.pulses = v)}
@@ -1888,8 +1891,10 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                             label { "{tp_label} ({tu})"
                                 {input_signed(f.tp.clone(), |w, v| w.tp = v)}
                             }
-                            label { "{pp_label} ({pl})"
-                                {input(f.pp.clone(), |w, v| w.pp = v)}
+                            if f.prover != "tanque" {
+                                label { "{pp_label} ({pl})"
+                                    {input(f.pp.clone(), |w, v| w.pp = v)}
+                                }
                             }
                         }
                         div { class: "row",
@@ -1900,15 +1905,15 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                                 {input(f.pm.clone(), |w, v| w.pm = v)}
                             }
                         }
-                        label { "{c.dp} (kg/m³)"
+                        label { "{c.dp} (kg/m³ @ {base.label()})"
                             {input(f.dp.clone(), |w, v| w.dp = v)}
                         }
                         if f.prover == "cautivo" {
                             div { class: "row",
                                 label { "{c.td_rod} ({tu})"
-                                    {input(f.td_rod.clone(), |w, v| w.td_rod = v)}
+                                    {input_signed(f.td_rod.clone(), |w, v| w.td_rod = v)}
                                 }
-                                label { "{c.gld}"
+                                label { "{meter::per_degree(c.gld, base)}"
                                     {input(f.gld.clone(), |w, v| w.gld = v)}
                                 }
                             }
@@ -1918,16 +1923,16 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                             {pick(f.material.clone(), vec![("carbono", c.mat_carbon.into()), ("inox304", c.mat_304.into()), ("inox316", c.mat_316.into()), ("17-4ph", c.mat_174.into()), ("otro", c.mat_other.into())], |w, v| w.material = v)}
                         }
                         div { class: "row",
-                            label { "{c.gl}"
+                            label { "{meter::per_degree(c.gl, base)}"
                                 input { r#type: "text", inputmode: "decimal", placeholder: "{gl_hint}", value: "{f.gl}", oninput: move |e| meter.write().gl = e.value() }
                             }
-                            if f.prover != "doble" {
+                            if f.wall_stretches() {
                                 label { "{c.e_mod} ({pl})"
                                     input { r#type: "text", inputmode: "decimal", placeholder: "{e_hint}", value: "{f.e}", oninput: move |e| meter.write().e = e.value() }
                                 }
                             }
                         }
-                        if f.prover != "doble" {
+                        if f.wall_stretches() {
                             div { class: "row",
                                 label { "{c.od}"
                                     {input(f.od.clone(), |w, v| w.od = v)}
@@ -1948,8 +1953,8 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                             },
                             Some(Err(meter::MeterProblem::Missing(k))) => rsx! { p { class: "hint", "{c.missing}: {meter::missing_name(lang, k)}." } },
                             Some(Err(meter::MeterProblem::NotANumber(s))) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
-                            Some(Err(meter::MeterProblem::BadValues)) => rsx! { p { class: "error", "{c.bad_values}" } },
                             Some(Err(meter::MeterProblem::Invalid(e))) => rsx! { p { class: "error", "{invalid_text(lang, c.invalid, e)}" } },
+                            Some(Err(e)) => rsx! { p { class: "error", "{meter::problem_text(lang, e).unwrap_or_default()}" } },
                         }
                     } else {
                     p { class: "hint", "{c.proving_hint}" }
@@ -1965,16 +1970,15 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                             div { class: "results tank-out",
                                 ConvRows { lang, rows: meter::repeat_rows(lang, &f, r), head: c.reported }
                             }
-                            match meter::five_runs_ok(r) {
-                                Some(true) => rsx! { p { class: "hint", "{c.five_ok}" } },
-                                Some(false) => rsx! { p { class: "warn", "{c.five_bad}" } },
-                                None => rsx! { p { class: "hint", "{c.other_runs}" } },
+                            match meter::repeat_verdict(lang, r) {
+                                (Some(false), text) => rsx! { p { class: "warn", "{text}" } },
+                                (_, text) => rsx! { p { class: "hint", "{text}" } },
                             }
                             p { class: "cite", "{c.cite_proving}" }
                         },
                         Some(Err(meter::MeterProblem::Missing(k))) => rsx! { p { class: "hint", "{c.missing}: {meter::missing_name(lang, k)}." } },
                         Some(Err(meter::MeterProblem::NotANumber(s))) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
-                        Some(Err(_)) => rsx! { p { class: "error", "{c.bad_values}" } },
+                        Some(Err(e)) => rsx! { p { class: "error", "{meter::problem_text(lang, e).unwrap_or_default()}" } },
                     }
                     }
                     FormTools {
@@ -2003,6 +2007,9 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                                 ConvRows { lang, rows: meter::volume_rows(lang, &f, r), head: c.reported }
                                 h3 { "{c.density_head}" }
                                 ConvRows { lang, rows: meter::density_rows(lang, &f, r), head: c.reported }
+                                if let Some(note) = meter::wet_note(lang, &f) {
+                                    p { class: "warn", "{note}" }
+                                }
                                 p { class: "hint", "{c.chain_note}" }
                                 p { class: "cite", "{c.cite}" }
                                 {
@@ -2013,8 +2020,8 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                             },
                             Err(meter::MeterProblem::Missing(k)) => rsx! { p { class: "hint", "{c.missing}: {meter::missing_name(lang, k)}." } },
                             Err(meter::MeterProblem::NotANumber(s)) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
-                            Err(meter::MeterProblem::BadValues) => rsx! { p { class: "error", "{c.bad_values}" } },
                             Err(meter::MeterProblem::Invalid(e)) => rsx! { p { class: "error", "{invalid_text(lang, c.invalid, e)}" } },
+                            Err(e) => rsx! { p { class: "error", "{meter::problem_text(lang, e).unwrap_or_default()}" } },
                         }
                     }
                 }
@@ -4647,6 +4654,29 @@ mod tests {
         assert!(en.contains("Meter ticket") && en.contains("31.586"));
         let pt = render(Lang::Pt, "");
         assert!(pt.contains("Escreva o volume indicado, a densidade e a temperatura."));
+        // Avisos: S&W de más de 3 %, corridas de una prueba y un coeficiente sin su ×10⁻⁶.
+        let wet = render(
+            Lang::Es,
+            "?iv=100000&d=35&t=80&sw=12&corridas=1;1.0001;1.0005",
+        );
+        assert!(wet.contains("§10.5 y Anexo C") && wet.contains("0,02 % (Anexo G)"));
+        // Prueba con un tanque: las unidades en los rótulos, sin presión ni pared.
+        let tank =
+            "?base=15C&prueba=run&probador=tanque&bpv=1&nkf=100&pulsos=100&tp=20&tm=20&dp=850";
+        let html = render(Lang::Es, tank);
+        for s in [
+            "pulsos/m³",
+            "kg/m³ @ 15 °C",
+            "×10⁻⁶ /°C",
+            "SRu − SRl",
+            "CPLp",
+        ] {
+            assert!(html.contains(s), "falta «{s}»");
+        }
+        assert!(!html.contains("Presión en el probador") && !html.contains("Espesor de pared"));
+        let html = render(Lang::Es, &format!("{tank}&gl=0.0000062"));
+        assert!(html.contains("escribe 6,2, no 0,0000062"));
+        assert!(!html.contains("el cierre debe ser mayor"));
     }
 
     #[test]

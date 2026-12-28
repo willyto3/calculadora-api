@@ -71,7 +71,8 @@ pub struct MeterForm {
     pub od: String,
     pub wt: String,
     /// `interno` (Ec. 4), `cautivo` (desplazador cautivo con detectores externos, Ec. 5) o
-    /// `doble` (doble pared o tanque atmosférico: CPSp = 1) o `maestro` (medidor maestro).
+    /// `doble` (doble pared: CPSp = 1), `tanque` (tanque atmosférico: CPSp = CPLp = 1, §10.5
+    /// nota 1) o `maestro` (medidor maestro).
     pub prover: String,
     /// Medidor maestro: pulsos, factor K nominal y su factor (MMF).
     pub nmm: String,
@@ -136,6 +137,39 @@ pub enum MeterProblem {
     Invalid(api_core::OutOfRange),
     /// Volumen negativo, cierre menor que la apertura, MF de 0 o menos, S&W de 100 % o más.
     BadValues,
+    /// Prueba del medidor: pulsos, factor K, BPV, MMF, E o WT de 0 o menos, u OD ≤ 2·WT.
+    BadProve,
+    /// Una corrida de la repetibilidad de 0 o menos.
+    BadRuns,
+    /// Coeficiente de dilatación menor que 0,1 ×10⁻⁶: la clave del campo.
+    Coefficient(&'static str),
+}
+
+/// Texto de los datos que no sirven. `None` en los demás casos, que la pantalla escribe aparte.
+pub fn problem_text(lang: Lang, p: &MeterProblem) -> Option<String> {
+    let c = texts(lang);
+    Some(match p {
+        MeterProblem::BadValues => c.bad_values.to_string(),
+        MeterProblem::BadProve => c.bad_prove.to_string(),
+        MeterProblem::BadRuns => c.bad_runs.to_string(),
+        MeterProblem::Coefficient(k) => format!(
+            "{}: {}",
+            if *k == "gld" { "GLd" } else { "GLp" },
+            c.bad_coefficient
+        ),
+        _ => return None,
+    })
+}
+
+/// El menor coeficiente que se acepta (×10⁻⁶): el del Invar, el menor de la Tabla 5, es 0,88.
+/// Criterio nuestro, para no aceptar callado un 0,0000062 escrito como lo imprime la norma.
+const MIN_COEFFICIENT: f64 = 0.1;
+
+fn coefficient(s: &str, key: &'static str, required: bool) -> Result<Option<f64>, MeterProblem> {
+    match num(s, key, required)? {
+        Some(x) if x < MIN_COEFFICIENT => Err(MeterProblem::Coefficient(key)),
+        x => Ok(x.map(|x| x * 1e-6)),
+    }
 }
 
 pub fn base_from_key(k: &str) -> Base {
@@ -199,7 +233,7 @@ pub fn parse_runs(s: &str) -> Result<Vec<f64>, String> {
 
 impl MeterForm {
     /// Cambia la base. Si cambia de verdad, borra lo que va en sus unidades (volúmenes,
-    /// lecturas, densidad y temperaturas), como en Tanque.
+    /// lecturas, densidades, temperaturas, factores K y coeficientes por grado), como en Tanque.
     pub fn set_base(&mut self, key: String) {
         if self.base != key {
             self.base = key;
@@ -207,16 +241,41 @@ impl MeterForm {
                 &mut self.iv,
                 &mut self.mro,
                 &mut self.mrc,
+                &mut self.roll,
                 &mut self.d,
                 &mut self.d_t,
                 &mut self.t,
                 &mut self.bpv,
+                &mut self.nkf,
+                &mut self.nkfmm,
                 &mut self.tp,
                 &mut self.tm,
+                &mut self.td_rod,
+                &mut self.dp,
+                &mut self.gl,
+                &mut self.gld,
             ] {
                 x.clear();
             }
         }
+    }
+
+    /// Cambia la unidad de presión. El módulo escrito va en ella: se borra.
+    pub fn set_p_unit(&mut self, key: String) {
+        if self.p_unit != key {
+            self.p_unit = key;
+            self.e.clear();
+        }
+    }
+
+    /// El CTL y el CPL van en 1 (§9.2.5 y §9.6.4): la temperatura del medidor no hace falta.
+    pub fn no_temperature(&self) -> bool {
+        matches!(self.comp.as_str(), "t" | "tp") && (self.factor == "cmf" || self.comp == "tp")
+    }
+
+    /// La pared del probador se estira con la presión (CPSp): pide OD, WT y E.
+    pub fn wall_stretches(&self) -> bool {
+        !matches!(self.prover.as_str(), "doble" | "tanque" | "maestro")
     }
 
     pub fn base(&self) -> Base {
@@ -293,7 +352,7 @@ impl MeterForm {
         let iv = self.indicated()?;
         let mf = num(&self.mf, "mf", false)?.unwrap_or(1.0);
         let d = num(&self.d, "d", true)?.unwrap_or(0.0);
-        let t = num(&self.t, "t", true)?.unwrap_or(0.0);
+        let t = num(&self.t, "t", !self.no_temperature())?.unwrap_or(0.0);
         let p = num(&self.p, "p", false)?.unwrap_or(0.0);
         let sw = num(&self.sw, "sw", false)?.unwrap_or(0.0);
         let density = match self.density_unit() {
@@ -357,11 +416,15 @@ impl MeterForm {
         let metric = base != Base::F60;
         let pu = p_unit_from_key(&self.p_unit);
         let master = self.prover == "maestro";
-        let steel_needed = !master && self.prover != "doble";
+        let steel_needed = self.wall_stretches();
         let (gl_def, e_def) = steel_defaults(&self.material, metric, pu);
-        let gl = match num(&self.gl, "gl", gl_def.is_none() && !master)? {
-            Some(x) => x * 1e-6,
-            None => gl_def.unwrap_or(0.0),
+        // Con medidor maestro el acero no entra.
+        let gl = if master {
+            0.0
+        } else {
+            coefficient(&self.gl, "gl", gl_def.is_none())?
+                .or(gl_def)
+                .unwrap_or(0.0)
         };
         let e = match num(&self.e, "e", e_def.is_none() && steel_needed)? {
             Some(x) => x,
@@ -390,7 +453,7 @@ impl MeterForm {
             steel: m12::ProverSteel {
                 gl_p: gl,
                 gl_d: if captive {
-                    num(&self.gld, "gld", true)?.map(|x| x * 1e-6)
+                    coefficient(&self.gld, "gld", true)?
                 } else {
                     None
                 },
@@ -412,7 +475,12 @@ impl MeterForm {
                 bpv: num(&self.bpv, "bpv", !master)?.unwrap_or(0.0),
                 pulses: num(&self.pulses, "pulses", true)?.unwrap_or(0.0),
                 tp: num(&self.tp, "tp", true)?.unwrap_or(0.0),
-                pp: num(&self.pp, "pp", false)?.unwrap_or(0.0),
+                // Un tanque atmosférico está a 0: CPLp = 1 (§10.5, nota 1).
+                pp: if self.prover == "tanque" {
+                    0.0
+                } else {
+                    num(&self.pp, "pp", false)?.unwrap_or(0.0)
+                },
                 tm: num(&self.tm, "tm", true)?.unwrap_or(0.0),
                 pm: num(&self.pm, "pm", false)?.unwrap_or(0.0),
                 td: if captive {
@@ -424,7 +492,7 @@ impl MeterForm {
             },
         };
         m12::prove_run(&input).map_err(|e| match e.0 {
-            api_core::RangeError::InvalidReading => MeterProblem::BadValues,
+            api_core::RangeError::InvalidReading => MeterProblem::BadProve,
             _ => MeterProblem::Invalid(e),
         })
     }
@@ -437,7 +505,7 @@ impl MeterForm {
         Some(match parse_runs(&self.runs) {
             Err(s) => Err(MeterProblem::NotANumber(s)),
             Ok(v) if v.len() < 2 => Err(MeterProblem::Missing("runs")),
-            Ok(v) => m12::repeatability(&v).map_err(|_| MeterProblem::BadValues),
+            Ok(v) => m12::repeatability(&v).map_err(|_| MeterProblem::BadRuns),
         })
     }
 }
@@ -593,8 +661,14 @@ pub fn density_rows(lang: Lang, f: &MeterForm, r: &TicketResult) -> Vec<Row> {
 /// Repetibilidad: rango en % (a 3 decimales) y, con IMF, el MF promedio a 4 decimales.
 pub fn repeat_rows(lang: Lang, f: &MeterForm, r: &Repeatability) -> Vec<Row> {
     let c = texts(lang);
-    // IMF a 6 decimales (MPMS 12.2, Tablas 7 y 8); los pulsos son enteros.
-    let dec = if f.runs_kind == "pulsos" { 0 } else { 6 };
+    // IMF a 6 decimales (MPMS 12.2, Tablas 7 y 8); los pulsos, enteros, o a 3 decimales si son
+    // interpolados (Tabla 9).
+    let interpolated = || parse_runs(&f.runs).is_ok_and(|v| v.iter().any(|x| x.fract() != 0.0));
+    let dec = match f.runs_kind == "pulsos" {
+        true if interpolated() => 3,
+        true => 0,
+        false => 6,
+    };
     let mut rows = vec![
         fixed(lang, c.runs_count, r.runs as f64, 0, r.runs as f64, 0),
         fixed(lang, c.max, r.max, dec, r.max, 6),
@@ -621,10 +695,34 @@ pub fn repeat_rows(lang: Lang, f: &MeterForm, r: &Repeatability) -> Vec<Row> {
     rows
 }
 
-/// Con 5 corridas, el rango de ejemplo de §12.3 es 0,05 %. Para otro número de corridas la
-/// norma remite a la Tabla A.3 de MPMS 13.2, que no está en la app.
-pub fn five_runs_ok(r: &Repeatability) -> Option<bool> {
-    (r.runs == 5).then(|| round_half_up(r.range_percent, 0.001) <= 0.05)
+/// Qué dice la norma del rango: si se cumple (`Some`) y el texto. Con 5 corridas, 0,05 %
+/// (§12.3.1); con 3, 0,02 % (Anexo G); con 12 o más, la desviación estándar en lugar del rango
+/// (§12.3.1). Para otro número remite a la Tabla A.3 de la 1.ª edición de MPMS 13.2, que no está
+/// en la app (en la 2.ª, la A.3 es otra cosa).
+pub fn repeat_verdict(lang: Lang, r: &Repeatability) -> (Option<bool>, String) {
+    let c = texts(lang);
+    let (limit, shown, section) = match r.runs {
+        3 => (0.020, "0.02", c.annex_g),
+        5 => (0.05, "0.05", "§12.3.1"),
+        12.. => return (None, c.many_runs.to_string()),
+        _ => return (None, c.other_runs.to_string()),
+    };
+    let ok = round_half_up(r.range_percent, 0.001) <= limit;
+    let text = if ok { c.range_ok } else { c.range_bad }
+        .replace("{n}", &r.runs.to_string())
+        .replace("{x}", &n(lang, shown))
+        .replace("{s}", section);
+    (Some(ok), text)
+}
+
+/// Aviso con más de 3 % de agua y sedimento (§10.5 y Anexo C).
+pub fn wet_note(lang: Lang, f: &MeterForm) -> Option<&'static str> {
+    (parse_num(&f.sw)? > 3.0).then_some(texts(lang).wet)
+}
+
+/// Un rótulo con «×10⁻⁶», con la unidad de temperatura de la base («×10⁻⁶ /°F»).
+pub fn per_degree(label: &str, base: Base) -> String {
+    label.replace("×10⁻⁶", &format!("×10⁻⁶ /{}", temp_unit(base)))
 }
 
 /// Pasos del cálculo del tiquete.
@@ -814,10 +912,12 @@ pub fn meter_inputs(lang: Lang, f: &MeterForm) -> Vec<(String, String)> {
         c.group.to_string(),
         i18n::group_label(lang, f.group()).to_string(),
     ));
-    v.push((
-        c.t_short.to_string(),
-        format!("{} {tu}", n(lang, f.t.trim())),
-    ));
+    if !f.t.trim().is_empty() {
+        v.push((
+            c.t_short.to_string(),
+            format!("{} {tu}", n(lang, f.t.trim())),
+        ));
+    }
     v.push((
         c.p_short.to_string(),
         format!("{} {pl}", n(lang, f.p.trim())),
@@ -895,9 +995,18 @@ pub struct MeterTexts {
     pub max: &'static str,
     pub min: &'static str,
     pub mf_mean: &'static str,
-    pub five_ok: &'static str,
-    pub five_bad: &'static str,
+    pub range_ok: &'static str,
+    pub range_bad: &'static str,
+    pub annex_g: &'static str,
     pub other_runs: &'static str,
+    pub many_runs: &'static str,
+    pub wet: &'static str,
+    pub bad_prove: &'static str,
+    pub bad_runs: &'static str,
+    pub bad_coefficient: &'static str,
+    pub per_pulse: &'static str,
+    pub prover_tank: &'static str,
+    pub tank_hint: &'static str,
     pub cite_proving: &'static str,
     pub st_iv: &'static str,
     pub st_rhob: &'static str,
@@ -1050,9 +1159,18 @@ static ES: MeterTexts = MeterTexts {
     max: "Máximo",
     min: "Mínimo",
     mf_mean: "MF, promedio de los IMF",
-    five_ok: "Con 5 corridas el rango queda dentro del 0,05 % del ejemplo de §12.3.",
-    five_bad: "Con 5 corridas el rango pasa del 0,05 % del ejemplo de §12.3.",
-    other_runs: "Para otro número de corridas, el rango permitido está en la Tabla A.3 de MPMS 13.2, que la app no trae.",
+    range_ok: "Con {n} corridas el rango queda dentro del criterio de {x} % ({s}).",
+    range_bad: "Con {n} corridas el rango pasa del criterio de {x} % ({s}).",
+    annex_g: "Anexo G",
+    other_runs: "Para otro número de corridas, el rango permitido está en la Tabla A.3 de la 1.ª edición de MPMS 13.2, que la app no trae (§12.3.1).",
+    many_runs: "Con 12 corridas o más, considera la desviación estándar en lugar del rango (§12.3.1): la da Estadística, en Tipo A.",
+    wet: "Con más de 3 % de S&W, la densidad medida es la de la mezcla con agua, y el volumen puede llevar un error apreciable (§10.5 y Anexo C).",
+    bad_prove: "Revisa la prueba: los pulsos, el factor K, el BPV, el MMF, E y WT deben ser mayores que cero, y el OD mayor que dos veces WT.",
+    bad_runs: "Cada corrida debe ser mayor que cero.",
+    bad_coefficient: "ya va en ×10⁻⁶; escribe 6,2, no 0,0000062.",
+    per_pulse: "pulsos",
+    prover_tank: "Tanque atmosférico (CPSp y CPLp = 1)",
+    tank_hint: "En un tanque, el BPV de la corrida es SRu − SRl (Ec. 16).",
     cite_proving: "API MPMS 12.2 (2021) §12.2 y §12.3, Ec. 20 y 26 a 28.",
     st_iv: "Volumen indicado, cierre menos apertura",
     st_rhob: "Densidad a la base (RHObWA)",
@@ -1072,15 +1190,15 @@ static ES: MeterTexts = MeterTexts {
     comp_t: "Por temperatura",
     comp_p: "Por presión",
     comp_tp: "Por temperatura y presión",
-    comp_hint: "Con CMF, el CPL del tiquete es 1 (§9.6.4). Si el pulso ya trae el CTL o el CPL, ese factor va en 1 (§9.2.5).",
+    comp_hint: "Con CMF, el CPL del tiquete es 1 (§9.6.4). Si el pulso ya trae el CTL o el CPL, ese factor va en 1 (§9.2.5). Con los dos en 1, la temperatura puede quedar vacía.",
     d_hid_option: "Hidrómetro",
     hid_hint: "Lectura del hidrómetro de vidrio (°API con 60 °F; kg/m³ con base métrica) y su temperatura: pasa por ASTM D1298 §10, con la corrección del vidrio.",
     prove_mode: "Qué se calcula",
     prove_rep: "Repetibilidad de las corridas",
     prove_run: "Corrida del probador",
-    prove_run_hint: "Una corrida, o los promedios de las corridas con el método de datos promedio (Ec. 23). Con el método del factor intermedio, el MF es el promedio de los IMF de cada corrida.",
+    prove_run_hint: "Una corrida, o los promedios de las corridas con el método de datos promedio (Ec. 24). Con el método del factor intermedio, el MF es el promedio de los IMF de cada corrida.",
     bpv: "Volumen base del probador (BPV)",
-    nkf: "Factor K nominal (pulsos por unidad)",
+    nkf: "Factor K nominal",
     pulses: "Pulsos del medidor",
     tp: "Temperatura en el probador",
     pp: "Presión en el probador (opcional)",
@@ -1102,10 +1220,10 @@ static ES: MeterTexts = MeterTexts {
     prover: "Tipo de probador",
     prover_int: "Detectores internos (Ec. 4)",
     prover_cap: "Desplazador cautivo, detectores externos (Ec. 5)",
-    prover_dbl: "Doble pared o tanque (CPSp = 1)",
+    prover_dbl: "Doble pared (CPSp = 1)",
     imf: "IMF de la corrida",
     mf_run: "MF, datos promedio",
-    cite_prove: "API MPMS 12.2 (2021) §9.5, §10.5 y §12.2, Ec. 4 a 9, 11, 14, 19 y 23; valores por defecto del acero de las Tablas 5 y 6.",
+    cite_prove: "API MPMS 12.2 (2021) §9.5, §10.5 y §12.2, Ec. 4 a 9, 11, 14, 19 y 24; valores por defecto del acero de las Tablas 5 y 6.",
     prover_mm: "Medidor maestro",
     nmm: "Pulsos del medidor maestro",
     nkfmm: "Factor K nominal del maestro",
@@ -1169,9 +1287,18 @@ static EN: MeterTexts = MeterTexts {
     max: "Maximum",
     min: "Minimum",
     mf_mean: "MF, average of the IMFs",
-    five_ok: "With 5 runs the range is within the 0.05 % of the §12.3 example.",
-    five_bad: "With 5 runs the range exceeds the 0.05 % of the §12.3 example.",
-    other_runs: "For another number of runs, the allowed range is in MPMS 13.2 Table A.3, which the app does not include.",
+    range_ok: "With {n} runs the range is within the {x} % criterion ({s}).",
+    range_bad: "With {n} runs the range exceeds the {x} % criterion ({s}).",
+    annex_g: "Annex G",
+    other_runs: "For another number of runs, the allowed range is in Table A.3 of the 1st edition of MPMS 13.2, which the app does not include (§12.3.1).",
+    many_runs: "With 12 or more runs, consider the standard deviation instead of the range (§12.3.1): Statistics gives it, under Type A.",
+    wet: "With more than 3 % S&W, the measured density is that of the mixture with water, and the volume may carry a significant error (§10.5 and Annex C).",
+    bad_prove: "Check the proving data: pulses, K factor, BPV, MMF, E and WT must be greater than zero, and OD greater than twice WT.",
+    bad_runs: "Each run must be greater than zero.",
+    bad_coefficient: "it is already in ×10⁻⁶; write 6.2, not 0.0000062.",
+    per_pulse: "pulses",
+    prover_tank: "Atmospheric tank (CPSp and CPLp = 1)",
+    tank_hint: "In a tank, the BPV of the run is SRu − SRl (Eq. 16).",
     cite_proving: "API MPMS 12.2 (2021) §12.2 and §12.3, Eq. 20 and 26 to 28.",
     st_iv: "Indicated volume, closing minus opening",
     st_rhob: "Density at base (RHObWA)",
@@ -1191,15 +1318,15 @@ static EN: MeterTexts = MeterTexts {
     comp_t: "For temperature",
     comp_p: "For pressure",
     comp_tp: "For temperature and pressure",
-    comp_hint: "With a CMF, the ticket CPL is 1 (§9.6.4). If the pulse already carries the CTL or CPL, that factor is 1 (§9.2.5).",
+    comp_hint: "With a CMF, the ticket CPL is 1 (§9.6.4). If the pulse already carries the CTL or CPL, that factor is 1 (§9.2.5). With both at 1, the temperature can be left empty.",
     d_hid_option: "Hydrometer",
     hid_hint: "Glass hydrometer reading (°API with 60 °F; kg/m³ with a metric base) and its temperature: it goes through ASTM D1298 section 10, with the glass correction.",
     prove_mode: "What is calculated",
     prove_rep: "Repeatability of the runs",
     prove_run: "Prover run",
-    prove_run_hint: "One run, or the run averages with the average data method (Eq. 23). With the intermediate factor method, the MF is the average of each run's IMF.",
+    prove_run_hint: "One run, or the run averages with the average data method (Eq. 24). With the intermediate factor method, the MF is the average of each run's IMF.",
     bpv: "Base prover volume (BPV)",
-    nkf: "Nominal K factor (pulses per unit)",
+    nkf: "Nominal K factor",
     pulses: "Meter pulses",
     tp: "Prover temperature",
     pp: "Prover pressure (optional)",
@@ -1221,10 +1348,10 @@ static EN: MeterTexts = MeterTexts {
     prover: "Prover type",
     prover_int: "Internal detectors (Eq. 4)",
     prover_cap: "Captive displacer, external detectors (Eq. 5)",
-    prover_dbl: "Double wall or tank (CPSp = 1)",
+    prover_dbl: "Double wall (CPSp = 1)",
     imf: "Run IMF",
     mf_run: "MF, average data",
-    cite_prove: "API MPMS 12.2 (2021) sections 9.5, 10.5 and 12.2, Eq. 4 to 9, 11, 14, 19 and 23; default steel values from Tables 5 and 6.",
+    cite_prove: "API MPMS 12.2 (2021) sections 9.5, 10.5 and 12.2, Eq. 4 to 9, 11, 14, 19 and 24; default steel values from Tables 5 and 6.",
     prover_mm: "Master meter",
     nmm: "Master meter pulses",
     nkfmm: "Master meter nominal K factor",
@@ -1288,9 +1415,18 @@ static PT: MeterTexts = MeterTexts {
     max: "Máximo",
     min: "Mínimo",
     mf_mean: "MF, média dos IMF",
-    five_ok: "Com 5 corridas a faixa fica dentro dos 0,05 % do exemplo de §12.3.",
-    five_bad: "Com 5 corridas a faixa passa dos 0,05 % do exemplo de §12.3.",
-    other_runs: "Para outro número de corridas, a faixa permitida está na Tabela A.3 da MPMS 13.2, que o app não traz.",
+    range_ok: "Com {n} corridas a faixa fica dentro do critério de {x} % ({s}).",
+    range_bad: "Com {n} corridas a faixa passa do critério de {x} % ({s}).",
+    annex_g: "Anexo G",
+    other_runs: "Para outro número de corridas, a faixa permitida está na Tabela A.3 da 1.ª edição da MPMS 13.2, que o app não traz (§12.3.1).",
+    many_runs: "Com 12 corridas ou mais, considere o desvio padrão em vez da faixa (§12.3.1): Estatística o calcula, em Tipo A.",
+    wet: "Com mais de 3 % de S&W, a densidade medida é a da mistura com água, e o volume pode ter um erro apreciável (§10.5 e Anexo C).",
+    bad_prove: "Revise a prova: os pulsos, o fator K, o BPV, o MMF, E e WT devem ser maiores que zero, e o OD maior que duas vezes WT.",
+    bad_runs: "Cada corrida deve ser maior que zero.",
+    bad_coefficient: "já vai em ×10⁻⁶; escreva 6,2, não 0,0000062.",
+    per_pulse: "pulsos",
+    prover_tank: "Tanque atmosférico (CPSp e CPLp = 1)",
+    tank_hint: "Num tanque, o BPV da corrida é SRu − SRl (Eq. 16).",
     cite_proving: "API MPMS 12.2 (2021) §12.2 e §12.3, Eq. 20 e 26 a 28.",
     st_iv: "Volume indicado, fechamento menos abertura",
     st_rhob: "Densidade na base (RHObWA)",
@@ -1310,15 +1446,15 @@ static PT: MeterTexts = MeterTexts {
     comp_t: "Por temperatura",
     comp_p: "Por pressão",
     comp_tp: "Por temperatura e pressão",
-    comp_hint: "Com CMF, o CPL do tíquete é 1 (§9.6.4). Se o pulso já traz o CTL ou o CPL, esse fator é 1 (§9.2.5).",
+    comp_hint: "Com CMF, o CPL do tíquete é 1 (§9.6.4). Se o pulso já traz o CTL ou o CPL, esse fator é 1 (§9.2.5). Com os dois em 1, a temperatura pode ficar vazia.",
     d_hid_option: "Densímetro de vidro",
     hid_hint: "Leitura do densímetro de vidro (°API com 60 °F; kg/m³ com base métrica) e sua temperatura: passa pela ASTM D1298 §10, com a correção do vidro.",
     prove_mode: "O que se calcula",
     prove_rep: "Repetibilidade das corridas",
     prove_run: "Corrida do provador",
-    prove_run_hint: "Uma corrida, ou as médias das corridas com o método de dados médios (Eq. 23). Com o método do fator intermediário, o MF é a média dos IMF de cada corrida.",
+    prove_run_hint: "Uma corrida, ou as médias das corridas com o método de dados médios (Eq. 24). Com o método do fator intermediário, o MF é a média dos IMF de cada corrida.",
     bpv: "Volume base do provador (BPV)",
-    nkf: "Fator K nominal (pulsos por unidade)",
+    nkf: "Fator K nominal",
     pulses: "Pulsos do medidor",
     tp: "Temperatura no provador",
     pp: "Pressão no provador (opcional)",
@@ -1340,10 +1476,10 @@ static PT: MeterTexts = MeterTexts {
     prover: "Tipo de provador",
     prover_int: "Detectores internos (Eq. 4)",
     prover_cap: "Deslocador cativo, detectores externos (Eq. 5)",
-    prover_dbl: "Parede dupla ou tanque (CPSp = 1)",
+    prover_dbl: "Parede dupla (CPSp = 1)",
     imf: "IMF da corrida",
     mf_run: "MF, dados médios",
-    cite_prove: "API MPMS 12.2 (2021) §9.5, §10.5 e §12.2, Eq. 4 a 9, 11, 14, 19 e 23; valores padrão do aço das Tabelas 5 e 6.",
+    cite_prove: "API MPMS 12.2 (2021) §9.5, §10.5 e §12.2, Eq. 4 a 9, 11, 14, 19 e 24; valores padrão do aço das Tabelas 5 e 6.",
     prover_mm: "Medidor mestre",
     nmm: "Pulsos do medidor mestre",
     nkfmm: "Fator K nominal do mestre",
@@ -1357,7 +1493,7 @@ static PT: MeterTexts = MeterTexts {
 /// `mrc` (lecturas), `vuelta` (vuelta del contador), `mf`, `d`, `ud` (`api`, `dr`, `d15`, `d20`, `obs`), `td` y `pd` (de la
 /// densidad observada), `grupo`, `t`, `p`, `up` (`psi`, `kpa`, `bar`), `sw`, `corridas` y
 /// `tipo` (`imf`, `pulsos`); `factor` (`mf`, `cmf`), `comp` (`no`, `t`, `p`, `tp`); la prueba con
-/// `prueba` (`rep`, `run`), `probador` (`interno`, `cautivo`, `doble`), `bpv`, `nkf`, `pulsos`,
+/// `prueba` (`rep`, `run`), `probador` (`interno`, `cautivo`, `doble`, `tanque`), `bpv`, `nkf`, `pulsos`,
 /// `tp`, `pp`, `tm`, `pm`, `tdr`, `dp`, `mat` (`carbono`, `inox304`, `inox316`, `17-4ph`, `otro`),
 /// `gl` y `gld` (×10⁻⁶), `e`, `od` y `wt`; con `probador=maestro`, `nmm`, `nkfmm` y `mmf`. Un valor que no sirve se ignora y se reporta por su
 /// nombre.
@@ -1481,7 +1617,7 @@ pub fn meter_from_query(query: &str) -> (MeterForm, Vec<&'static str>) {
             "comp" => Some(&["no", "t", "p", "tp"]),
             "prueba" => Some(&["rep", "run"]),
             "mat" => Some(&["carbono", "inox304", "inox316", "17-4ph", "otro"]),
-            "probador" => Some(&["interno", "cautivo", "doble", "maestro"]),
+            "probador" => Some(&["interno", "cautivo", "doble", "tanque", "maestro"]),
             "grupo" => Some(&["crudo", "producto", "lubricante"]),
             "up" => Some(&["psi", "kpa", "bar"]),
             "tipo" => Some(&["imf", "pulsos"]),
@@ -1676,7 +1812,14 @@ pub mod tests {
         let (f2, _) = meter_from_query("?corridas=0.996735;0.996930;0.996719;0.996848;0.996755");
         let r2 = f2.repeatability().unwrap().unwrap();
         assert_eq!(repeat_rows(Lang::Es, &f2, &r2)[1].rounded, "0,996930");
-        assert_eq!(five_runs_ok(&r), Some(true));
+        assert_eq!(
+            repeat_verdict(Lang::Es, &r),
+            (
+                Some(true),
+                "Con 5 corridas el rango queda dentro del criterio de 0,05 % (§12.3.1)."
+                    .to_string()
+            )
+        );
         let (f, _) =
             meter_from_query("?tipo=pulsos&corridas=12234%2012232%2012237%2012237%2012233");
         let r = f.repeatability().unwrap().unwrap();
@@ -1762,6 +1905,174 @@ pub mod tests {
         assert_eq!((r.gsvp, r.isvm, r.imf), (11.30043, 11.30760, 0.999366));
         // Sin datos de la corrida no hay resultado; con el modo de repetibilidad tampoco.
         assert!(MeterForm::default().prove_run().is_none());
+    }
+
+    /// Tres corridas en 0,02 % (Anexo G), 12 o más con la desviación
+    /// estándar y los demás casos con la edición de 13.2 que cita la norma.
+    #[test]
+    fn repeatability_criteria_by_runs() {
+        let verdict = |q: &str| {
+            let (f, p) = meter_from_query(q);
+            assert!(p.is_empty(), "{p:?}");
+            repeat_verdict(Lang::Es, &f.repeatability().unwrap().unwrap())
+        };
+        let (ok, text) = verdict("?corridas=1.0000;1.0001;1.0002");
+        assert_eq!(ok, Some(true));
+        assert!(text.contains("0,02 % (Anexo G)"), "{text}");
+        assert_eq!(verdict("?corridas=1.0000;1.0001;1.0003").0, Some(false));
+        let (ok, text) = verdict("?corridas=1.0000;1.0001;1.0002;1.0001");
+        assert!(ok.is_none() && text.contains("1.ª edición"), "{text}");
+        let twelve = ["1.0001"; 12].join(";");
+        let (ok, text) = verdict(&format!("?corridas={twelve}"));
+        assert!(
+            ok.is_none() && text.contains("desviación estándar"),
+            "{text}"
+        );
+    }
+
+    /// Pulsos interpolados con sus tres decimales (Tabla 9): los de E.2.
+    #[test]
+    fn interpolated_pulses_keep_three_decimals() {
+        let (f, _) =
+            meter_from_query("?tipo=pulsos&corridas=374.650;374.579;374.650;374.613;374.634");
+        let r = f.repeatability().unwrap().unwrap();
+        let rows = repeat_rows(Lang::Es, &f, &r);
+        assert_eq!(
+            (&*rows[1].rounded, &*rows[2].rounded),
+            ("374,650", "374,579")
+        );
+    }
+
+    /// Ejemplo D.4 como lo imprime la norma, sin temperatura en el medidor. Sin CMF sí hace falta.
+    #[test]
+    fn example_d4_without_meter_temperature() {
+        let q = "?iv=95970&mf=1.0009&comp=t&ud=hid&d=37.5&td=87&grupo=producto&factor=";
+        let (f, _) = meter_from_query(&format!("{q}cmf"));
+        let r = f.compute().unwrap();
+        assert_eq!(r.gsv, 96_056.37);
+        let rows = factor_rows(Lang::Es, &f, &r);
+        assert_eq!(
+            (&*rows[0].raw, &*rows[1].raw),
+            ("1,000000000", "1,000000000")
+        );
+        assert!(
+            meter_inputs(Lang::Es, &f)
+                .iter()
+                .all(|(k, _)| k != "Temperatura")
+        );
+        let (f, _) = meter_from_query(&format!("{q}mf"));
+        assert_eq!(f.compute(), Err(MeterProblem::Missing("t")));
+    }
+
+    /// La mitad exacta sube en el IV (§6.2.2 a).
+    #[test]
+    fn indicated_volume_rounds_the_half_up() {
+        let (f, _) = meter_from_query("?iv=145311.705&d=40&t=60");
+        let r = f.compute().unwrap();
+        assert_eq!(volume_rows(Lang::Es, &f, &r)[0].rounded, "145311,71");
+    }
+
+    #[test]
+    fn wet_oil_has_a_warning() {
+        let note = |sw: &str| {
+            let (f, _) = meter_from_query(&format!("?iv=100000&d=35&t=80&sw={sw}"));
+            assert!(f.compute().is_ok());
+            wet_note(Lang::Es, &f)
+        };
+        assert!(note("12").unwrap().contains("Anexo C"));
+        assert_eq!(note("3"), None);
+    }
+
+    const E1: &str = "?grupo=crudo&prueba=run&bpv=11.90482&nkf=1000&pulsos=11850.80&tp=78.61\
+                      &pp=39.4&tm=78.77&pm=44.5&dp=810.852&mat=carbono&od=20&wt=0.5";
+
+    /// Un GLp escrito como lo imprime la norma dejaba el CTSp en 1 sin aviso.
+    #[test]
+    fn coefficients_are_in_millionths() {
+        let run = |q: &str| meter_from_query(&format!("{E1}{q}")).0.prove_run().unwrap();
+        assert_eq!(run("&gl=6.2").unwrap().ctsp, 1.000346);
+        for bad in ["0.0000062", "-6", "0"] {
+            let e = run(&format!("&gl={bad}")).unwrap_err();
+            assert_eq!(e, MeterProblem::Coefficient("gl"));
+            assert_eq!(
+                problem_text(Lang::Es, &e).unwrap(),
+                "GLp: ya va en ×10⁻⁶; escribe 6,2, no 0,0000062."
+            );
+        }
+        assert_eq!(
+            run("&probador=cautivo&tdr=75&gld=0.0000008"),
+            Err(MeterProblem::Coefficient("gld"))
+        );
+        // Con medidor maestro el acero no entra, tampoco uno que quedó escrito.
+        assert!(run("&probador=maestro&nmm=22852&nkfmm=2000&mmf=1&gl=-6").is_ok());
+    }
+
+    /// Los datos malos de la prueba tienen su propio mensaje, no el del tiquete.
+    #[test]
+    fn proving_problems_have_their_own_text() {
+        let e = meter_from_query(&E1.replace("nkf=1000", "nkf=0"))
+            .0
+            .prove_run()
+            .unwrap()
+            .unwrap_err();
+        assert!(problem_text(Lang::Es, &e).unwrap().contains("factor K"));
+        let e = meter_from_query("?corridas=1.0;0")
+            .0
+            .repeatability()
+            .unwrap()
+            .unwrap_err();
+        assert!(
+            problem_text(Lang::Es, &e)
+                .unwrap()
+                .starts_with("Cada corrida")
+        );
+        // Presión negativa: cuenta como 0 en los dos factores.
+        let r = meter_from_query(&E1.replace("pp=39.4", "pp=-39.4"))
+            .0
+            .prove_run()
+            .unwrap()
+            .unwrap();
+        assert_eq!((r.cpsp, r.cplp), (1.0, 1.0));
+    }
+
+    /// Tanque atmosférico (E.3, corrida 1): sin presión ni pared aunque queden escritas.
+    #[test]
+    fn atmospheric_tank_has_no_pressure_factors() {
+        let (f, p) = meter_from_query(
+            "?grupo=producto&prueba=run&probador=tanque&bpv=1001.5&nkf=200&pulsos=200327&tp=76.77\
+             &pp=39&tm=76.58&pm=44.2&dp=852.576",
+        );
+        assert!(p.is_empty(), "{p:?}");
+        let r = f.prove_run().unwrap().unwrap();
+        assert_eq!((r.ctsp, r.cpsp, r.cplp), (1.000312, 1.0, 1.0));
+        assert_eq!(r.gsvp, 994.0695);
+        assert_eq!(meter_from_query(&f.to_query()).0.prover, "tanque");
+    }
+
+    /// Al cambiar la base no queda nada en la unidad anterior; al cambiar la presión, tampoco E.
+    #[test]
+    fn unit_changes_clear_the_proving_data() {
+        let (mut f, _) = meter_from_query(&format!(
+            "{E1}&probador=cautivo&tdr=75&gl=6.2&gld=0.8&e=30000000&nkfmm=2000&vuelta=1000000"
+        ));
+        f.set_p_unit("psi".into());
+        assert_eq!(f.e, "30000000");
+        f.set_p_unit("bar".into());
+        assert_eq!(f.e, "");
+        f.set_base("60F".into());
+        assert_eq!(f.dp, "810.852");
+        f.set_base("15C".into());
+        for x in [
+            &f.dp, &f.td_rod, &f.gl, &f.gld, &f.nkf, &f.nkfmm, &f.bpv, &f.roll,
+        ] {
+            assert_eq!(x, "");
+        }
+        // Lo que no depende de la base se queda.
+        assert_eq!((&*f.pulses, &*f.od), ("11850.80", "20"));
+        assert_eq!(
+            per_degree(texts(Lang::Es).gl, f.base()),
+            "Coeficiente lineal GLp, ×10⁻⁶ /°C (opcional)"
+        );
     }
 
     #[test]
