@@ -362,6 +362,15 @@ jobs:
           URL='?pantalla=gas-natural&u=si&agua=base&comp=C1%2083.02%2037.706%200.5539%200.00442%20442.17%0AC2%207.45%2066.066%201.0382%200.0091%20281.4%0AOutros%209.53%2082.458034%201.70620%200.01357125%20281.45218' LENG=pt-BR shot 412-gas-natural-si-portugues 412 2800
           URL='?pantalla=gas-natural&modo=c6&comp=n-hexano%2060%204755.9%202.9754%200.0776%2024.38%0An-heptano%2030%205502.6%203.4597%200.0951%2021.73%0An-octano%2010%206249%203.944%200.1128%2019.57' shot 412-gas-natural-c6 412 2000
           URL='?pantalla=gas-natural&modo=humedad&hv=1015&paso=humedo&pb=14.73&agua2=base' shot 412-gas-natural-humedad 412 1800
+          # Medidor maestro: ejemplos 1 (crudo), 2 (volumen pequeño y bidireccional) y 3 (tanque) de 12.2.5.
+          mm='?pantalla=medidor-maestro&modo=mmf&liq=crudo&api=40.7&nkf=8400&pat=interno&bpvm=3.38126&gc=26.5&id=10.020&wt=0.365&e=28000000&rin=71.1%2094%2028402%2071.2%20100%0A71.1%2094%2028405%2071.2%20100%0A71.2%2094%2028404%2071.3%20100%0A71.3%2094%2028404%2071.3%20100%0A71.3%2094%2028403%2071.3%20100'
+          URL="$mm" shot 1366x650-medidor-maestro 1366 1200 "$desk"
+          URL="$mm" shot 412-medidor-maestro 412 3000
+          URL='?pantalla=medidor-maestro&modo=corridas&liq=crudo&api=40.7&nkf=8400&mi=1.000348&mf=1.000197&gcp=18.6&wtp=0.375&ep=30000000&idp=19.25&runi=262612%2071.4%20100%2071.2%2088%0A262590%2071.6%20100%2071.4%2088%0A262604%2071.8%20100%2071.6%2088&pasos=1' shot 412-medidor-maestro-corridas-pasos 412 6400
+          URL='?pantalla=medidor-maestro&modo=mmf&liq=producto&api=57.2&nkf=2100&pat=externo&bpvm=0.357249&ga=12&gl=0.8&id=12.25&wt=0.875&e=28500000&rex=52%2095%2057%20749.965%2052.2%20100%0A52%2095%2057%20750.003%2052.2%20100%0A52%2095%2057%20749.986%2052.2%20100%0A52%2095%2057%20749.969%2052.2%20100%0A52%2095%2057%20750.01%2052.2%20100' LENG=pt-BR shot 412-medidor-maestro-externo-portugues 412 3000
+          URL='?pantalla=medidor-maestro&modo=corridas&liq=producto&api=57.2&nkf=2100&mi=1.000364&mf=1.000297&tipo=bi&gcp=18.6&wtp=0.375&ep=30000000&idp=29.25&rbi=131283%2052.4%20100%2052.2%2090%0A131365%2052.6%20100%2052.4%2090%0A131278%2052.6%20100%2052.4%2090%0A131367%2052.6%20100%2052.4%2090%0A131286%2052.5%20100%2052.2%2090%0A131370%2052.6%20100%2052.4%2090' LENG=en-US shot 1366x650-medidor-maestro-bidireccional-ingles 1366 1200 "$desk" --force-dark-mode
+          URL='?pantalla=medidor-maestro&modo=mmf&liq=agua&nkf=8400&pat=tanque&gc=18.6&rta=23.8095%2071.1%20200014%2071.2%2035%0A23.8095%2071.1%20200035%2071.2%2035%0A23.8095%2071.2%20200028%2071.3%2035%0A23.8095%2071.3%20200028%2071.3%2035%0A23.8095%2071.3%20200021%2071.3%2035' shot 412-medidor-maestro-tanque 412 2600
+          URL='?pantalla=medidor-maestro&modo=bpv&juegos=31.2582%20600%0A31.2571%20400%0A31.2597%20800' shot 412-medidor-maestro-bpv 412 1800
           # Prueba del medidor E.2, corrida 1 (desplazador cautivo, MPMS 12.2 Figura E.2).
           mp='?pantalla=medidor&grupo=producto&prueba=run&probador=cautivo&bpv=0.7109500&nkf=525&pulsos=374.650&tp=85.41&pp=81.0&tm=85.42&pm=84.2&tdr=75.11&gld=0.8&dp=741.614&mat=inox316&od=20&wt=1.5'
           URL="$mp" shot 1366x650-medidor-prueba 1366 650 "$desk"
@@ -504,7 +513,7 @@ jobs:
           sed -i 's#"/\./assets/#"./assets/#g' site/index.html site/assets/*.js
           if grep -q '"/\./assets/' site/index.html site/assets/*.js; then echo "quedan rutas absolutas"; exit 1; fi
           sed -i 's#<html>#<html lang="es">#' site/index.html
-          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF y densidad en línea (API MPMS 11.1), masa y volumen (11.5), tanques (12.1.1), agua y etanol (11.4.1, 11.3.3 y 11.3.4), medidor y probador (12.2 y 12.2.4), estadística (13.2 y 13.3), medición marina (17.9 y 17.4), aforo de tanques (2.2A), conciliación (23.1), masa por presión hidrostática (16.2), carga a camión (18.2), pérdidas por evaporación (19.1), placa de orificio (14.3) y gas natural (14.5).">#' site/index.html
+          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF y densidad en línea (API MPMS 11.1), masa y volumen (11.5), tanques (12.1.1), agua y etanol (11.4.1, 11.3.3 y 11.3.4), medidor y probador (12.2, 12.2.4 y 12.2.5), estadística (13.2 y 13.3), medición marina (17.9 y 17.4), aforo de tanques (2.2A), conciliación (23.1), masa por presión hidrostática (16.2), carga a camión (18.2), pérdidas por evaporación (19.1), placa de orificio (14.3) y gas natural (14.5).">#' site/index.html
           touch site/.nojekyll
           # Los cambios de arriba no deben tocar los scripts del HTML: sus huellas están en la CSP.
           python3 - site/index.html <<'PY'

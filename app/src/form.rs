@@ -312,6 +312,8 @@ pub enum Screen {
     Orifice,
     /// Propiedades del gas natural por su composición (MPMS 14.5, GPA 2172).
     Gas,
+    /// Volumen base de un probador con medidor maestro (MPMS 12.2.5).
+    Master,
 }
 
 /// Calculadoras activas en la app de Android. Para activar otra, basta con agregarla aquí; las
@@ -349,7 +351,7 @@ impl Screen {
     }
 
     /// Las calculadoras, en el orden de las pestañas y de las tarjetas del inicio.
-    pub const ALL: [Screen; 17] = [
+    pub const ALL: [Screen; 18] = [
         Screen::Api,
         Screen::Vcf,
         Screen::Line,
@@ -367,6 +369,7 @@ impl Screen {
         Screen::Evap,
         Screen::Orifice,
         Screen::Gas,
+        Screen::Master,
     ];
 
     pub fn key(self) -> &'static str {
@@ -389,6 +392,7 @@ impl Screen {
             Screen::Evap => "evaporacion",
             Screen::Orifice => "orificio",
             Screen::Gas => "gas-natural",
+            Screen::Master => "medidor-maestro",
         }
     }
 

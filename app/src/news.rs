@@ -32,6 +32,16 @@ pub const ITEMS: &[Item] = &[
     Item {
         version: "0.12.0",
         place: Where::Web,
+        screen: Some(Screen::Master),
+        text: [
+            "Calculadora nueva, Medidor maestro (MPMS 12.2.5): volumen base de un probador de campo en tres pasos, con la repetibilidad y las reglas de cada uno.",
+            "New calculator, Master meter (MPMS 12.2.5): base volume of a field prover in three steps, with the repeatability and rules of each one.",
+            "Calculadora nova, Medidor mestre (MPMS 12.2.5): volume base de um provador de campo em três passos, com a repetibilidade e as regras de cada um.",
+        ],
+    },
+    Item {
+        version: "0.12.0",
+        place: Where::Web,
         screen: Some(Screen::Gas),
         text: [
             "Calculadora nueva, Gas natural (MPMS 14.5, GPA 2172): poder calorífico, densidad relativa, compresibilidad y líquidos de un gas a partir de su composición, seco o con agua.",
