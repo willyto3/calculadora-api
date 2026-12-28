@@ -122,11 +122,11 @@ static FIELDS: [Field; 13] = [
             ("seco", ["Seco", "Dry", "Seco"]),
             (
                 "base",
-                ["Saturado a la base", "Saturated at base", "Saturado na base"],
+                ["Saturado, base", "Saturated, base", "Saturado, base"],
             ),
             (
                 "flujo",
-                ["Saturado al fluir", "Saturated flowing", "Saturado ao escoar"],
+                ["Saturado, flujo", "Saturated, flow", "Saturado, fluxo"],
             ),
             (
                 "lb",
@@ -148,7 +148,7 @@ static FIELDS: [Field; 13] = [
         &[
             (
                 "base",
-                ["Saturado a la base", "Saturated at base", "Saturado na base"],
+                ["Saturado, base", "Saturated, base", "Saturado, base"],
             ),
             (
                 "lb",
