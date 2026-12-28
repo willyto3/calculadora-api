@@ -31,6 +31,17 @@ pub struct WedgeInput {
     pub by_head: bool,
 }
 
+/// Por qué no hay cuña que calcular.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WedgeError {
+    /// El asiento, la eslora o el largo del tanque no son positivos.
+    Data,
+    /// El punto de sondeo queda fuera del tanque: U mayor que L, por la popa o por la proa.
+    GaugePoint,
+    /// El sondeo ajustado A no es positivo: no hay líquido contra el mamparo (C.1 a).
+    NoLiquid,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Wedge {
     pub f: f64,
@@ -39,6 +50,9 @@ pub struct Wedge {
     pub half_a: f64,
     /// `false`: el líquido llega más allá del tanque; no hay cuña.
     pub is_wedge: bool,
+    /// Sondeo en cero: el punto está seco y no es parte de la superficie de la cuña, como pide
+    /// C.1 c). Lo calculado es un tope.
+    pub dry: bool,
     pub volume: Option<f64>,
 }
 
@@ -47,22 +61,34 @@ pub fn adjusted_sounding(u: f64, d: f64, f: f64, s: f64) -> f64 {
     (u - d * f) * f + s
 }
 
-/// Pasos 1 a 4 del Anexo C. `None` si el asiento o la eslora no son positivos.
-pub fn wedge(i: &WedgeInput) -> Option<Wedge> {
+/// ¿Hay cuña? El largo A / F no puede pasar del largo del tanque (C.2.2).
+pub fn is_wedge(a: f64, f: f64, l: f64) -> bool {
+    a / f <= l
+}
+
+/// Pasos 1 a 4 del Anexo C.
+pub fn wedge(i: &WedgeInput) -> Result<Wedge, WedgeError> {
     if !(i.trim > 0.0 && i.lbp > 0.0 && i.l > 0.0) {
-        return None;
+        return Err(WedgeError::Data);
+    }
+    if !(0.0..=i.l).contains(&i.u) {
+        return Err(WedgeError::GaugePoint);
     }
     let f = i.trim / i.lbp;
     let u = if i.by_head { i.l - i.u } else { i.u };
     let a = adjusted_sounding(u, i.d, f, i.s);
+    if a.is_nan() || a <= 0.0 {
+        return Err(WedgeError::NoLiquid);
+    }
     let length = a / f;
-    let is_wedge = length <= i.l;
-    Some(Wedge {
+    let is_wedge = is_wedge(a, f, i.l);
+    Ok(Wedge {
         f,
         a,
         length,
         half_a: a / 2.0,
         is_wedge,
+        dry: i.s <= 0.0,
         volume: i
             .table_volume
             .filter(|_| is_wedge)
