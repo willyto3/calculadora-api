@@ -66,6 +66,8 @@ pub struct Field {
     pub signed: bool,
     /// Cantidad que se puede escribir con separador de miles: dice al lado cómo se leyó.
     pub qty: bool,
+    /// Ese aviso solo con estos valores de otro campo (la unidad en que tres decimales son raros).
+    pub qty_when: Option<(&'static str, &'static [&'static str])>,
 }
 
 impl Field {
@@ -87,6 +89,7 @@ impl Field {
             half,
             signed: false,
             qty: false,
+            qty_when: None,
         }
     }
 
@@ -145,6 +148,20 @@ impl Field {
     pub const fn qty(mut self) -> Field {
         self.qty = true;
         self
+    }
+
+    /// Cantidad solo con estos valores de otro campo.
+    pub const fn qty_when(mut self, key: &'static str, values: &'static [&'static str]) -> Field {
+        self.qty = true;
+        self.qty_when = Some((key, values));
+        self
+    }
+
+    /// Cómo se leyó lo escrito, si se puede confundir con miles.
+    pub fn qty_hint(&self, lang: Lang, f: &ModForm) -> Option<String> {
+        let on = self.qty && self.qty_when.is_none_or(|(k, v)| v.contains(&f.get(k)));
+        on.then(|| crate::i18n::qty_hint_any(lang, f.get(self.key)))
+            .flatten()
     }
 
     /// A lo ancho aunque sea un número.
@@ -432,6 +449,26 @@ pub fn problem_text(spec: &Spec, lang: Lang, p: &Problem) -> Option<String> {
         },
         _ => return None,
     })
+}
+
+/// Aviso de un dato que calcula pero no parece una medida. Los topes de cada pantalla son criterio
+/// nuestro (la norma no los fija), así que no cita ninguna.
+pub fn odd(lang: Lang, what: &str) -> String {
+    match lang {
+        Lang::Es => format!("«{what}» parece un error: revisa el número y la unidad."),
+        Lang::En => format!("“{what}” looks like a mistake: check the number and the unit."),
+        Lang::Pt => format!("«{what}» parece um erro: confira o número e a unidade."),
+    }
+}
+
+/// Temperatura de líquido, °F, fuera de lo que cubre MPMS 11.1-2004 (§11.1.6.1 paso 1).
+pub fn odd_liquid(t_f: f64) -> bool {
+    !(-58.0..=302.0).contains(&t_f)
+}
+
+/// Temperatura ambiente, °F, que no se da en la Tierra (−76 a 140 °F, o sea −60 a 60 °C).
+pub fn odd_ambient(t_f: f64) -> bool {
+    !(-76.0..=140.0).contains(&t_f)
 }
 
 /// Un renglón con el valor redondeado a `dec` decimales (ya redondeado por la norma) y el valor

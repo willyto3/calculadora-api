@@ -37,6 +37,7 @@ const fn f(
         half: false,
         signed: false,
         qty: false,
+        qty_when: None,
     }
 }
 

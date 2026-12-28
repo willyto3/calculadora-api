@@ -249,3 +249,50 @@ fn frozen_second_implementation() {
     close(m.mass, 11646015.279284308);
     close(m.in_air, 11630072.900284309);
 }
+
+/// Con P2 en el vapor, unos pascales de ruido dejan pasar una densidad falsa: 408,6 kg/m³ con un
+/// crudo de 850 a 1,50 m y P2 a 2,50 m sobre P1. El error de siempre sale si el ruido cae abajo; si
+/// cae arriba, queda la marca.
+#[test]
+fn noisy_p2_in_the_vapor_is_flagged() {
+    let x = |p1: f64, p2: f64, vapor: Option<Vapor>| Reading {
+        unit: Pressure::Pa,
+        p1,
+        density: Density::Sensors { p2, h: 2.5 },
+        vapor,
+        g: 9.80665,
+        air: 1.2,
+        hb: 0.3,
+        ho: 0.0,
+    };
+    for noise in [-20.0, -2.0, 0.0] {
+        assert_eq!(level(&x(9990.0, noise, None)), Err(Problem::P2Uncovered));
+    }
+    for noise in [0.5, 2.0, 20.0] {
+        let x = x(9990.0, noise, None);
+        assert!(level(&x).unwrap().barely_covers_p2(&x), "{noise}");
+    }
+    // Techo fijo, con las presiones redondeadas a 1 Pa.
+    let v = Vapor {
+        p3: 500.0,
+        ht: 12.0,
+        dv: Some(1.25),
+    };
+    let x = x(10_504.0, 505.0, Some(v));
+    assert!(level(&x).unwrap().barely_covers_p2(&x));
+    // Bien cubierto, o con la densidad escrita, no hay marca.
+    assert!(!level(&si()).unwrap().barely_covers_p2(&si()));
+    let manual = Reading {
+        density: Density::Manual(850.0),
+        ..x
+    };
+    assert!(!level(&manual).unwrap().barely_covers_p2(&manual));
+}
+
+/// El rango de densidad de MPMS 11.1-2004 §11.1.6.2 paso 1, en las dos unidades.
+#[test]
+fn density_limits() {
+    assert_eq!(Pressure::Pa.density_limits(), (470.4, 1209.5));
+    let (lo, hi) = Pressure::Psig.density_limits();
+    assert_eq!((r(lo, 0.01), r(hi, 0.01)), (29.37, 75.51));
+}

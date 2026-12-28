@@ -1625,6 +1625,9 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                             Ok(r) => rsx! {
                                 h3 { "{c.factors_head}" }
                                 ConvRows { lang, rows: tank::factor_rows(lang, &f, r), head: c.chain }
+                                for note in tank::shell_notes(lang, &f, r) {
+                                    p { class: "hint", "{note}" }
+                                }
                                 ZoneWarnings { lang, group, rho60: r.densities.kgm3_60, t_f: r.vcf.t_f, p_psig: 0.0 }
                                 h3 { "{c.volumes_head}" }
                                 ConvRows { lang, rows: tank::volume_rows(lang, &f, r), head: c.reported }
@@ -1644,6 +1647,7 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                             Err(tank::TankProblem::Missing(k)) => rsx! { p { class: "hint", "{c.missing}: {tank::missing_name(lang, k)}." } },
                             Err(tank::TankProblem::NotANumber(s)) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
                             Err(tank::TankProblem::BadVolumes) => rsx! { p { class: "error", "{c.bad_volumes}" } },
+                            Err(tank::TankProblem::BadAlpha) => rsx! { p { class: "error", "{c.bad_alpha}" } },
                             Err(tank::TankProblem::NegativeGov) => rsx! { p { class: "error", "{c.negative_gov}" } },
                             Err(tank::TankProblem::Invalid(e)) => rsx! { p { class: "error", "{invalid_text(lang, c.invalid, e)}" } },
                         }
@@ -2082,7 +2086,7 @@ fn ModuleScreen(
                                 },
                             }
                         }
-                        if let Some(h) = x.qty.then(|| i18n::qty_hint_any(lang, f.get(x.key))).flatten() {
+                        if let Some(h) = x.qty_hint(lang, &f) {
                             p { class: "hint", "{h}" }
                         }
                         if let Some(h) = x.hint {

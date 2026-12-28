@@ -199,8 +199,13 @@ pub fn delivery(v: &Volume, c: &Conditions) -> Result<Delivery, OutOfRange> {
     let cpl = Uncertain::new(f.cpl, r_cpl * f.cpl);
     let csw = Uncertain::new(1.0 - c.sw.value / 100.0, c.sw.delta / 100.0);
     let gsv = gross.value * f.ctpl;
-    // Como en los dos ejemplos, el neto sale del GSV ya redondeado a 0,01 bbl.
-    let nsv = N.round(gsv, 0.01) * csw.value;
+    // Como en los dos ejemplos, el neto sale del GSV ya redondeado a 0,01 bbl. Si queda en cero no
+    // hay entrega, ni ± relativo que dar.
+    let reported = N.round(gsv, 0.01);
+    if !(reported.is_finite() && reported > 0.0) {
+        return Err(invalid());
+    }
+    let nsv = reported * csw.value;
     let terms = [gross.relative(), r_ctl, r_cpl, csw.relative()];
     let r_nsv = rss(&terms);
     let share = |x: f64| {
