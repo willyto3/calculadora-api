@@ -3,6 +3,7 @@
 //! Interfaz en Dioxus 0.7 para web (WASM) y Android, sobre el núcleo `api_core`
 //! (ASTM D1298-24 §10, con el paso a base de API MPMS 11.1-2004).
 
+mod blending;
 mod conv;
 mod evap;
 mod fluids;
@@ -2174,6 +2175,16 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
     let f = fluids.read().clone();
     let tl = fluids::temp_label(&f.t_unit);
     let bl = fluids::baro_label(&f.p_unit);
+    // Escenarios 1 a 3 de 11.3.4: datos propios en una cuadrícula, siempre a 60 °F.
+    let blending = blending::scenario(&f);
+    let known_opts: Vec<(&'static str, String)> = blending::OPTIONS
+        .iter()
+        .map(|(k, t)| (*k, modules::pick(lang, t).to_string()))
+        .chain([
+            ("mezcla", c.known_blend.to_string()),
+            ("bob", c.known_bob.to_string()),
+        ])
+        .collect();
     let result = f.compute();
     let pick = |value: String,
                 opts: Vec<(&'static str, String)>,
@@ -2247,7 +2258,10 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
             div { class: "col",
                 section { class: "card fluid-in",
                     h2 { id: "pantalla-titulo", tabindex: "-1", "{c.title}" }
-                    p { class: "hint", "{c.hint}" }
+                    // En los escenarios 1 a 3 cada corriente tiene su temperatura y su presión.
+                    if blending.is_none() {
+                        p { class: "hint", "{c.hint}" }
+                    }
                     div { class: "seg fluid-seg", role: "group", aria_label: "{c.mode}",
                         for (key , label) in modes {
                             button {
@@ -2283,11 +2297,15 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
                             }
                         }
                         if f.mode == "mezcla" {
+                            label { "{c.known}"
+                                {pick(f.known.clone(), known_opts, |w, v| w.known = v)}
+                            }
+                        }
+                        if let Some(scenario) = blending {
+                            blending::BlendGrid { fluids, scenario, lang }
+                        } else if f.mode == "mezcla" {
                             label { "{c.pct}"
                                 {input(f.pct.clone(), |w, v| w.pct = v)}
-                            }
-                            label { "{c.known}"
-                                {pick(f.known.clone(), vec![("mezcla", c.known_blend.into()), ("bob", c.known_bob.into())], |w, v| w.known = v)}
                             }
                             if f.known != "bob" {
                                 label { "{c.rho_e}"
@@ -2303,36 +2321,38 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
                                 }
                             }
                         }
-                        div { class: "row",
-                            label { "{c.base}"
-                                {pick(f.base.clone(), base_opts, |w, v| w.base = v)}
+                        if blending.is_none() {
+                            div { class: "row",
+                                label { "{c.base}"
+                                    {pick(f.base.clone(), base_opts, |w, v| w.base = v)}
+                                }
+                                label { "{c.t_unit}"
+                                    {pick(f.t_unit.clone(), t_opts, |w, v| w.set_t_unit(v))}
+                                }
                             }
-                            label { "{c.t_unit}"
-                                {pick(f.t_unit.clone(), t_opts, |w, v| w.set_t_unit(v))}
+                            label { "{c.t} ({tl})"
+                                {input_signed(f.t.clone(), |w, v| w.t = v)}
                             }
-                        }
-                        label { "{c.t} ({tl})"
-                            {input_signed(f.t.clone(), |w, v| w.t = v)}
-                        }
-                        label { "{c.p}"
-                            div { class: "unit",
-                                {input(f.p.clone(), |w, v| w.p = v)}
-                                {pick_named(lang.tr().unit, f.p_unit.clone(), p_opts, |w, v| w.p_unit = v)}
+                            label { "{c.p}"
+                                div { class: "unit",
+                                    {input(f.p.clone(), |w, v| w.p = v)}
+                                    {pick_named(lang.tr().unit, f.p_unit.clone(), p_opts, |w, v| w.p_unit = v)}
+                                }
                             }
-                        }
-                        if f.mode == "agua" {
-                            label { "{c.baro} ({bl})"
-                                {input(f.baro.clone(), |w, v| w.baro = v)}
+                            if f.mode == "agua" {
+                                label { "{c.baro} ({bl})"
+                                    {input(f.baro.clone(), |w, v| w.baro = v)}
+                                }
+                                p { class: "hint", "{c.baro_hint}" }
                             }
-                            p { class: "hint", "{c.baro_hint}" }
+                            label { "{c.v}"
+                                {input(f.v.clone(), |w, v| w.v = v)}
+                            }
+                            if let Some(h) = i18n::qty_hint(lang, &f.v) {
+                                p { class: "hint", "{h}" }
+                            }
+                            p { class: "hint", "{c.v_hint}" }
                         }
-                        label { "{c.v}"
-                            {input(f.v.clone(), |w, v| w.v = v)}
-                        }
-                        if let Some(h) = i18n::qty_hint(lang, &f.v) {
-                            p { class: "hint", "{h}" }
-                        }
-                        p { class: "hint", "{c.v_hint}" }
                         if f.mode == "etanol" {
                             label { "{c.density}"
                                 div { class: "unit",
@@ -2418,6 +2438,24 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
                                     }
                                 }
                             }
+                            Ok(fluids::FluidsResult::Mix(m)) => {
+                                let st = blending::steps(lang, &f, m);
+                                let tsv = steps::to_tsv(lang, VERSION, norm, &blending::inputs(lang, &f, m.scenario), &st);
+                                rsx! {
+                                    for (head , rows) in blending::rows(lang, m) {
+                                        h3 { "{head}" }
+                                        ConvRows { lang, rows, head: c.reported }
+                                    }
+                                    for w in m.warnings.iter() {
+                                        p { class: "warn", "{fluids::blend_warning_text(lang, *w)}" }
+                                    }
+                                    p { class: "cite", "{blending::cite(lang, m.scenario)}" }
+                                    StepsPanel { lang, meta: c.steps_meta.to_string(), steps: st, tsv }
+                                }
+                            }
+                            Err(fluids::FluidsProblem::MissingName(name)) => rsx! { p { class: "hint", "{c.missing}: {modules::pick(lang, name)}." } },
+                            Err(fluids::FluidsProblem::NotPositive) => rsx! { p { class: "error", "{c.not_positive}" } },
+                            Err(fluids::FluidsProblem::Blending(e)) => rsx! { p { class: "error", "{blending::problem_text(lang, e)}" } },
                             Err(fluids::FluidsProblem::Missing(k)) => rsx! { p { class: "hint", "{c.missing}: {fluids::missing_name(lang, k)}." } },
                             Err(fluids::FluidsProblem::NotANumber(s)) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
                             Err(fluids::FluidsProblem::BadValues) => rsx! { p { class: "error", "{c.bad_values}" } },
@@ -4851,6 +4889,35 @@ mod tests {
             "transferência de custódia",
         ] {
             assert!(pt.contains(s), "falta «{s}» en portugués");
+        }
+        // Escenarios 1 a 3 de 11.3.4 (§6.2 a §6.4): cuadrícula, resultado y pasos.
+        for (lang, q, words) in [
+            (
+                Lang::Es,
+                blending::tests::SC1,
+                ["Volumen de gasolina base", "49,116", "§6.2 (escenario 1)"],
+            ),
+            (
+                Lang::En,
+                blending::tests::SC2,
+                ["calculated", "50.817", "§6.3.2 steps 3 to 11"],
+            ),
+            (
+                Lang::Pt,
+                blending::tests::SC3,
+                [
+                    "Densidade da mistura a t e P",
+                    "781,000",
+                    "§6.4.2 passos 3 a 15",
+                ],
+            ),
+        ] {
+            let html = render(lang, q);
+            for w in words {
+                assert!(html.contains(w), "falta «{w}» en {q}");
+            }
+            // La base se queda en 60 °F: no se ofrece otra.
+            assert!(!html.contains(">15 °C<"), "{q}");
         }
         let ctdw = render(Lang::Es, "?modo=agua&calc=ctdw&tp=19&tm=18.4");
         assert!(ctdw.contains("1,000116"));

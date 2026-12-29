@@ -33,7 +33,7 @@ pérdidas por evaporación. En el inicio del teléfono la línea es general:
 | Tanque en tierra: TOV → GOV → GSV → NSV → peso o masa, con CTSh y techo flotante | API MPMS 12.1.1 (2019) §9 a §14 |
 | Agua: densidad, CTL, CPL, CTPL y CTDW | API MPMS 11.4.1 (2018) §6 y Tabla 2 |
 | Etanol combustible desnaturalizado: CTL, CPL y CTPL | API MPMS 11.3.3 (2019) §4 y Anexo E |
-| Mezclas de gasolina y etanol: α y volumen en exceso, CTPL, escenario 4 | API MPMS 11.3.4 (2019) §5 y §6.5 |
+| Mezclas de gasolina y etanol: α y volumen en exceso, CTPL, escenarios 1 a 4 | API MPMS 11.3.4 (2019) §5 y §6 |
 | Tiquete de medidor (método discreto), corrida del probador e IMF, repetibilidad por rango fijo | API MPMS 12.2 (2021) §9 a §12 |
 | Volumen base de probador por extracción de agua: llenados, CPS y CPL del agua, rango y BPV | API MPMS 12.2.4 (1997, R2022) §7 a §13 |
 | Factor de experiencia del buque: método primario y alterno (Dixon) | API MPMS 17.9 (2019) §6, Anexos A, B y F |
@@ -50,8 +50,7 @@ Grupos: crudo (tablas A), productos refinados (tablas B, subgrupo por densidad),
 (tablas D). El núcleo también acepta α60 dado (aplicaciones especiales, tablas C), aunque la
 interfaz todavía no lo expone.
 
-**No cubre:** GLP y LGN (MPMS 11.2.4), las tablas de trimado y escora de cada buque ni los
-escenarios 1 a 3 de MPMS 11.3.4.
+**No cubre:** GLP y LGN (MPMS 11.2.4) ni las tablas de trimado y escora de cada buque.
 Fuera de los límites de MPMS 11.1 (−50 a 150 °C, 0 a 1500 psig, rangos de densidad de
 §11.1.2) el cálculo devuelve un error de rango; no extrapola.
 
@@ -435,15 +434,24 @@ prueba la cuenta correcta.
 - **Mezcla** (API MPMS 11.3.4-2019): con la densidad de la mezcla, escenario 4 (§6.5: la
   densidad de la gasolina base sale por iteración); o con la densidad de la gasolina base. α en
   exceso (Ec. 3), α60 de la mezcla (Ec. 4), volumen en exceso (Ec. 5 y 6), Fs proporcional (Ec. 8)
-  y CTPL; otras bases con §5.3. Los escenarios 1 a 3 están en MEJORAS-FUTURAS.md.
+  y CTPL; otras bases con §5.3.
+- **Mezcla, escenarios 1 a 3** (§6.2 a §6.4), para quien mezcla y mide: con el etanol y la gasolina
+  base medidos (1); con el etanol, la mezcla y la densidad de la gasolina base (2), o con el
+  etanol, la mezcla y la densidad de la mezcla a t y P (3). Dan volumen y densidad a 60 °F de la
+  mezcla, % de etanol y volumen (y en el 3, densidad) de la gasolina base, sin redondear (§5.4).
+  En el 3, si la densidad de la gasolina base sale fuera de 700 a 800 kg/m³ hay error y no
+  resultado: con los 750 que pone la norma el volumen converge, pero no cuadra con la masa.
 
 Enlace: `modo` (`agua`, `etanol`, `mezcla`), `base`, `t`, `ut` (`C`, `F`), `p`, `up` (`kpa`,
 `psi`, `bar`), `v`, `calc` (`densidad`, `ctdw`), `baro`, `tp`, `tm`, `grado` (`99`, `95`), `d`, `td`
-(`base`, `obs`), `pct`, `de`, `dm` y `conocida` (`mezcla`, `bob`). Pruebas
+(`base`, `obs`), `pct`, `de`, `dm` y `conocida` (`mezcla`, `bob`, `esc1`, `esc2`, `esc3`); en los escenarios 1 a 3, además, `ve`,
+`te`, `pe` (etanol), `vb`, `tb`, `pb`, `db` (gasolina base) y `dobs` (densidad de la mezcla a t y P;
+su volumen, temperatura y presión son `v`, `t` y `p`). Pruebas
 (`crates/api_core/tests/mpms11_4_1_examples.rs`, `mpms11_3_3_examples.rs` y
 `mpms11_3_4_examples.rs`): Tabla 1 y ejemplos §8.1 a §8.4 de 11.4.1 con algunas filas del Anexo
 A; ejemplos de §4.1, §4.2 y del Anexo E de 11.3.3; ejemplo de §6.5, el de §5.3 y casos de la Tabla
-C.6 de 11.3.4, más filas de la Tabla B.1.
+C.6 de 11.3.4, más filas de la Tabla B.1; ejemplo de §6.2 a §6.4 (Tablas 3 a 7) y cuatro de los 50
+casos de las Tablas C.1 a C.5 (los 50 se comprobaron aparte).
 
 Erratas que la calculadora corrige:
 - 11.4.1 §8.2 imprime la densidad del probador como 999,500; es 996,500 (el CTDW impreso la usa).
@@ -451,6 +459,8 @@ Erratas que la calculadora corrige:
 - 11.3.4 Ec. 7 imprime 0,563134 y 1,92284×10⁻³; la Tabla C.6 solo se reproduce con los de
   11.3.3 (0,562134 y 1,92283×10⁻³), que son los que se usan.
 - 11.3.4 §5.3 imprime ρ15 = 779,358, el mismo valor que a 20 °C; con la Ec. 10 da 783,868.
+- 11.3.4 Tabla C.4, caso 50, imprime 18,99354 % de etanol; es 1,899354, como en C.3 y C.5. En la
+  Tabla C.5, el caso 2 trae los valores de la octava vuelta, que aún no cumple el criterio de 10⁻⁷.
 - 11.3.3 Anexo E imprime una vez el CPL como 1,00518 (es 1,005518) y «100000» por 10 000 gal.
 
 **Medidor** (`?pantalla=medidor`): tiquete de medición con API MPMS 12.2 (2021), método discreto.
