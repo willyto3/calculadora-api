@@ -33,9 +33,9 @@ fn interval_limits() {
     assert_eq!(years(0.149).unwrap().years, 5);
     assert_eq!(years(0.150).unwrap().years, 5);
     assert_eq!(years(-0.100).unwrap().years, 13);
-    assert_eq!(recalibration(10.0, 10.0, 0.0, 5.0), None);
-    assert_eq!(recalibration(-1.0, 10.0, 0.0, 5.0), None);
-    assert_eq!(recalibration(f64::NAN, 10.0, 0.0, 5.0), None);
+    assert!(recalibration(10.0, 10.0, 0.0, 5.0).is_err());
+    assert!(recalibration(-1.0, 10.0, 0.0, 5.0).is_err());
+    assert!(recalibration(f64::NAN, 10.0, 0.0, 5.0).is_err());
 }
 
 /// B.1.1 y B.1.2: la cinta de trabajo lee 0,0154 ft de más.
@@ -269,7 +269,7 @@ fn tilt_table() {
         assert_eq!(r(tilt_percent(m).unwrap(), 1e-4), pct);
     }
     assert!(!tilt_applies(1.4) && tilt_applies(1.43));
-    assert_eq!(tilt_percent(-1.0), None);
+    assert!(tilt_percent(-1.0).is_err());
 }
 
 /// Datos que no sirven: sin diámetro para el salto de cinta, espesor cero, medida menor que las
@@ -285,7 +285,7 @@ fn bad_data() {
         thickness: 0.3,
         service: None,
     };
-    assert!(correct_circumference(&good).is_some());
+    assert!(correct_circumference(&good).is_ok());
     for bad in [
         Strapped {
             diameter: None,
@@ -308,10 +308,10 @@ fn bad_data() {
             ..good
         },
     ] {
-        assert_eq!(correct_circumference(&bad), None);
+        assert!(correct_circumference(&bad).is_err());
     }
-    assert_eq!(shell(&[], 1.0), None);
-    assert_eq!(shell(&[ring(210.0, 0.0, 95.0)], 1.0), None);
+    assert!(shell(&[], 1.0).is_err());
+    assert!(shell(&[ring(210.0, 0.0, 95.0)], 1.0).is_err());
 }
 
 /// Congelado de la segunda implementación (Python, todo en pulgadas): el tanque del Anexo B

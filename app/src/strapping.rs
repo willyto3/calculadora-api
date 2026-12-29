@@ -6,7 +6,7 @@ use crate::form::Screen;
 use crate::i18n::{Lang, n};
 use crate::modules::{
     Block, Field, ModForm, Problem, Spec, T3, block, fx, lines, localize_cite, need, need_count,
-    need_nonneg, need_pos, num, odd, odd_ambient, odd_liquid, pick, plain, row, step,
+    need_nonneg, need_pos, norm_problem, num, odd, odd_ambient, odd_liquid, pick, plain, row, step,
 };
 use crate::steps::Step;
 use api_core::mpms2_2a as c;
@@ -425,14 +425,18 @@ fn recalibration(f: &ModForm, lang: Lang) -> Result<c::Recalibration, Problem> {
         need_nonneg(f, "vl2")?,
         need_nonneg(f, "vh2")?,
     )
-    .ok_or_else(|| {
-        bad(
+    .map_err(|e| {
+        norm_problem(
             lang,
-            [
-                "En cada tabla, el volumen del nivel alto debe ser mayor que el del nivel bajo.",
-                "In each table, the high-level volume must be greater than the low-level one.",
-                "Em cada tabela, o volume do nível alto deve ser maior que o do nível baixo.",
-            ],
+            &e,
+            pick(
+                lang,
+                &[
+                    "En cada tabla, el volumen del nivel alto debe ser mayor que el del nivel bajo.",
+                    "In each table, the high-level volume must be greater than the low-level one.",
+                    "Em cada tabela, o volume do nível alto deve ser maior que o do nível baixo.",
+                ],
+            ),
         )
     })
 }
@@ -476,14 +480,18 @@ fn strapped(f: &ModForm) -> Result<c::Strapped, Problem> {
 
 fn circumference(f: &ModForm, lang: Lang) -> Result<(c::Strapped, c::Corrected), Problem> {
     let x = strapped(f)?;
-    let y = c::correct_circumference(&x).ok_or_else(|| {
-        bad(
+    let y = c::correct_circumference(&x).map_err(|e| {
+        norm_problem(
             lang,
-            [
-                "Las correcciones pasan de la circunferencia medida: revisa las unidades.",
-                "The corrections exceed the measured circumference: check the units.",
-                "As correções passam da circunferência medida: confira as unidades.",
-            ],
+            &e,
+            pick(
+                lang,
+                &[
+                    "Las correcciones pasan de la circunferencia medida: revisa las unidades.",
+                    "The corrections exceed the measured circumference: check the units.",
+                    "As correções passam da circunferência medida: confira as unidades.",
+                ],
+            ),
         )
     })?;
     Ok((x, y))
@@ -511,7 +519,7 @@ fn shell(f: &ModForm, lang: Lang) -> Result<(Vec<c::Ring>, f64, c::Shell), Probl
         })
         .collect();
     let g = need_pos(f, "g")?;
-    let s = c::shell(&rings, g).ok_or_else(|| bad(lang, msg))?;
+    let s = c::shell(&rings, g).map_err(|e| norm_problem(lang, &e, pick(lang, &msg)))?;
     Ok((rings, g, s))
 }
 
@@ -522,14 +530,18 @@ fn tape(f: &ModForm, lang: Lang) -> Result<c::TapeCorrection, Problem> {
         need_pos(f, "cert")?,
         num(f, "tc", false)?.unwrap_or(68.0),
     )
-    .ok_or_else(|| {
-        bad(
+    .map_err(|e| {
+        norm_problem(
             lang,
-            [
-                "Revisa las lecturas.",
-                "Check the readings.",
-                "Confira as leituras.",
-            ],
+            &e,
+            pick(
+                lang,
+                &[
+                    "Revisa las lecturas.",
+                    "Check the readings.",
+                    "Confira as leituras.",
+                ],
+            ),
         )
     })
 }
@@ -546,14 +558,18 @@ fn shell_temp(f: &ModForm, lang: Lang) -> Result<c::ShellTemperature, Problem> {
         ambient,
         num(f, "tt", false)?,
     )
-    .ok_or_else(|| {
-        bad(
+    .map_err(|e| {
+        norm_problem(
             lang,
-            [
-                "Revisa las temperaturas.",
-                "Check the temperatures.",
-                "Confira as temperaturas.",
-            ],
+            &e,
+            pick(
+                lang,
+                &[
+                    "Revisa las temperaturas.",
+                    "Check the temperatures.",
+                    "Confira as temperaturas.",
+                ],
+            ),
         )
     })
 }
@@ -929,7 +945,7 @@ fn results(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
         }
         "inclinacion" => {
             let m = need_nonneg(f, "inc")?;
-            let x = c::tilt_percent(m).ok_or(Problem::Negative("inc"))?;
+            let x = c::tilt_percent(m).map_err(|_| Problem::Negative("inc"))?;
             let mut b = block(
                 lang,
                 &["Inclinación", "Tilt", "Inclinação"],
@@ -1061,7 +1077,7 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
                 ));
             }
             if x.rise != c::TapeRise::None {
-                let raw = c::tape_rise(x.rise, x.diameter?)?;
+                let raw = c::tape_rise(x.rise, x.diameter?).ok()?;
                 let mut data = format!("N = {}; t = {}", txt("ns"), txt("es"));
                 if f.get("salto") == "platina" {
                     data += &format!("; w = {}", txt("as"));
@@ -1444,7 +1460,7 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
             ));
         }
         "inclinacion" => {
-            let x = c::tilt_percent(need_nonneg(f, "inc").ok()?)?;
+            let x = c::tilt_percent(need_nonneg(f, "inc").ok()?).ok()?;
             out.push(step(
                 pick(
                     lang,

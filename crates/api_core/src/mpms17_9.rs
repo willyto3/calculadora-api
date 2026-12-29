@@ -13,7 +13,7 @@
 //! hasta que no salga ninguna; VEF = promedio de las que quedan, a 5 y luego a 4 decimales.
 //! Redondeo de la mitad hacia arriba (§6.2, nota).
 
-use crate::norm::{Cite, Cited, Norm};
+use crate::norm::{Cite, Cited, Norm, NormError, Reason};
 
 const N: Norm = Norm::Mpms17_9;
 
@@ -49,16 +49,6 @@ pub struct Primary {
     pub vef_raw: Option<f64>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum VefError {
-    /// Sin viajes, o con más de 20.
-    Count,
-    /// Una cantidad no es positiva.
-    Value,
-    /// Todos los viajes son de error grueso (§3.18): no queda ninguno para la media.
-    AllGross,
-}
-
 /// Suma del buque y suma de tierra de los viajes marcados.
 fn sums(voyages: &[Voyage], used: impl Fn(usize) -> bool) -> (f64, f64) {
     voyages
@@ -70,12 +60,12 @@ fn sums(voyages: &[Voyage], used: impl Fn(usize) -> bool) -> (f64, f64) {
 
 /// Método primario. Rechaza los viajes de error grueso (§5.2 a); los demás rechazos de §5.2 y el
 /// viaje actual los deja fuera quien arma la lista.
-pub fn primary(voyages: &[Voyage]) -> Result<Primary, VefError> {
+pub fn primary(voyages: &[Voyage]) -> Result<Primary, NormError> {
     if voyages.is_empty() || voyages.len() > 20 {
-        return Err(VefError::Count);
+        return Err(N.at("§5.1").error(Reason::between(voyages.len(), 1, 20)));
     }
     if voyages.iter().any(|v| !(v.vessel > 0.0 && v.shore > 0.0)) {
-        return Err(VefError::Value);
+        return Err(N.at("§6.2").error(Reason::Invalid));
     }
     let ratios: Vec<f64> = voyages
         .iter()
@@ -86,7 +76,7 @@ pub fn primary(voyages: &[Voyage]) -> Result<Primary, VefError> {
         .map(|x| !(GROSS_ERROR.0..=GROSS_ERROR.1).contains(x))
         .collect();
     if rejected.iter().all(|x| *x) {
-        return Err(VefError::AllGross);
+        return Err(N.at("§3.18 y §5.2").error(Reason::AllGross));
     }
     let (sv, ss) = sums(voyages, |i| !rejected[i]);
     let mean_raw = sv / ss;
@@ -165,12 +155,12 @@ pub struct Alternate {
 }
 
 /// Método alterno (Anexo F) con las relaciones buque / tierra de los viajes admisibles.
-pub fn alternate(ratios: &[f64]) -> Result<Alternate, VefError> {
+pub fn alternate(ratios: &[f64]) -> Result<Alternate, NormError> {
     if ratios.is_empty() || ratios.len() > 20 {
-        return Err(VefError::Count);
+        return Err(N.at("§F.3").error(Reason::between(ratios.len(), 1, 20)));
     }
     if ratios.iter().any(|x| !x.is_finite() || *x <= 0.0) {
-        return Err(VefError::Value);
+        return Err(N.at("§F.3").error(Reason::Invalid));
     }
     let mut s: Vec<f64> = ratios.iter().map(|x| r(*x, 1e-5)).collect();
     s.sort_by(f64::total_cmp);

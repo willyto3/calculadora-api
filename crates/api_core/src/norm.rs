@@ -1,5 +1,7 @@
 //! Las normas del núcleo en un solo lugar: su nombre con la edición, la regla de redondeo de
-//! cada una y la cita (norma y sección) de cada resultado y de cada error de rango.
+//! cada una, la cita (norma y sección) de cada resultado y el error común ([`NormError`]), que
+//! dice el motivo y la sección. Los módulos de MPMS 11.1, 11.3, 11.4.1, 11.5, 12.1.1 y 12.2 dan
+//! [`OutOfRange`], que se convierte en él con su cita.
 //!
 //! Reglas de redondeo:
 //! - API MPMS 11.1-2004 §11.1.5.4: la mitad exacta va al par (25,05 → 25,0).
@@ -17,7 +19,7 @@
 //! Las funciones de redondeo de cada módulo siguen existiendo; [`Norm::round`] es la puerta
 //! única que dice cuál aplica, y da exactamente los mismos números.
 
-use crate::mpms11_1::{self, RangeError};
+use crate::mpms11_1::{self, OutOfRange, RangeError};
 use crate::mpms11_5;
 use std::fmt;
 
@@ -112,6 +114,13 @@ impl Norm {
         }
     }
 
+    /// Nombre corto, sin la edición entre paréntesis: «MPMS 16.2», «MPMS 11.1-2004».
+    pub fn short_name(self) -> &'static str {
+        let s = self.name();
+        let s = s.strip_prefix("API ").unwrap_or(s);
+        s.split_once(" (").map_or(s, |(a, _)| a)
+    }
+
     /// Regla de redondeo de la norma (ver el encabezado del módulo).
     pub fn rounding(self) -> Rounding {
         match self {
@@ -163,6 +172,146 @@ impl fmt::Display for Cite {
     }
 }
 
+impl Cite {
+    /// Un error con el límite o la cuenta de esta sección.
+    pub const fn error(self, reason: Reason) -> NormError {
+        NormError {
+            reason,
+            cite: Some(self),
+        }
+    }
+}
+
+/// Por qué una cuenta no da resultado.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Reason {
+    /// Falta un dato que esta cuenta necesita.
+    Missing,
+    /// Un dato que no puede ser: negativo, cero, no finito o fuera de lo que la cuenta admite.
+    Invalid,
+    /// No sirve la cantidad de datos: cuántos hay, el mínimo y, si lo hay, el máximo.
+    Count {
+        got: usize,
+        min: usize,
+        max: Option<usize>,
+    },
+    /// Fuera de rango de MPMS 11.1.
+    Range(RangeError),
+    /// La densidad del líquido no pasa de la del vapor o el aire (MPMS 16.2).
+    LightLiquid,
+    /// El líquido no cubre el sensor P2: la densidad ya no se puede medir (MPMS 16.2).
+    P2Uncovered,
+    /// El nivel queda por debajo del sensor P1 o por encima del P3 (MPMS 16.2).
+    Level,
+    /// Los volúmenes no caben uno en otro (MPMS 16.2).
+    Volumes,
+    /// El techo pesa más que el líquido (MPMS 16.2).
+    Roof,
+    /// El punto de sondeo queda fuera del tanque (MPMS 17.4).
+    GaugePoint,
+    /// No hay líquido contra el mamparo (MPMS 17.4).
+    NoLiquid,
+    /// Todos los viajes son de error grueso (MPMS 17.9).
+    AllGross,
+    /// No queda volumen entregado, o redondea a cero (MPMS 18.2).
+    NoVolume,
+    /// Medidas o niveles que no caben en el tanque (MPMS 19.1).
+    Dimensions,
+    /// Hace falta la presión de vapor a la máxima y a la mínima de la superficie (MPMS 19.1).
+    NeedsExtremes,
+    /// La presión de vapor llega a la atmosférica: el producto hierve (MPMS 19.1).
+    Boiling,
+}
+
+impl Reason {
+    /// Hay `got` datos y hacen falta `min` o más.
+    pub const fn at_least(got: usize, min: usize) -> Reason {
+        Reason::Count {
+            got,
+            min,
+            max: None,
+        }
+    }
+
+    /// Hay `got` datos y van de `min` a `max`.
+    pub const fn between(got: usize, min: usize, max: usize) -> Reason {
+        Reason::Count {
+            got,
+            min,
+            max: Some(max),
+        }
+    }
+}
+
+impl fmt::Display for Reason {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Reason::Missing => "falta un dato",
+            Reason::Invalid => "hay un dato que no sirve para esta cuenta",
+            Reason::Count { got, min, max } => {
+                return match max {
+                    Some(max) if max == min => write!(f, "hay {got} datos y hacen falta {min}"),
+                    Some(max) => write!(f, "hay {got} datos y hacen falta de {min} a {max}"),
+                    None => write!(f, "hay {got} datos y hacen falta {min} o más"),
+                };
+            }
+            // Como `OutOfRange`: nombra la norma del rango.
+            Reason::Range(e) => return write!(f, "Fuera de rango de MPMS 11.1-2004: {e}"),
+            Reason::LightLiquid => "el líquido no es más denso que el vapor o el aire",
+            Reason::P2Uncovered => "el líquido no cubre el sensor P2",
+            Reason::Level => "el nivel no queda entre los sensores P1 y P3",
+            Reason::Volumes => "los volúmenes no caben uno en otro",
+            Reason::Roof => "el techo pesa más que el líquido",
+            Reason::GaugePoint => "el punto de sondeo queda fuera del tanque",
+            Reason::NoLiquid => "no hay líquido contra el mamparo",
+            Reason::AllGross => "todos los viajes son de error grueso",
+            Reason::NoVolume => "no queda volumen entregado",
+            Reason::Dimensions => "las medidas o los niveles no caben en el tanque",
+            Reason::NeedsExtremes => {
+                "faltan las presiones de vapor a la máxima y a la mínima de la superficie"
+            }
+            Reason::Boiling => "la presión de vapor llega a la atmosférica: el producto hierve",
+        })
+    }
+}
+
+/// Error común del núcleo: el motivo, y la norma con la sección que pone el límite o define la
+/// cuenta. `Display` lo da en español; la app arma su propio texto en los tres idiomas.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NormError {
+    pub reason: Reason,
+    /// `None` si no es un límite de una norma (ver [`RangeError::cite`]).
+    pub cite: Option<Cite>,
+}
+
+impl fmt::Display for NormError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let reason = self.reason.to_string();
+        match self.cite {
+            // Los rangos de 11.1 casi siempre traen su sección en el texto: no se repite.
+            Some(c) if !reason.contains('§') => write!(f, "{reason} ({c})"),
+            _ => f.write_str(&reason),
+        }
+    }
+}
+
+impl std::error::Error for NormError {}
+
+impl From<RangeError> for NormError {
+    fn from(e: RangeError) -> NormError {
+        NormError {
+            cite: e.cite(),
+            reason: Reason::Range(e),
+        }
+    }
+}
+
+impl From<OutOfRange> for NormError {
+    fn from(e: OutOfRange) -> NormError {
+        e.0.into()
+    }
+}
+
 /// Un resultado que sabe de qué norma y sección sale.
 pub trait Cited {
     fn cite(&self) -> Cite;
@@ -186,7 +335,7 @@ impl RangeError {
     }
 }
 
-impl mpms11_1::OutOfRange {
+impl OutOfRange {
     /// Norma y sección del límite que se pasó, si la hay.
     pub fn cite(&self) -> Option<Cite> {
         self.0.cite()
@@ -232,5 +381,55 @@ mod tests {
         };
         assert_eq!(g.cite().unwrap().section, "§11.1.6.1 paso 3");
         assert_eq!(RangeError::MissingValue.cite(), None);
+    }
+
+    #[test]
+    fn short_names() {
+        assert_eq!(Norm::Mpms16_2.short_name(), "MPMS 16.2");
+        assert_eq!(Norm::Mpms2_2A.short_name(), "MPMS 2.2A");
+        assert_eq!(Norm::Mpms11_1.short_name(), "MPMS 11.1-2004");
+        assert_eq!(Norm::D1298.short_name(), "ASTM D1298-24");
+    }
+
+    #[test]
+    fn errors_read_with_their_cite() {
+        let e = Norm::Mpms16_2
+            .at("§5.3 y §6.1.1")
+            .error(Reason::P2Uncovered);
+        assert_eq!(
+            e.to_string(),
+            "el líquido no cubre el sensor P2 (API MPMS 16.2 (1994, R2012) §5.3 y §6.1.1)"
+        );
+        let n = |r: Reason| Norm::Mpms17_9.at("§5.1").error(r).to_string();
+        assert_eq!(
+            n(Reason::between(21, 1, 20)),
+            "hay 21 datos y hacen falta de 1 a 20 (API MPMS 17.9 (2019) §5.1)"
+        );
+        assert!(n(Reason::at_least(1, 2)).starts_with("hay 1 datos y hacen falta 2 o más ("));
+        assert!(n(Reason::between(3, 5, 5)).starts_with("hay 3 datos y hacen falta 5 ("));
+        // Se puede usar como cualquier error de Rust.
+        let _: &dyn std::error::Error = &e;
+    }
+
+    /// Los errores de 11.1 conservan su cita, y el texto no repite la sección.
+    #[test]
+    fn range_errors_keep_their_cite() {
+        let t = OutOfRange(RangeError::Temperature { t_f: 400.0 });
+        let e = NormError::from(t.clone());
+        assert_eq!(e.cite, t.cite());
+        assert_eq!(e.reason, Reason::Range(t.0.clone()));
+        assert_eq!(e.to_string(), t.to_string());
+        let g = RangeError::Rho60Group {
+            rho60: 400.0,
+            group: Group::Crude,
+        };
+        let e = NormError::from(g);
+        assert_eq!(e.cite, Some(Norm::Mpms11_1.at("§11.1.6.1 paso 3")));
+        assert!(
+            e.to_string()
+                .ends_with("(API MPMS 11.1-2004 §11.1.6.1 paso 3)"),
+            "{e}"
+        );
+        assert_eq!(NormError::from(RangeError::MissingValue).cite, None);
     }
 }

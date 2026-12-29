@@ -8,12 +8,13 @@ use crate::form::Screen;
 use crate::i18n::Lang;
 use crate::modules::{
     Block, Field, Kind, ModForm, Problem, Spec, block, fx, lines, localize_cite, need, need_pos,
-    num, numbers, pick, plain, row, step,
+    norm_problem, num, numbers, pick, plain, row, step, with_cite,
 };
 use crate::steps::Step;
 use api_core::calculator::TempUnit;
 use api_core::mpms11_5::round_half_up as r;
 use api_core::mpms12_2_4 as w;
+use api_core::norm::Norm;
 
 const PASS: &[&str] = &["pasada"];
 const BPV: &[&str] = &["bpv"];
@@ -568,12 +569,18 @@ fn bpv(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
     if v.iter().any(|x| *x <= 0.0) {
         return Err(Problem::NotPositive("volumenes"));
     }
-    if v.len() < 2 || (bi && v.len() % 2 != 0) {
-        return Err(Problem::Bad(pick(lang, &[
+    let text = pick(
+        lang,
+        &[
             "Hacen falta al menos dos volúmenes; con probador bidireccional, en pares de ida y vuelta.",
             "At least two volumes are needed; with a bidirectional prover, in out-and-back pairs.",
             "São precisos pelo menos dois volumes; com provador bidirecional, em pares de ida e volta.",
-        ]).to_string()));
+        ],
+    );
+    w::range_percent(&v).map_err(|e| norm_problem(lang, &e, text))?;
+    if bi && v.len() % 2 != 0 {
+        let c = Norm::Mpms12_2_4.at("§9.2");
+        return Err(Problem::Bad(with_cite(lang, c, text)));
     }
     let cpv: Vec<f64> = if bi {
         v.chunks(2).map(|c| r(c[0] + c[1], 1e-4)).collect()
@@ -587,7 +594,7 @@ fn bpv(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
     if bi {
         let out: Vec<f64> = v.iter().step_by(2).copied().collect();
         let back: Vec<f64> = v.iter().skip(1).step_by(2).copied().collect();
-        if let (Some(a), Some(b)) = (w::range_percent(&out), w::range_percent(&back)) {
+        if let (Ok(a), Ok(b)) = (w::range_percent(&out), w::range_percent(&back)) {
             if !within(a) {
                 failing.push(pick(lang, &["ida", "outbound", "ida"]));
             }
@@ -970,11 +977,11 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
                 pick(lang, &["mín.", "min.", "mín."]),
                 fx(lang, min, 4)
             ),
-            w::range_percent(&cpv)?,
+            w::range_percent(&cpv).ok()?,
             5,
             "%",
         ));
-        let b = w::bpv(&cpv)?;
+        let b = w::bpv(&cpv).ok()?;
         out.push(step(
             pick(
                 lang,

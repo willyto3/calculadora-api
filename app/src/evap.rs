@@ -6,11 +6,12 @@ use crate::form::Screen;
 use crate::i18n::{Lang, n};
 use crate::modules::{
     Block, Field, ModForm, Problem, Spec, T3, block, figures_row, fx, localize_cite, need,
-    need_nonneg, need_pos, num, opt_pos, pick, row, step,
+    need_nonneg, need_pos, norm_problem, num, opt_pos, pick, row, step,
 };
 use crate::steps::Step;
 use api_core::mpms11_5::round_half_up as r;
 use api_core::mpms19_1 as c;
+use api_core::norm::Reason;
 
 const VERTICAL: &[&str] = &["vertical"];
 const HORIZONTAL: &[&str] = &["horizontal"];
@@ -412,10 +413,6 @@ static FIELDS: [Field; 36] = [
     ]),
 ];
 
-fn bad(lang: Lang, t: T3) -> Problem {
-    Problem::Bad(pick(lang, &t).to_string())
-}
-
 fn climate(f: &ModForm) -> Result<c::Climate, Problem> {
     Ok(match f.get("aislado") {
         "si" => c::Climate::Insulated {
@@ -438,26 +435,21 @@ fn climate(f: &ModForm) -> Result<c::Climate, Problem> {
 }
 
 fn temperatures(f: &ModForm, lang: Lang) -> Result<c::Temperatures, Problem> {
-    c::temperatures(&climate(f)?).ok_or_else(|| {
-        if f.get("aislado") == "no" {
-            bad(
-                lang,
-                [
-                    "Revisa el ambiente: la máxima no puede ser menor que la mínima, y la absortancia va de 0 a 1.",
-                    "Check the ambient data: the maximum cannot be below the minimum, and absorptance goes from 0 to 1.",
-                    "Confira o ambiente: a máxima não pode ser menor que a mínima, e a absortância vai de 0 a 1.",
-                ],
-            )
+    c::temperatures(&climate(f)?).map_err(|e| {
+        let text: T3 = if f.get("aislado") == "no" {
+            [
+                "Revisa el ambiente: la máxima no puede ser menor que la mínima, y la absortancia va de 0 a 1.",
+                "Check the ambient data: the maximum cannot be below the minimum, and absorptance goes from 0 to 1.",
+                "Confira o ambiente: a máxima não pode ser menor que a mínima, e a absortância vai de 0 a 1.",
+            ]
         } else {
-            bad(
-                lang,
-                [
-                    "La temperatura del líquido debe quedar entre la mínima y la máxima del ciclo.",
-                    "The liquid temperature must lie between the cycle minimum and maximum.",
-                    "A temperatura do líquido deve ficar entre a mínima e a máxima do ciclo.",
-                ],
-            )
-        }
+            [
+                "La temperatura del líquido debe quedar entre la mínima y la máxima del ciclo.",
+                "The liquid temperature must lie between the cycle minimum and maximum.",
+                "A temperatura do líquido deve ficar entre a mínima e a máxima do ciclo.",
+            ]
+        };
+        norm_problem(lang, &e, pick(lang, &text))
     })
 }
 
@@ -552,16 +544,20 @@ fn loss(f: &ModForm, lang: Lang) -> Result<Option<c::Loss>, Problem> {
         x => x?,
     };
     let deg = |v: f64| fx(lang, c::r_to_f(v), 1);
-    c::loss(&x).map(Some).map_err(|e| match e {
-        c::Problem::Tank => bad(
+    c::loss(&x).map(Some).map_err(|e| match e.reason {
+        Reason::Dimensions => norm_problem(
             lang,
-            [
-                "Revisa las medidas: el nivel promedio va entre el mínimo y el máximo, ninguno pasa de la pared, y un domo no pasa de medio diámetro.",
-                "Check the dimensions: the average level lies between the minimum and the maximum, none exceeds the shell, and a dome does not exceed half the diameter.",
-                "Confira as medidas: o nível médio fica entre o mínimo e o máximo, nenhum passa do costado, e um domo não passa de meio diâmetro.",
-            ],
+            &e,
+            pick(
+                lang,
+                &[
+                    "Revisa las medidas: el nivel promedio va entre el mínimo y el máximo, ninguno pasa de la pared, y un domo no pasa de medio diámetro.",
+                    "Check the dimensions: the average level lies between the minimum and the maximum, none exceeds the shell, and a dome does not exceed half the diameter.",
+                    "Confira as medidas: o nível médio fica entre o mínimo e o máximo, nenhum passa do costado, e um domo não passa de meio diâmetro.",
+                ],
+            ),
         ),
-        c::Problem::NeedsExtremes => Problem::Bad(match lang {
+        Reason::NeedsExtremes => norm_problem(lang, &e, &match lang {
             Lang::Es => format!(
                 "Con estos datos hacen falta también las presiones de vapor a la máxima ({} °F) y a la mínima ({} °F) de la superficie.",
                 deg(t.surface_max),
@@ -578,7 +574,7 @@ fn loss(f: &ModForm, lang: Lang) -> Result<Option<c::Loss>, Problem> {
                 deg(t.surface_min)
             ),
         }),
-        c::Problem::Boiling => {
+        Reason::Boiling => {
             let at = deg(t.surface);
             let mut m = match lang {
                 Lang::Es => format!("A la temperatura de la superficie ({at} °F) la presión de vapor llega a la atmosférica: el producto hierve y esta norma no vale (§1)."),
@@ -595,15 +591,19 @@ fn loss(f: &ModForm, lang: Lang) -> Result<Option<c::Loss>, Problem> {
                     ],
                 );
             }
-            Problem::Bad(m)
+            norm_problem(lang, &e, &m)
         }
-        _ => bad(
+        _ => norm_problem(
             lang,
-            [
-                "Revisa las presiones: la de vapor promedio va entre la mínima y la máxima, y el mínimo del venteo queda bajo su máximo y sin llegar al vacío total.",
-                "Check the pressures: the average vapor pressure lies between the minimum and maximum, and the vent minimum stays below its maximum and short of full vacuum.",
-                "Confira as pressões: a de vapor média fica entre a mínima e a máxima, e a mínima do respiro fica abaixo da máxima e sem chegar ao vácuo total.",
-            ],
+            &e,
+            pick(
+                lang,
+                &[
+                    "Revisa las presiones: la de vapor promedio va entre la mínima y la máxima, y el mínimo del venteo queda bajo su máximo y sin llegar al vacío total.",
+                    "Check the pressures: the average vapor pressure lies between the minimum and maximum, and the vent minimum stays below its maximum and short of full vacuum.",
+                    "Confira as pressões: a de vapor média fica entre a mínima e a máxima, e a mínima do respiro fica abaixo da máxima e sem chegar ao vácuo total.",
+                ],
+            ),
         ),
     })
 }
