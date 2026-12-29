@@ -1,6 +1,6 @@
 //! Calculadoras sencillas descritas por datos: cada una es una lista de campos (número, lista o
 //! elección) y una función que calcula bloques de renglones. Las usan las pantallas de MPMS
-//! 12.2.4, 13.2, 13.3, 17.9, 17.4, 2.2A, 23.1, 16.2, 18.2, 19.1, 14.3 y 14.5, que comparten la misma forma: un modo, unos datos y unas
+//! 12.2.4, 12.2.5, 13.2, 13.3, 17.9, 17.4, 2.2A, 23.1, 16.2, 18.2, 19.1, 14.3 y 14.5, que comparten la misma forma: un modo, unos datos y unas
 //! tablas de resultado. El cálculo está en `api_core`; aquí solo se leen los datos y se
 //! presentan los resultados redondeados como pide cada norma.
 
@@ -613,6 +613,7 @@ pub static SPECS: &[&Spec] = &[
     &crate::evap::SPEC,
     &crate::orifice::SPEC,
     &crate::gas::SPEC,
+    &crate::master::SPEC,
 ];
 
 #[cfg(test)]
@@ -673,6 +674,13 @@ pub const EXAMPLES: &[(Screen, &str, Lang, &str)] = &[
     (Screen::Gas, crate::gas::B9, Lang::Pt, "43,498"),
     (Screen::Gas, crate::gas::B10, Lang::Es, "5129,2"),
     (Screen::Gas, crate::gas::C1, Lang::Es, "1033,0"),
+    (Screen::Master, crate::master::EX1_MMF, Lang::Es, "1,00034"),
+    (Screen::Master, crate::master::EX1_RUNS, Lang::En, "31.258"),
+    (Screen::Master, crate::master::EX2_MMF, Lang::Pt, "1,00036"),
+    (Screen::Master, crate::master::EX2_RUNS, Lang::Es, "125,09"),
+    (Screen::Master, crate::master::EX3_MMF, Lang::Es, "0,999975"),
+    (Screen::Master, crate::master::EX3_RUNS, Lang::Es, "31,2479"),
+    (Screen::Master, crate::master::EX1_BPV, Lang::Es, "31,2583"),
 ];
 
 /// Arma un formulario buscando cada campo por lo que dice su rótulo en español, no por su
@@ -825,6 +833,11 @@ mod tests {
                 Screen::Gas,
                 "?modo=gas&u=usc&comp=C1%20100%201010%200.5539%200.0116&agua=mol&mol=100",
                 "MPMS 14.5 §7.1",
+            ),
+            (
+                Screen::Master,
+                "?modo=corridas&liq=producto&api=57.2&nkf=2100&mi=1.000364&mf=1.000297&tipo=bi&gcp=18.6&wtp=0.375&ep=30000000&idp=29.25&rbi=131283%2052.4%20100%2052.2%2090%0A131365%2052.6%20100%2052.4%2090%0A131278%2052.6%20100%2052.4%2090%0A131367%2052.6%20100%2052.4%2090%0A131286%2052.5%20100%2052.2%2090",
+                "MPMS 12.2.5 §12.1.4",
             ),
         ];
         let screens: std::collections::BTreeSet<&str> = cases.iter().map(|c| c.0.key()).collect();

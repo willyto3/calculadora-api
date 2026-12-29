@@ -12,6 +12,7 @@ mod gas;
 mod htg;
 mod i18n;
 mod marine;
+mod master;
 mod meter;
 mod modules;
 mod nearby;
@@ -71,6 +72,7 @@ const TRUCK_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill
 const EVAP_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/><path d="M4 11l8-3 8 3"/><path d="M8 5c0-1.5 1.5-1.5 1.5-3"/><path d="M12 5c0-1.5 1.5-1.5 1.5-3"/><path d="M16 5c0-1.5 1.5-1.5 1.5-3"/></svg>"#;
 const ORIFICE_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M3 18h18"/><path d="M12 6v3.5"/><path d="M12 14.5V18"/><path d="M4 12h13"/><path d="M14.5 9.5L17 12l-2.5 2.5"/></svg>"#;
 const GAS_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 3.5 5.5 5.5 5.5 10.5a5.5 5.5 0 0 1-11 0c0-2 .8-3.3 1.8-4.5.4 1.3 1 2 1.9 2.5C10 8.5 10.5 5.5 12 3z"/></svg>"#;
+const MASTER_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5"/><path d="M8 8l2-2"/><path d="M13 8h4a4 4 0 0 1 4 4v5H3"/><path d="M6 21l-3-4 3-3"/></svg>"#;
 const HOME_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>"#;
 const LINE_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4"/><path d="M17 12h4"/><circle cx="12" cy="12" r="5"/><path d="M12 12l2.5-2.5"/></svg>"#;
 /// Íconos del tema: pantalla (según el dispositivo), sol (claro) y luna (oscuro).
@@ -3453,6 +3455,7 @@ fn screen_icon(s: Screen) -> &'static str {
         Screen::Evap => EVAP_ICON,
         Screen::Orifice => ORIFICE_ICON,
         Screen::Gas => GAS_ICON,
+        Screen::Master => MASTER_ICON,
     }
 }
 
@@ -3477,6 +3480,7 @@ fn screen_name(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Evap => t.nav_evap,
         Screen::Orifice => t.nav_orifice,
         Screen::Gas => t.nav_gas,
+        Screen::Master => t.nav_master,
     }
 }
 
@@ -3499,6 +3503,7 @@ fn screen_norm(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Evap => "API MPMS 19.1",
         Screen::Orifice => "API MPMS 14.3",
         Screen::Gas => "API MPMS 14.5",
+        Screen::Master => "API MPMS 12.2.5",
     }
 }
 
@@ -3523,6 +3528,7 @@ fn screen_desc(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Evap => t.home_evap,
         Screen::Orifice => t.home_orifice,
         Screen::Gas => t.home_gas,
+        Screen::Master => t.home_master,
     }
 }
 
@@ -3973,7 +3979,7 @@ mod tests {
                 for s in [
                     Screen::Prover, Screen::Marine, Screen::Stats, Screen::Strapping,
                     Screen::Recon, Screen::Htg, Screen::Truck, Screen::Evap,
-                    Screen::Orifice, Screen::Gas,
+                    Screen::Orifice, Screen::Gas, Screen::Master,
                 ] {
                     ModuleScreen { mods, screen: s, lang }
                 }
@@ -3987,8 +3993,8 @@ mod tests {
             let mut dom = VirtualDom::new_with_props(All, AllProps { lang });
             dom.rebuild_in_place();
             let html = dioxus_ssr::render(&dom);
-            assert_eq!(html.matches(&format!(">{copy}<")).count(), 17, "{lang:?}");
-            assert_eq!(html.matches(&format!(">{clear}<")).count(), 17, "{lang:?}");
+            assert_eq!(html.matches(&format!(">{copy}<")).count(), 18, "{lang:?}");
+            assert_eq!(html.matches(&format!(">{clear}<")).count(), 18, "{lang:?}");
         }
     }
 

@@ -37,6 +37,7 @@ pub enum Norm {
     Mpms12_1_1,
     Mpms12_2,
     Mpms12_2_4,
+    Mpms12_2_5,
     Mpms13_2,
     Mpms13_3,
     Mpms14_3,
@@ -69,7 +70,7 @@ impl Rounding {
 }
 
 impl Norm {
-    pub const ALL: [Norm; 21] = [
+    pub const ALL: [Norm; 22] = [
         Norm::Mpms2_2A,
         Norm::D1298,
         Norm::D4052,
@@ -81,6 +82,7 @@ impl Norm {
         Norm::Mpms12_1_1,
         Norm::Mpms12_2,
         Norm::Mpms12_2_4,
+        Norm::Mpms12_2_5,
         Norm::Mpms13_2,
         Norm::Mpms13_3,
         Norm::Mpms14_3,
@@ -106,6 +108,7 @@ impl Norm {
             Norm::Mpms11_5 => "API MPMS 11.5 (2009)",
             Norm::Mpms12_1_1 => "API MPMS 12.1.1 (2019)",
             Norm::Mpms12_2 => "API MPMS 12.2 (2021)",
+            Norm::Mpms12_2_5 => "API MPMS 12.2.5 (2001, R2016)",
             Norm::Mpms17_4 => "API MPMS 17.4 (2016)",
             Norm::Mpms14_3 => "API MPMS 14.3.4 (2019)",
             Norm::Mpms14_5 => "API MPMS 14.5 (2009, R2020)",
@@ -138,6 +141,7 @@ impl Norm {
             | Norm::Mpms12_1_1
             | Norm::Mpms12_2
             | Norm::Mpms12_2_4
+            | Norm::Mpms12_2_5
             | Norm::Mpms13_2
             | Norm::Mpms13_3
             | Norm::Mpms14_3

@@ -4,7 +4,7 @@ Calculadora de medición de hidrocarburos líquidos de Black Dog Solutions: grav
 densidad a la base, factor de corrección de volumen (VCF), densidad en línea, conversiones,
 tanques, agua y etanol, medidor, probador, estadística de medición, medición marina, aforo de
 tanques, conciliación, masa por presión hidrostática,
-carga de crudo a camión, pérdidas por evaporación, placa de orificio y gas natural (diecisiete calculadoras en la web; en Android están activas Gravedad API y VCF). Para trabajar en el repo, empieza por la
+carga de crudo a camión, pérdidas por evaporación, placa de orificio, gas natural y probador con medidor maestro (dieciocho calculadoras en la web; en Android están activas Gravedad API y VCF). Para trabajar en el repo, empieza por la
 [guía del repo](./GUIA-DEL-REPO.md). Todo en Rust: un núcleo de cálculo sin interfaz (`api_core`) y una app
 en [Dioxus 0.7](https://dioxuslabs.com) que compila para **web (WASM)** y **Android**.
 
@@ -13,7 +13,7 @@ en [Dioxus 0.7](https://dioxuslabs.com) que compila para **web (WASM)** y **Andr
 Cada calculadora muestra su norma bajo el título: ASTM D1298-24 (API MPMS 9.1) para la lectura
 del hidrómetro, API MPMS 11.1-2004 para el paso a la base y el VCF, API MPMS 11.5 para masa y
 volumen, API MPMS 12.1.1 para tanques, API MPMS 11.4.1, 11.3.3 y 11.3.4 para agua y etanol,
-API MPMS 12.2 para el medidor, 12.2.4 para el probador, 13.2 y 13.3 para la estadística, 17.9
+API MPMS 12.2 para el medidor, 12.2.4 y 12.2.5 para el probador, 13.2 y 13.3 para la estadística, 17.9
 y 17.4 para la medición marina, 2.2A para el aforo de tanques, 23.1 para la
 conciliación, 16.2 para la masa por presión hidrostática, 18.2 para la carga a camión, 19.1 para las
 pérdidas por evaporación, 14.3 para la placa de orificio y 14.5 para el gas natural. En el inicio del teléfono la línea es general:
@@ -47,6 +47,7 @@ pérdidas por evaporación, 14.3 para la placa de orificio y 14.5 para el gas na
 | Pérdida anual por evaporación en tanques de techo fijo, en reposo y de trabajo | API MPMS 19.1 (2017, R2022) §4 |
 | Caudal de gas natural o de un líquido por una placa de orificio con tomas en las bridas, y su incertidumbre | API MPMS 14.3.4 (2019) §5.2 y §5.3, 14.3.3 (2013, R2021) §4 y §6 y 14.3.1 (2012, R2017) §12 |
 | Poder calorífico bruto, densidad relativa, compresibilidad y líquidos teóricos de un gas natural por su composición, seco o con agua | API MPMS 14.5 (2009, R2020) §7 y Anexos B y C |
+| Volumen base de un probador con un medidor maestro: factor del maestro, corridas del probador y volumen base | API MPMS 12.2.5 (2001, R2016) §9 y §12.1 |
 
 Grupos: crudo (tablas A), productos refinados (tablas B, subgrupo por densidad), lubricantes
 (tablas D). El núcleo también acepta α60 dado (aplicaciones especiales, tablas C), aunque la
@@ -132,6 +133,7 @@ calculadora-api/
 │   ├── src/mpms19_1.rs        # MPMS 19.1: pérdidas por evaporación en techo fijo
 │   ├── src/mpms14_3.rs        # MPMS 14.3: caudal por placa de orificio (AGA 3)
 │   ├── src/mpms14_5.rs        # MPMS 14.5: propiedades del gas natural (GPA 2172)
+│   ├── src/mpms12_2_5.rs      # MPMS 12.2.5: volumen base con medidor maestro
 │   ├── tests/                 # ejemplos publicados en cada norma (un archivo por norma)
 │   └── examples/cross_check.rs
 ├── app/                       # interfaz Dioxus (web y Android)
@@ -519,6 +521,8 @@ redondeado da lo que imprime la norma (§13 de 12.2.4, §5.5.5.4 y B.1 de 13.3, 
 **Placa de orificio** (`?pantalla=orificio`): API MPMS 14.3 (AGA 3), placa concéntrica con tomas en las bridas. `u` = `usc` (in, psia, in H₂O a 60 °F, °F, lb/ft³; da lb/h y ft³/h) o `si` (mm, kPa, °C, kg/m³; da kg/h y m³/h). Modo `caudal`: `fluido` = `gr` (gas con `gr`, `zs` y `zf`; opcionales `pb`, `tb` y `zb` para la base del contrato), `gas` o `liq` (con `rho` y, si se quiere el volumen a la base, `rhob`); `d`, `dt`, `mp` y `mt` (`304`, `316`, `monel` o `carbono`), `dp`, `p` absoluta, `toma` = `arriba` o `abajo`, `t`, `mu` y `k`. Modo `incertidumbre`: `ufl` = `gas` o `liq`, `beta`, `re`, `udp`, `up` y los ± `ed`, `edt`, `edp`, `erho`, `ep`, `ez`, `et` y `eg`. Las compresibilidades se escriben: MPMS 14.2 (AGA 8) no está en la app. Pruebas: los ejemplos de 14.3.4 §5.3.7, 14.3.3 Anexo C y 14.3.1 Tablas 6 y 7, en el núcleo y en la pantalla, y siete de los 72 casos de 14.3.4 §5.4; los 72 se comprobaron aparte, todos dentro de 16 ppm (la norma acepta 50). La Tabla 6 imprime 0,5728 porque redondea antes el ± del coeficiente de descarga; el resultado, ±0,57 %, es el mismo.
 
 **Gas natural** (`?pantalla=gas-natural`): API MPMS 14.5 (GPA 2172, 2009, R2020). `u` = `usc` (Btu/ft³ a 14,696 psia y 60 °F, psia) o `si` (MJ/m³ a 101,325 kPa y 15 °C, kPa). Modo `gas`: `comp`, un renglón por componente (`nombre % Hv G b relación`; el nombre y la relación gas/líquido son opcionales), `pb`, y `agua` = `seco`, `base`, `flujo` (`tf` y `pf`), `lb` (`lb`, en lb por millón de ft³) o `mol` (`mol`, en % mol). Modo `c6`: `comp` con los componentes pesados, que salen como uno solo. Modo `humedad`: `hv`, `paso` = `seco` o `humedo` (de dónde se parte), `pb`, `agua2` = `base` o `lb` (`lb2`). La app no trae las propiedades de GPA 2145: se escriben, y el botón «Copiar enlace» guarda la composición. La compresibilidad es la del método simple; el riguroso no está, porque pide la tabla completa de segundos coeficientes viriales. Pruebas: los ejemplos B.1 a B.10 y los cuatro del Anexo C dan el valor impreso; los de catorce componentes se comprobaron aparte, renglón por renglón, y en el repo van con los menores juntos en uno. Notas de la norma: en B.3 imprime 0,01744 para el agua, que da 0,017447; B.5 y B.6 usan el agua de la correlación sin la corrección de la base que pone la Tabla C.3; y en el segundo caso de B.10 la tabla repite 22,975 ft³/gal donde el cálculo da 22,456, como dice más abajo.
+
+**Medidor maestro** (`?pantalla=medidor-maestro`): API MPMS 12.2.5 (2001, R2016), en bbl, °F y psig. `liq` = `crudo` o `producto` (con `api` a 60 °F) o `agua`; `nkf`, factor K nominal. Modo `mmf`: `pat` = `interno` (`bpvm`, `gc`, `id`, `wt`, `e` y `rin`: Tmp, Pmp, pulsos, Tmm y Pmm por renglón), `externo` (`ga` y `gl` en vez de `gc`, y `rex`, con Td después de Pmp) o `tanque` (`gc` y `rta`: volumen, Tmp, pulsos, Tmm y Pmm); `met` = `factores` o `datos`. Modo `corridas`: `mi` y `mf`, `tipo` = `uni` (`runi`) o `bi` (`rbi`, ida y vuelta en renglones seguidos) con pulsos, Tmm, Pmm, Tp y Pp; `pared` = `simple` (`idp`, `wtp`, `ep`) o `doble`, y `gcp`. Modo `bpv`: `juegos`, volumen y caudal por renglón. Los coeficientes de dilatación van en 10⁻⁶ /°F. Revisa los rangos de 0,020 %, el número de corridas y de juegos y el cambio de caudal de 25 %. Pruebas: los cuatro ejemplos de §13, con los 135 cálculos de sus doce juegos comprobados aparte. Con los factores combinados que imprime la norma, la cadena da cada valor impreso. La app usa CTL y CPL de MPMS 11.1-2004 y los ejemplos son de 2001, con las tablas de 1980: por eso con crudo y gasolina un factor cambia a lo sumo en 0,000003 y un volumen en 0,0002 bbl; con agua da lo impreso.
 
 ### Publicación en GitHub Pages
 
