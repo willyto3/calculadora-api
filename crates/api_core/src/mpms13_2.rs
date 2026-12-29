@@ -10,7 +10,7 @@
 //!
 //! t(0,997; ν) es el cuantil de Student a dos colas al 99,7 % (cerca de 3σ).
 
-use crate::norm::{Cite, Cited, Norm};
+use crate::norm::{Cite, Cited, Norm, NormError, Reason};
 
 const N: Norm = Norm::Mpms13_2;
 
@@ -137,16 +137,23 @@ fn sd(v: &[f64]) -> f64 {
 }
 
 /// Método 1 (C.1.1): factores de prueba de cada MF, todos con las mismas n corridas.
-pub fn limits_from_trials(trials: &[Vec<f64>]) -> Option<Limits> {
-    let n = trials.first()?.len();
-    if trials.len() < 2 || n < 2 || trials.iter().any(|t| t.len() != n) {
-        return None;
+pub fn limits_from_trials(trials: &[Vec<f64>]) -> Result<Limits, NormError> {
+    let bad = |reason| Err(N.at("§C.1.1").error(reason));
+    let n = trials.first().map_or(0, Vec::len);
+    if trials.len() < 2 {
+        return bad(Reason::at_least(trials.len(), 2));
+    }
+    if n < 2 {
+        return bad(Reason::at_least(n, 2));
+    }
+    if let Some(t) = trials.iter().find(|t| t.len() != n) {
+        return bad(Reason::between(t.len(), n, n));
     }
     let mfs: Vec<f64> = trials.iter().map(|t| mean(t)).collect();
     let avg = mean(&mfs);
     let k = t_3sigma(mfs.len() - 1) / (n as f64).sqrt();
     let s = mean(&trials.iter().map(|t| sd(t)).collect::<Vec<_>>());
-    Some(Limits {
+    Ok(Limits {
         avg,
         k,
         upper: avg + k * s,
@@ -157,10 +164,19 @@ pub fn limits_from_trials(trials: &[Vec<f64>]) -> Option<Limits> {
 }
 
 /// Método 2 (C.1.2): MF y rango de sus corridas en %, con n corridas por MF.
-pub fn limits_from_range(mfs: &[f64], range_percent: &[f64], n: usize) -> Option<Limits> {
-    let d = d2(n)?;
-    if mfs.len() < 2 || mfs.len() != range_percent.len() {
-        return None;
+pub fn limits_from_range(
+    mfs: &[f64],
+    range_percent: &[f64],
+    n: usize,
+) -> Result<Limits, NormError> {
+    let bad = |reason| N.at("§C.1.2").error(reason);
+    let d = d2(n).ok_or_else(|| bad(Reason::between(n, 2, 10)))?;
+    if mfs.len() < 2 {
+        return Err(bad(Reason::at_least(mfs.len(), 2)));
+    }
+    if mfs.len() != range_percent.len() {
+        let got = range_percent.len();
+        return Err(bad(Reason::between(got, mfs.len(), mfs.len())));
     }
     let avg = mean(mfs);
     let k = t_3sigma(mfs.len() - 1) / (n as f64).sqrt();
@@ -170,7 +186,7 @@ pub fn limits_from_range(mfs: &[f64], range_percent: &[f64], n: usize) -> Option
             .map(|(m, r)| r * m / 100.0 / d)
             .collect::<Vec<_>>(),
     );
-    Some(Limits {
+    Ok(Limits {
         avg,
         k,
         upper: avg + k * s,
@@ -181,9 +197,9 @@ pub fn limits_from_range(mfs: &[f64], range_percent: &[f64], n: usize) -> Option
 }
 
 /// Método 3 (C.1.3, gráfico XmR) con los MF en orden.
-pub fn limits_xmr(mfs: &[f64]) -> Option<Limits> {
+pub fn limits_xmr(mfs: &[f64]) -> Result<Limits, NormError> {
     if mfs.len() < 2 {
-        return None;
+        return Err(N.at("§C.1.3").error(Reason::at_least(mfs.len(), 2)));
     }
     let avg = mean(mfs);
     let mr = mean(
@@ -191,7 +207,7 @@ pub fn limits_xmr(mfs: &[f64]) -> Option<Limits> {
             .map(|w| (w[1] - w[0]).abs())
             .collect::<Vec<_>>(),
     );
-    Some(Limits {
+    Ok(Limits {
         avg,
         k: 2.660,
         upper: avg + 2.660 * mr,

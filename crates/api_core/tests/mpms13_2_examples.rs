@@ -24,8 +24,8 @@ fn xmr_and_range_by_hand() {
     let s = 0.0001;
     assert!((r.upper - r.avg - r.k * s).abs() < 1e-12);
     assert_eq!(d2(5), Some(2.326));
-    assert!(limits_from_range(&[1.0], &[0.02], 5).is_none());
-    assert!(limits_from_trials(&[vec![1.0, 1.0], vec![1.0]]).is_none());
+    assert!(limits_from_range(&[1.0], &[0.02], 5).is_err());
+    assert!(limits_from_trials(&[vec![1.0, 1.0], vec![1.0]]).is_err());
 }
 
 /// Con dos MF (ν = 1) la t al 99,7 % es tan(0,4985·π) = 212,205; antes la búsqueda se paraba
@@ -67,6 +67,6 @@ fn range_limits_at_the_edges() {
     let l = limits_from_range(&[1.0000, 1.0010, 1.0005], &[0.03, 0.03, 0.03], 5).unwrap();
     assert!((l.k - t2 / 5f64.sqrt()).abs() < 1e-6);
     // Con n = 2 corridas por prueba también sale (d2 de 2), y con n = 1 no.
-    assert!(limits_from_range(&[1.0, 1.001], &[0.02, 0.02], 2).is_some());
-    assert!(limits_from_range(&[1.0, 1.001], &[0.02, 0.02], 1).is_none());
+    assert!(limits_from_range(&[1.0, 1.001], &[0.02, 0.02], 2).is_ok());
+    assert!(limits_from_range(&[1.0, 1.001], &[0.02, 0.02], 1).is_err());
 }

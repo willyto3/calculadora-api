@@ -25,10 +25,10 @@ fn loss_gain_by_hand() {
         -10.0 / 5.9,
     );
     let none = Period { receipts: 0.0, ..p };
-    assert_eq!(loss_gain(none, Basis::Receipts), None);
-    assert!(loss_gain(none, Basis::Deliveries).is_some());
+    assert!(loss_gain(none, Basis::Receipts).is_err());
+    assert!(loss_gain(none, Basis::Deliveries).is_ok());
     let bad = Period { closing: -1.0, ..p };
-    assert_eq!(loss_gain(bad, Basis::Receipts), None);
+    assert!(loss_gain(bad, Basis::Receipts).is_err());
 }
 
 /// Tablas 1 y 2: recibos en miles de barriles y L/G en barriles.
@@ -47,8 +47,8 @@ fn tables_1_and_2() {
     assert_eq!(col(|c| c.moving), [0.100, 0.114, 0.112, 0.112]);
     assert_eq!(x[3].throughput, 430_000.0);
     assert_eq!(x[3].loss_gain, 480.0);
-    assert_eq!(cumulative(&[]), None);
-    assert_eq!(cumulative(&[(0.0, 1.0)]), None);
+    assert!(cumulative(&[]).is_err());
+    assert!(cumulative(&[(0.0, 1.0)]).is_err());
 }
 
 /// Tabla A.1: media 0,12 y desviación 0,023, con n en el denominador.
@@ -58,7 +58,7 @@ fn table_a1() {
     assert_eq!(r(x.mean, 0.01), 0.12);
     assert_eq!(r(x.sigma, 1e-3), 0.023);
     close(x.upper - x.lower, 6.0 * x.sigma);
-    assert_eq!(control_limits(&[0.1]), None);
+    assert!(control_limits(&[0.1]).is_err());
 }
 
 /// Tabla A.2: el límite inferior 0,99972 sale con la desviación ya redondeada, como la norma.
@@ -70,8 +70,8 @@ fn table_a2() {
     assert_eq!(x.sigma, 0.00038);
     assert_eq!(r(x.upper, 1e-4), 1.0020);
     assert_eq!(r(x.lower, 1e-5), 0.99972);
-    assert_eq!(moving_range_limits(&[1.0]), None);
-    assert_eq!(moving_range_limits(&[1.0, 0.0]), None);
+    assert!(moving_range_limits(&[1.0]).is_err());
+    assert!(moving_range_limits(&[1.0, 0.0]).is_err());
 }
 
 /// Tabla A.3: correlación 0,77 entre la cantidad mensual y el L/G.
@@ -108,9 +108,9 @@ fn annex_a2_line() {
     assert_eq!(r(x.mean_y - r(x.slope, 0.1) * x.mean_x, 0.1), 51.9);
     assert_eq!(r(x.intercept, 0.1), 52.0);
     close(x.at(7.0), x.intercept + 7.0 * x.slope);
-    assert_eq!(least_squares(&[(1.0, 2.0), (1.0, 3.0)]), None);
+    assert!(least_squares(&[(1.0, 2.0), (1.0, 3.0)]).is_err());
     // Iguales aunque la media tenga error de representación.
-    assert_eq!(least_squares(&[(0.1, 1.0), (0.1, 2.0), (0.1, 4.0)]), None);
+    assert!(least_squares(&[(0.1, 1.0), (0.1, 2.0), (0.1, 4.0)]).is_err());
     let level = least_squares(&[(1.0, 0.1), (2.0, 0.1), (4.0, 0.1)]).unwrap();
     assert_eq!((level.slope, level.correlation), (0.0, None));
     // Una recta horizontal no tiene correlación que calcular.
@@ -184,4 +184,38 @@ fn frozen_second_implementation() {
     .unwrap();
     assert!((x[2].sum - -0.16138942).abs() < 1e-8);
     assert!((x[2].moving - -0.05595268).abs() < 1e-8);
+}
+
+/// Con factores casi iguales el rango promedio redondeado a 0,00001 da cero: los límites quedaban
+/// en 1,00010 y el cuarto factor salía «fuera».
+#[test]
+fn tiny_ranges_do_not_collapse_the_limits() {
+    let mf = [1.0001, 1.0001, 1.0001, 1.00011];
+    let x = moving_range_limits(&mf).unwrap();
+    assert!(x.range.unwrap() > 0.0);
+    assert!((x.upper - 1.0001114).abs() < 1e-7, "{}", x.upper);
+    assert!(x.signals(&mf).is_empty());
+    // Todos iguales: el rango sí es cero.
+    let x = moving_range_limits(&[1.0001; 4]).unwrap();
+    assert_eq!((x.range, x.upper), (Some(0.0), 1.0001));
+    // Con el ejemplo de la norma no cambia nada, y el rango sin redondear es 0,000425.
+    let (m, ra, s) = moving_range_unrounded(&[1.0005, 1.0011, 1.0009, 1.0006, 1.0012]).unwrap();
+    close(m, 1.00086);
+    close(ra, 0.000425);
+    close(s, 0.000425 / 1.128);
+}
+
+/// A.1.2.1: los rangos son para menos de 24 factores; con 24 o más, A.1 y A.2.
+#[test]
+fn meter_factors_switch_at_24() {
+    let mf: Vec<f64> = (0..24).map(|i| 1.0005 + f64::from(i % 4) * 2e-4).collect();
+    let few = meter_factor_limits(&mf[..23]).unwrap();
+    assert_eq!(Ok(few), moving_range_limits(&mf[..23]));
+    let many = meter_factor_limits(&mf).unwrap();
+    assert_eq!(Ok(many), control_limits(&mf));
+    assert_eq!(many.range, None);
+    // Media 1,0008; desviación de 0, 2, 4 y 6 diezmilésimas con n en el denominador.
+    close(many.mean, 1.0008);
+    close(many.sigma, 5f64.sqrt() * 1e-4);
+    assert!(meter_factor_limits(&[0.0; 24]).is_err());
 }

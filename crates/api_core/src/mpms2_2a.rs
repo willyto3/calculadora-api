@@ -16,7 +16,7 @@
 //! Redondeo: cada corrección va a 0,0001 ft y cada volumen por pulgada a 0,0001 bbl, y con
 //! esos valores se suma, como en el Anexo B.
 
-use crate::norm::{Cite, Cited, Norm};
+use crate::norm::{Cite, Cited, Norm, NormError, Reason};
 use std::f64::consts::PI;
 
 const N: Norm = Norm::Mpms2_2A;
@@ -75,9 +75,9 @@ impl Cited for Recalibration {
 ///
 /// La Tabla A.1 habla del corrimiento sin decir qué hacer si es negativo: se usa su valor
 /// absoluto (supuesto). Como en la Tabla A.2, entra redondeado a 0,001 %.
-pub fn recalibration(vl1: f64, vh1: f64, vl2: f64, vh2: f64) -> Option<Recalibration> {
+pub fn recalibration(vl1: f64, vh1: f64, vl2: f64, vh2: f64) -> Result<Recalibration, NormError> {
     if ![vl1, vh1, vl2, vh2].iter().all(|x| nonneg(*x)) || vh1 <= vl1 || vh2 <= vl2 {
-        return None;
+        return Err(N.at("§A.2.5").error(Reason::Invalid));
     }
     let (previous, new) = (vh1 - vl1, vh2 - vl2);
     let shift = (new - previous) / previous * 100.0;
@@ -91,7 +91,7 @@ pub fn recalibration(vl1: f64, vh1: f64, vl2: f64, vh2: f64) -> Option<Recalibra
     } else {
         N.round(raw_years, 1.0).clamp(5.0, 25.0) as u32
     };
-    Some(Recalibration {
+    Ok(Recalibration {
         previous,
         new,
         shift,
@@ -132,14 +132,14 @@ pub fn tape_correction(
     master: f64,
     per_100: f64,
     t_cal: f64,
-) -> Option<TapeCorrection> {
+) -> Result<TapeCorrection, NormError> {
     if !pos(working) || !pos(master) || !pos(per_100) || !t_cal.is_finite() {
-        return None;
+        return Err(N.at("§19.3").error(Reason::Invalid));
     }
     let master_certified = master * per_100 / 100.0;
     let factor = 1.0 + (60.0 - t_cal) * TAPE_EXPANSION_F;
     let master_60 = master_certified * factor;
-    Some(TapeCorrection {
+    Ok(TapeCorrection {
         master_certified,
         factor,
         master_60,
@@ -159,27 +159,28 @@ pub enum TapeRise {
 }
 
 /// Deducción por el salto de la cinta, ft, con el diámetro nominal en in (Ec. 3 y 5).
-pub fn tape_rise(rise: TapeRise, diameter_in: f64) -> Option<f64> {
+pub fn tape_rise(rise: TapeRise, diameter_in: f64) -> Result<f64, NormError> {
+    let invalid = N.at("§19.5").error(Reason::Invalid);
     if !pos(diameter_in) {
-        return None;
+        return Err(invalid);
     }
     let d = diameter_in;
     let inches = match rise {
         TapeRise::None => 0.0,
         TapeRise::ButtStrap { count, rise, width } => {
             if !nonneg(count) || !nonneg(rise) || !nonneg(width) {
-                return None;
+                return Err(invalid);
             }
             2.0 * count * rise * width / d + 8.0 * count * rise / 3.0 * (rise / d).sqrt()
         }
         TapeRise::LapJoint { count, rise } => {
             if !nonneg(count) || !nonneg(rise) {
-                return None;
+                return Err(invalid);
             }
             4.0 * count * rise / 3.0 * (rise / (2.0 * d)).sqrt()
         }
     };
-    Some(inches / 12.0)
+    Ok(inches / 12.0)
 }
 
 /// Estiramiento de la circunferencia por la columna de líquido, ft (Ec. 6): `g` densidad
@@ -228,30 +229,31 @@ impl Cited for Corrected {
 }
 
 /// Lleva una circunferencia medida por fuera a la interior sin carga (Tabla B.2) y, si se da el
-/// líquido de servicio, a la del anillo lleno (B.1.6). `None` si un dato no sirve o si las
+/// líquido de servicio, a la del anillo lleno (B.1.6). Error si un dato no sirve o si las
 /// correcciones pasan de la medida.
-pub fn correct_circumference(x: &Strapped) -> Option<Corrected> {
-    if !pos(x.measured) || !x.tape.is_finite() || !pos(x.thickness) {
-        return None;
-    }
+pub fn correct_circumference(x: &Strapped) -> Result<Corrected, NormError> {
+    let invalid = |section| N.at(section).error(Reason::Invalid);
     let taped = x.measured - x.tape;
-    if !pos(taped) {
-        return None;
+    if !pos(x.measured) || !x.tape.is_finite() || !pos(taped) {
+        return Err(invalid("§19.3"));
+    }
+    if !pos(x.thickness) {
+        return Err(invalid("§19.4"));
     }
     let rise = match (x.rise, x.diameter) {
         (TapeRise::None, _) => 0.0,
         (r, Some(d)) => round4(tape_rise(r, d)?),
-        (_, None) => return None,
+        (_, None) => return Err(N.at("§19.5").error(Reason::Missing)),
     };
     let head = match x.liquid {
         None => 0.0,
         Some((g, h)) if nonneg(g) && nonneg(h) => round4(head_stretch(g, h, taped, x.thickness)),
-        _ => return None,
+        _ => return Err(invalid("§19.6")),
     };
     let plate = round4(PI * x.thickness / 6.0);
     let internal = taped - rise - head - plate;
     if !pos(internal) {
-        return None;
+        return Err(invalid("§19.3 a §19.6"));
     }
     let full = match x.service {
         None => None,
@@ -259,9 +261,9 @@ pub fn correct_circumference(x: &Strapped) -> Option<Corrected> {
             let s = round4(head_stretch(g, h, internal, x.thickness));
             Some((s, internal + s))
         }
-        _ => return None,
+        _ => return Err(invalid("§19.6")),
     };
-    Some(Corrected {
+    Ok(Corrected {
         taped,
         rise,
         head,
@@ -319,15 +321,18 @@ impl Cited for Shell {
 /// Volumen por pulgada de cada anillo, de abajo hacia arriba, con la densidad relativa del
 /// líquido que se guardará. El diámetro medio sale del promedio de las circunferencias, como en
 /// B.1.8.
-pub fn shell(rings: &[Ring], g: f64) -> Option<Shell> {
-    if rings.is_empty() || !nonneg(g) {
-        return None;
+pub fn shell(rings: &[Ring], g: f64) -> Result<Shell, NormError> {
+    if rings.is_empty() {
+        return Err(N.at("§B.1.7").error(Reason::at_least(0, 1)));
+    }
+    if !nonneg(g) {
+        return Err(N.at("§19.6").error(Reason::Invalid));
     }
     if !rings
         .iter()
         .all(|r| pos(r.circumference) && pos(r.thickness) && pos(r.height))
     {
-        return None;
+        return Err(N.at("§B.1.7").error(Reason::Invalid));
     }
     let mean = rings.iter().map(|r| r.circumference).sum::<f64>() / rings.len() as f64;
     let diameter = mean / PI;
@@ -353,7 +358,7 @@ pub fn shell(rings: &[Ring], g: f64) -> Option<Shell> {
         });
         below += growth;
     }
-    Some(Shell {
+    Ok(Shell {
         diameter,
         volume: out.iter().map(|r| r.volume).sum(),
         rings: out,
@@ -405,13 +410,13 @@ pub fn shell_correction(
     liquid: f64,
     ambient: Option<f64>,
     table_liquid: Option<f64>,
-) -> Option<ShellTemperature> {
+) -> Result<ShellTemperature, NormError> {
     let finite = [Some(liquid), ambient, table_liquid]
         .iter()
         .flatten()
         .all(|x| x.is_finite() && *x > -459.67);
     if !nonneg(volume) || !finite {
-        return None;
+        return Err(N.at("§19.7 y Anexo D").error(Reason::Invalid));
     }
     let ts = shell_temperature(liquid, ambient);
     let factor = shell_factor(ts);
@@ -420,7 +425,7 @@ pub fn shell_correction(
         (s, shell_factor(s))
     });
     let volume_60 = volume / table.map_or(1.0, |(_, k)| k);
-    Some(ShellTemperature {
+    Ok(ShellTemperature {
         ts,
         factor,
         table,
@@ -431,12 +436,12 @@ pub fn shell_correction(
 
 /// Corrección de volumen por inclinación, % (Ec. 10), con la inclinación en ft por cada 100 ft de
 /// altura. La norma deja despreciarla por debajo de 1 en 70.
-pub fn tilt_percent(per_100: f64) -> Option<f64> {
+pub fn tilt_percent(per_100: f64) -> Result<f64, NormError> {
     if !nonneg(per_100) {
-        return None;
+        return Err(N.at("§19.8").error(Reason::Invalid));
     }
     let m = per_100 / 100.0;
-    Some(100.0 * ((1.0 + m * m).sqrt() - 1.0))
+    Ok(100.0 * ((1.0 + m * m).sqrt() - 1.0))
 }
 
 /// ¿La inclinación llega a 1 en 70, desde donde §19.8 pide corregir la tabla?

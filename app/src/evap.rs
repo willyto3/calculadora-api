@@ -6,11 +6,12 @@ use crate::form::Screen;
 use crate::i18n::{Lang, n};
 use crate::modules::{
     Block, Field, ModForm, Problem, Spec, T3, block, figures_row, fx, localize_cite, need,
-    need_nonneg, need_pos, num, opt_pos, pick, row, step,
+    need_nonneg, need_pos, norm_problem, num, opt_pos, pick, row, step,
 };
 use crate::steps::Step;
 use api_core::mpms11_5::round_half_up as r;
 use api_core::mpms19_1 as c;
+use api_core::norm::Reason;
 
 const VERTICAL: &[&str] = &["vertical"];
 const HORIZONTAL: &[&str] = &["horizontal"];
@@ -90,9 +91,9 @@ static FIELDS: [Field; 36] = [
             (
                 "no",
                 [
-                    "Sin aislar, o solo la pared",
-                    "Not insulated, or shell only",
-                    "Sem isolar, ou só o costado",
+                    "Sin aislar, o solo la pared (aprox.)",
+                    "Not insulated, or shell only (approx.)",
+                    "Sem isolar, ou só o costado (aprox.)",
                 ],
             ),
             (
@@ -143,6 +144,7 @@ static FIELDS: [Field; 36] = [
         ],
         &[],
     )
+    .qty()
     .when("aislado", OPEN),
     Field::num(
         "abs",
@@ -374,9 +376,9 @@ static FIELDS: [Field; 36] = [
     Field::opt(
         "pbn",
         [
-            "Venteo, vacío (psig, opcional)",
-            "Vent vacuum (psig, optional)",
-            "Respiro, vácuo (psig, opcional)",
+            "Venteo, vacío o mínima (psig, opcional)",
+            "Vent vacuum or minimum (psig, optional)",
+            "Respiro, vácuo ou mínima (psig, opcional)",
         ],
         &[],
     ).signed().when("junta", &["sold"]),
@@ -390,9 +392,9 @@ static FIELDS: [Field; 36] = [
         &[],
     )
     .hint([
-        "Vacíos, valen +0,03 y −0,03 psig y 14,7 psia. En un sitio alto escribe la presión del sitio.",
-        "Left blank, they are +0.03 and −0.03 psig and 14.7 psia. At a high site, type the site pressure.",
-        "Vazios, valem +0,03 e −0,03 psig e 14,7 psia. Num local alto, digite a pressão do local.",
+        "Vacíos, valen +0,03 y −0,03 psig y 14,7 psia. El mínimo sin signo cuenta como vacío; con + («+0,1») es una presión (§4.2.5). En un sitio alto escribe la presión del sitio.",
+        "Left blank, they are +0.03 and −0.03 psig and 14.7 psia. A minimum with no sign counts as vacuum; with + (“+0.1”) it is a pressure (§4.2.5). At a high site, type the site pressure.",
+        "Vazios, valem +0,03 e −0,03 psig e 14,7 psia. A mínima sem sinal conta como vácuo; com + («+0,1») é uma pressão (§4.2.5). Num local alto, digite a pressão do local.",
     ]),
     Field::opt(
         "wl",
@@ -410,10 +412,6 @@ static FIELDS: [Field; 36] = [
         "Para ver a perda também em barris. É a do vapor condensado, não a do produto do tanque.",
     ]),
 ];
-
-fn bad(lang: Lang, t: T3) -> Problem {
-    Problem::Bad(pick(lang, &t).to_string())
-}
 
 fn climate(f: &ModForm) -> Result<c::Climate, Problem> {
     Ok(match f.get("aislado") {
@@ -437,26 +435,21 @@ fn climate(f: &ModForm) -> Result<c::Climate, Problem> {
 }
 
 fn temperatures(f: &ModForm, lang: Lang) -> Result<c::Temperatures, Problem> {
-    c::temperatures(&climate(f)?).ok_or_else(|| {
-        if f.get("aislado") == "no" {
-            bad(
-                lang,
-                [
-                    "Revisa el ambiente: la máxima no puede ser menor que la mínima, y la absortancia va de 0 a 1.",
-                    "Check the ambient data: the maximum cannot be below the minimum, and absorptance goes from 0 to 1.",
-                    "Confira o ambiente: a máxima não pode ser menor que a mínima, e a absortância vai de 0 a 1.",
-                ],
-            )
+    c::temperatures(&climate(f)?).map_err(|e| {
+        let text: T3 = if f.get("aislado") == "no" {
+            [
+                "Revisa el ambiente: la máxima no puede ser menor que la mínima, y la absortancia va de 0 a 1.",
+                "Check the ambient data: the maximum cannot be below the minimum, and absorptance goes from 0 to 1.",
+                "Confira o ambiente: a máxima não pode ser menor que a mínima, e a absortância vai de 0 a 1.",
+            ]
         } else {
-            bad(
-                lang,
-                [
-                    "La temperatura del líquido debe quedar entre la mínima y la máxima del ciclo.",
-                    "The liquid temperature must lie between the cycle minimum and maximum.",
-                    "A temperatura do líquido deve ficar entre a mínima e a máxima do ciclo.",
-                ],
-            )
-        }
+            [
+                "La temperatura del líquido debe quedar entre la mínima y la máxima del ciclo.",
+                "The liquid temperature must lie between the cycle minimum and maximum.",
+                "A temperatura do líquido deve ficar entre a mínima e a máxima do ciclo.",
+            ]
+        };
+        norm_problem(lang, &e, pick(lang, &text))
     })
 }
 
@@ -525,12 +518,21 @@ fn input(f: &ModForm) -> Result<c::Input, Problem> {
         },
         vents: c::Vents {
             max: vent_max,
-            // El vacío vale igual con signo o sin él.
-            min: -vent("pbn")?.unwrap_or(c::DEFAULT_VENT).abs(),
+            min: vent_min(f, vent("pbn")?),
             atmosphere: opt_pos(f, "pa")?.unwrap_or(c::DEFAULT_ATMOSPHERE),
             leaky,
         },
     })
+}
+
+/// Ajuste mínimo del venteo. Es casi siempre un vacío, así que un número sin signo cuenta como tal;
+/// con un «+» escrito es una presión mínima, que la norma también admite (§4.2.5, PBN).
+fn vent_min(f: &ModForm, x: Option<f64>) -> f64 {
+    match x {
+        None => -c::DEFAULT_VENT,
+        Some(x) if x > 0.0 && !f.get("pbn").trim().starts_with('+') => -x,
+        Some(x) => x,
+    }
 }
 
 /// La pérdida, o `None` si solo falta la presión de vapor: entonces se muestran las temperaturas
@@ -542,16 +544,20 @@ fn loss(f: &ModForm, lang: Lang) -> Result<Option<c::Loss>, Problem> {
         x => x?,
     };
     let deg = |v: f64| fx(lang, c::r_to_f(v), 1);
-    c::loss(&x).map(Some).map_err(|e| match e {
-        c::Problem::Tank => bad(
+    c::loss(&x).map(Some).map_err(|e| match e.reason {
+        Reason::Dimensions => norm_problem(
             lang,
-            [
-                "Revisa las medidas: el nivel promedio va entre el mínimo y el máximo, ninguno pasa de la pared, y un domo no pasa de medio diámetro.",
-                "Check the dimensions: the average level lies between the minimum and the maximum, none exceeds the shell, and a dome does not exceed half the diameter.",
-                "Confira as medidas: o nível médio fica entre o mínimo e o máximo, nenhum passa do costado, e um domo não passa de meio diâmetro.",
-            ],
+            &e,
+            pick(
+                lang,
+                &[
+                    "Revisa las medidas: el nivel promedio va entre el mínimo y el máximo, ninguno pasa de la pared, y un domo no pasa de medio diámetro.",
+                    "Check the dimensions: the average level lies between the minimum and the maximum, none exceeds the shell, and a dome does not exceed half the diameter.",
+                    "Confira as medidas: o nível médio fica entre o mínimo e o máximo, nenhum passa do costado, e um domo não passa de meio diâmetro.",
+                ],
+            ),
         ),
-        c::Problem::NeedsExtremes => Problem::Bad(match lang {
+        Reason::NeedsExtremes => norm_problem(lang, &e, &match lang {
             Lang::Es => format!(
                 "Con estos datos hacen falta también las presiones de vapor a la máxima ({} °F) y a la mínima ({} °F) de la superficie.",
                 deg(t.surface_max),
@@ -568,21 +574,36 @@ fn loss(f: &ModForm, lang: Lang) -> Result<Option<c::Loss>, Problem> {
                 deg(t.surface_min)
             ),
         }),
-        c::Problem::Boiling => bad(
+        Reason::Boiling => {
+            let at = deg(t.surface);
+            let mut m = match lang {
+                Lang::Es => format!("A la temperatura de la superficie ({at} °F) la presión de vapor llega a la atmosférica: el producto hierve y esta norma no vale (§1)."),
+                Lang::En => format!("At the surface temperature ({at} °F) the vapor pressure reaches atmospheric: the product boils and this standard does not apply (§1)."),
+                Lang::Pt => format!("À temperatura da superfície ({at} °F) a pressão de vapor chega à atmosférica: o produto ferve e esta norma não vale (§1)."),
+            };
+            if f.get("aislado") == "no" {
+                m += pick(
+                    lang,
+                    &[
+                        " Si esa temperatura no puede ser, revisa el ambiente y la insolación.",
+                        " If that temperature cannot be right, check the ambient data and the insolation.",
+                        " Se essa temperatura não pode ser, confira o ambiente e a insolação.",
+                    ],
+                );
+            }
+            norm_problem(lang, &e, &m)
+        }
+        _ => norm_problem(
             lang,
-            [
-                "La presión de vapor llega a la atmosférica: el producto hierve y esta norma no vale (§1).",
-                "The vapor pressure reaches atmospheric: the product boils and this standard does not apply (§1).",
-                "A pressão de vapor chega à atmosférica: o produto ferve e esta norma não vale (§1).",
-            ],
-        ),
-        _ => bad(
-            lang,
-            [
-                "Revisa las presiones: la de vapor promedio va entre la mínima y la máxima, y el vacío del venteo no pasa de la atmosférica.",
-                "Check the pressures: the average vapor pressure lies between the minimum and maximum, and the vent vacuum does not exceed atmospheric.",
-                "Confira as pressões: a de vapor média fica entre a mínima e a máxima, e o vácuo do respiro não passa da atmosférica.",
-            ],
+            &e,
+            pick(
+                lang,
+                &[
+                    "Revisa las presiones: la de vapor promedio va entre la mínima y la máxima, y el mínimo del venteo queda bajo su máximo y sin llegar al vacío total.",
+                    "Check the pressures: the average vapor pressure lies between the minimum and maximum, and the vent minimum stays below its maximum and short of full vacuum.",
+                    "Confira as pressões: a de vapor média fica entre a mínima e a máxima, e a mínima do respiro fica abaixo da máxima e sem chegar ao vácuo total.",
+                ],
+            ),
         ),
     })
 }
@@ -1230,5 +1251,45 @@ mod tests {
             err(&EX5.replace("pv=ab&a=12.101&b=8907", "pv=valor&pva=14")),
             Problem::Bad(_)
         ));
+    }
+
+    /// §4.2.5: PBN es negativo si es de vacío, así que puede ser una presión. Con «+» se respeta;
+    /// sin signo sigue contando como vacío.
+    #[test]
+    fn positive_vent_minimum() {
+        let q = "?dv=100&hs=40&hlx=39&hln=1&tmax=85&tmin=65&sol=1500&abs=0.25&prod=refinado&mv=66&pv=ab&a=11.724&b=5237.3&q=1000000&pbx=0.5";
+        let standing = "En reposo (respiración del tanque) (lb/año)";
+        let vacuum = run(&format!("{q}&pbn=-0.1"), Lang::Es);
+        assert_eq!(get(&vacuum, KE[0]), "0,1477");
+        assert_eq!(get(&vacuum, standing), "81182");
+        assert_eq!(vacuum, run(&format!("{q}&pbn=0.1"), Lang::Es));
+        let q = format!("{q}&pbn=%2B0.1");
+        let pressure = run(&q, Lang::Es);
+        assert_eq!(get(&pressure, KE[0]), "0,1744");
+        assert_eq!(get(&pressure, standing), "95851");
+        assert_eq!(get(&pressure, "Pérdida total (lb/año)"), "546520");
+        // El signo sobrevive al enlace, y el paso muestra el ajuste que se usó.
+        let (f, _) = SPEC.parse_query(&q);
+        assert_eq!(SPEC.parse_query(&SPEC.to_query(&f)).0, f);
+        assert!(
+            steps(&f, Lang::Es)
+                .unwrap()
+                .iter()
+                .any(|x| x.what == KE[0] && x.data.contains("0,5 / 0,1 psig"))
+        );
+        // No puede llegar al ajuste máximo.
+        let (f, _) = SPEC.parse_query(&q.replace("pbn=%2B0.1", "pbn=%2B0.5"));
+        assert!(matches!(compute(&f, Lang::Es), Err(Problem::Bad(m)) if m.contains("venteo")));
+    }
+
+    /// Una insolación mal escrita: el mensaje da la temperatura y manda a revisarla; con separador
+    /// de miles, el campo dice cómo se leyó.
+    #[test]
+    fn wrong_insolation_is_named() {
+        let (f, _) = SPEC.parse_query(&EX5.replace("sol=1458", "sol=1458000"));
+        assert!(matches!(compute(&f, Lang::Es), Err(Problem::Bad(m)) if m.contains("insolación")));
+        let sol = SPEC.fields.iter().find(|x| x.key == "sol").unwrap();
+        let (f, _) = SPEC.parse_query("?sol=1.458");
+        assert!(sol.qty_hint(Lang::Es, &f).is_some());
     }
 }

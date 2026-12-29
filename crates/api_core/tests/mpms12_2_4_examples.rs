@@ -1,4 +1,4 @@
-//! Ejemplos 1 y 2 de API MPMS 12.2.4 (1997, R2022), §13.
+//! Ejemplos 1, 2 y 4 de API MPMS 12.2.4 (1997, R2022), §13.
 
 use api_core::mpms11_5::round_half_up as r;
 use api_core::mpms12_2_4::*;
@@ -166,4 +166,80 @@ fn example_2_bidirectional() {
     assert_eq!(r(range_percent(&trips).unwrap(), 0.001), 0.009);
     assert_eq!(bpv(&trips).unwrap(), 42389.1924);
     assert_eq!(r(bpv(&trips).unwrap() / 9702.0, 1e-5), 4.36912);
+}
+
+/// Ejemplo 4 (§13.4): tanque abierto de acero al carbono con dos medidas de 500 gal de distinto
+/// acero (cada una con su Gcm). Dos corridas para el BPV y una más tras ajustar las escalas.
+#[test]
+fn example_4_open_tank() {
+    let tank = |tp: f64, fills: [(f64, f64, f64, f64, f64); 2]| {
+        pass(&PassInput {
+            fills: fills
+                .iter()
+                .map(|&(bmv, sr, ttm, ctdw, gcm)| Fill {
+                    bmv,
+                    sr,
+                    ttm,
+                    gcm,
+                    ctdw,
+                })
+                .collect(),
+            tp,
+            pp: 0.0,
+            gc: 0.0000186,
+            id: 0.0,
+            e: 1.0,
+            wt: 1.0,
+            tb: 60.0,
+            f: F_USC,
+            double_wall: true,
+        })
+    };
+    let (a, b) = ((116202.20, 0.0000186), (115502.50, 0.0000265));
+    let runs = [
+        tank(
+            70.2,
+            [
+                (a.0, -300.0, 70.4, 0.999976, a.1),
+                (b.0, -280.0, 70.6, 0.999951, b.1),
+            ],
+        ),
+        tank(
+            72.5,
+            [
+                (a.0, -300.0, 72.6, 0.999987, a.1),
+                (b.0, -490.0, 72.8, 0.999961, b.1),
+            ],
+        ),
+        tank(
+            73.6,
+            [
+                (a.0, -300.0, 73.8, 0.999973, a.1),
+                (b.0, -345.0, 74.0, 0.999947, b.1),
+            ],
+        ),
+    ];
+    let w: Vec<f64> = runs.iter().map(|x| x.wdzb).collect();
+    assert_eq!(w, vec![231127.1048, 230921.0146, 231064.5187]);
+    assert_eq!((runs[0].cpsp, runs[0].cplp), (1.0, 1.0));
+    let gal = |x: f64| x * IN3_PER_GAL;
+    let cpv = |w: f64, srl: f64| tank_cpv(w, gal(1000.60), gal(srl), gal(1000.0));
+    let v = [cpv(w[0], -0.20), cpv(w[1], 0.60)];
+    assert_eq!(v.map(|x| r(x, 0.1)), [230942.3, 230921.0]);
+    assert_eq!(r(range_percent(&v).unwrap(), 0.001), 0.009);
+    let mean = bpv(&v).unwrap();
+    assert_eq!(r(mean, 0.1), 230931.7);
+    assert_eq!(r((mean / gal(1000.0) - 1.0) * 100.0, 0.001), -0.030);
+    // Corrida de comprobación con las escalas ya ajustadas.
+    assert_eq!(r(cpv(w[2], 0.40), 0.1), 231018.3);
+}
+
+/// Tabla 8: los decimales del BPV dependen de su tamaño (ejemplo 3: 0,358776 bbl).
+#[test]
+fn table_8_decimals() {
+    let e3 = 3480.8480;
+    let bbl = e3 / IN3_PER_BBL;
+    assert_eq!(r(bbl, 10f64.powi(-(bbl_decimals(bbl) as i32))), 0.358776);
+    assert_eq!([0.5, 2.2, 23.8, 238.0].map(bbl_decimals), [6, 5, 4, 4]);
+    assert_eq!([5.0, 90.3, 183.5, 1000.0].map(gal_decimals), [5, 4, 3, 2]);
 }
