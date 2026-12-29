@@ -73,7 +73,7 @@ async function device(width, height, phone) {
       : [{ name: 'pointer', value: 'fine' }, { name: 'hover', value: 'hover' }],
   });
 }
-const ORDER = ['api', 'vcf', 'linea', 'conversiones', 'tanque', 'agua-etanol', 'medidor', 'probador', 'marina', 'estadistica', 'aforo', 'conciliacion', 'masa-presion', 'camion', 'evaporacion'];
+const ORDER = ['api', 'vcf', 'linea', 'conversiones', 'tanque', 'agua-etanol', 'medidor', 'probador', 'marina', 'estadistica', 'aforo', 'conciliacion', 'masa-presion', 'camion', 'evaporacion', 'orificio', 'gas-natural', 'medidor-maestro'];
 const titleVisible = `(() => { const h = document.getElementById('pantalla-titulo'); return !!(h && h.offsetParent); })()`;
 async function open(query, lang = 'es', zoom = 100) {
   await send('Page.navigate', { url });
@@ -149,7 +149,7 @@ const fitExpr = `(() => {
   return bad;
 })()`;
 
-const DATA_SCREENS = ['aforo', 'conciliacion', 'masa-presion', 'camion', 'evaporacion'];
+const DATA_SCREENS = ['aforo', 'conciliacion', 'masa-presion', 'camion', 'evaporacion', 'orificio', 'gas-natural', 'medidor-maestro'];
 async function selectsFit() {
   const screens = ['api', 'vcf', 'linea', 'conversiones', 'tanque', 'agua-etanol', 'medidor'];
   let fails = 0;

@@ -163,10 +163,17 @@ jobs:
           (cd dist/web/public && python3 -m http.server 8080 > /dev/null 2>&1 &)
           sleep 2
           # URL y LENG cambian la dirección (con datos en el enlace) y el idioma.
+          # Chrome a veces se queda colgado: cada captura tiene 60 s y un segundo intento. Si
+          # tampoco sale, queda un aviso en la corrida y se sigue con las demás.
           shot() { # nombre ancho alto [banderas]
-            google-chrome --headless=new --no-sandbox --hide-scrollbars --lang="${LENG:-es-CO}" \
-              --accept-lang="${LENG:-es-CO}" --virtual-time-budget=8000 --window-size="$2,$3" \
-              --screenshot="$PWD/dist/web/capturas/$1.png" "${@:4}" "http://localhost:8080/${URL:-}" 2>/dev/null || true
+            local out="$PWD/dist/web/capturas/$1.png" try
+            for try in 1 2; do
+              timeout --kill-after=5 60 google-chrome --headless=new --no-sandbox --hide-scrollbars \
+                --lang="${LENG:-es-CO}" --accept-lang="${LENG:-es-CO}" --virtual-time-budget=8000 \
+                --window-size="$2,$3" --screenshot="$out" "${@:4}" "http://localhost:8080/${URL:-}" 2>/dev/null || true
+              if [ -s "$out" ]; then return 0; fi
+            done
+            echo "::warning::Captura $1: Chrome no respondió en dos intentos de 60 s"
           }
           # Sin datos en el enlace, el teléfono abre en el inicio (una tarjeta por calculadora).
           shot 320-claro 320 900
@@ -221,6 +228,12 @@ jobs:
           z='?pantalla=vcf&api=70&t=175&ut=F&p=0&up=psig&grupo=crudo&base=60F'
           URL="$z" shot 1366x650-vcf-zona 1366 650 "$desk"
           URL="$z" shot 412-vcf-zona 412 1200
+          # Tabla corta de VCF abierta, y en el borde del rango (302 °F) con celdas vacías.
+          URL="$v&tabla=1" shot 1366x650-vcf-tabla 1366 900 "$desk"
+          URL="$v&tabla=1" shot 412-vcf-tabla 412 2100
+          URL="$v&tabla=1" shot 320-vcf-tabla 320 2500
+          URL='?pantalla=vcf&dr=0.8602&t=301.5&ut=F&grupo=producto&tabla=1' LENG=pt-BR shot 412-vcf-tabla-borde-portugues 412 2200 --force-dark-mode
+          URL="$z&tabla=1" LENG=en-US shot 1366x650-vcf-tabla-ingles 1366 900 "$desk" --force-dark-mode
           # Pasos del cálculo abiertos (§11.1.7.1 ej. 1 con volumen).
           URL="$v1&pasos=1" shot 1366x650-vcf-pasos 1366 650 "$desk"
           URL="$v1&pasos=1" shot 412-vcf-pasos 412 3200
@@ -289,6 +302,17 @@ jobs:
           URL="$pv" shot 412-probador 412 2600
           pb='?pantalla=probador&modo=bpv&tipo=bi&volumenes=21179.6724%2021207.2762%2021182.1331%2021208.6287%2021182.1628%2021207.7040'
           URL="$pb" LENG=en-US shot 1366x650-probador-bpv-ingles 1366 650 "$desk" --force-dark-mode
+          # Tanque abierto: corridas con escalas y BPV objetivo (ejemplo 4 de §13.4).
+          pt='?pantalla=probador&modo=bpv&tipo=tanque&objetivo=1000&corridas=231127.1048%201000.60%20-0.20%0A230921.0146%201000.60%200.60'
+          URL="$pt" shot 1366x650-probador-tanque 1366 650 "$desk"
+          URL="$pt" LENG=pt-BR shot 412-probador-tanque-portugues 412 2000
+          # Probador pesando el agua (MPMS 4.9.4): Anexos C (USC), B (SI) y F (tanque).
+          gm='?pantalla=probador&modo=gravimetrico&sis=usc&pg=externo&elev=1440&dpes=7.20&dref=7.84&gag=19.2&glg=6.2&idg=20.501&wtg=2.525&eg=28000000&gex=150698%2077%2077%2068%2034%2025%20345%0A150694%2077%2077%2068%2034%2026%20783%0A150690%2077%2077%2068%2034%2027%20302&bpvant=39.9029'
+          URL="$gm" shot 1366x650-probador-gravimetrico 1366 1200 "$desk"
+          URL="$gm" shot 412-probador-gravimetrico 412 3000
+          URL="$gm&pasos=1" shot 412-probador-gravimetrico-pasos 412 6400
+          URL='?pantalla=probador&modo=gravimetrico&sis=si&pg=externo&elev=438.9&dpes=7.20&dref=7.84&gag=34.56&glg=11.16&idg=520.73&wtg=64.12&eg=193000000&gex=150698%2025%2025%2020%20234%2025%20345%0A150694%2025%2025%2020%20234%2026%20783%0A150690%2025%2025%2020%20234%2027%20302&bpvant=151.044' LENG=en-US shot 1366x650-probador-gravimetrico-si-ingles 1366 1200 "$desk" --force-dark-mode
+          URL='?pantalla=probador&modo=gravimetrico&sis=usc&pg=tanque&elev=1440&dpes=7.20&dref=7.84&gcg=1.86&gta=150698%2077%2068%200%0A150694%2077%2068%200&bpvant=39.9228' LENG=pt-BR shot 412-probador-gravimetrico-tanque-portugues 412 2600
           # Estadística: Tipo A del ejemplo 1 (13.3 §5.5.5.4) y combinada del Anexo B.1.
           es='?pantalla=estadistica&modo=tipoa&valores=0.9745%200.9741%200.9746%200.9744%200.9746'
           URL="$es" shot 1366x650-estadistica 1366 650 "$desk"
@@ -345,6 +369,32 @@ jobs:
           ec='?pantalla=evaporacion&dv=80&hs=36&hlx=33&hln=4&techo=domo&hr=12&tmax=88&tmin=71.5&sol=1610&abs=0.35&mv=50&a=11.32&b=5480&q=9000000&pbx=0.5&pbn=-0.3&pa=14.2'
           URL="$ec" LENG=en-US shot 1366x650-evaporacion-ingles 1366 1300 "$desk" --force-dark-mode
           URL='?pantalla=evaporacion&dv=100&hs=40&hlx=39&hln=1&tmax=67.5&tmin=45&sol=1458&abs=0.17&mv=130&q=3000000' LENG=pt-BR shot 412-evaporacion-temperaturas-portugues 412 3600
+          # Placa de orificio: 14.3.3 Anexo C, 14.3.4 §5.3.7.2 en SI, un líquido y la Tabla 7 de 14.3.1.
+          og='?pantalla=orificio&fluido=gr&d=4&dt=8.071&mp=304&mt=carbono&dp=50&p=370&t=65&gr=0.570&zs=0.997971&zf=0.951308&mu=0.010268331&pb=14.65&tb=50&zb=0.997839'
+          URL="$og" shot 1366x650-orificio 1366 1100 "$desk"
+          URL="$og" shot 412-orificio 412 3000
+          URL="$og&pasos=1" shot 412-orificio-pasos 412 6000
+          URL='?pantalla=orificio&u=si&fluido=gas&d=50.8&dt=102.24&mp=316&mt=carbono&dp=4.98&p=1374&toma=abajo&t=30&rho=9.94929&rhob=0.752756&mu=0.010268&k=1.3' LENG=en-US shot 1366x650-orificio-si-ingles 1366 1100 "$desk" --force-dark-mode
+          URL='?pantalla=orificio&fluido=liq&d=0.875&dt=8.071&mp=316&mt=carbono&dp=100&p=1000&t=75&rho=4.02316&rhob=4.01361&mu=0.106' LENG=pt-BR shot 412-orificio-liquido-portugues 412 2800
+          URL='?pantalla=orificio&modo=incertidumbre&ufl=gas&beta=0.5&udp=50&up=250&ed=0.05&edt=0.25&edp=0.50&ep=0.50&ez=0.1&et=0.25&eg=0.60' shot 412-orificio-incertidumbre 412 2600
+          # Gas natural: ejemplos B.3, B.6, B.9 y B.10 y Anexo C.1 de 14.5.
+          gn='?pantalla=gas-natural&agua=base&comp=C1%2083.02%201010%200.5539%200.0116%2059.138%0AC2%207.45%201769.7%201.0382%200.0238%2037.488%0AOtros%209.53%202208.7366%201.70620%200.0356157%2037.6245'
+          URL="$gn" shot 1366x650-gas-natural 1366 1200 "$desk"
+          URL="$gn" shot 412-gas-natural 412 2800
+          URL="$gn&pasos=1" shot 412-gas-natural-pasos 412 6000
+          URL='?pantalla=gas-natural&agua=flujo&tf=76&pf=28&pb=14.65&comp=C1%2083.02%201010%200.5539%200.0116%2059.138%0AC2%207.45%201769.7%201.0382%200.0238%2037.488%0AOther%209.53%202208.7366%201.70620%200.0356157%2037.6245' LENG=en-US shot 1366x650-gas-natural-flujo-ingles 1366 1200 "$desk" --force-dark-mode
+          URL='?pantalla=gas-natural&u=si&agua=base&comp=C1%2083.02%2037.706%200.5539%200.00442%20442.17%0AC2%207.45%2066.066%201.0382%200.0091%20281.4%0AOutros%209.53%2082.458034%201.70620%200.01357125%20281.45218' LENG=pt-BR shot 412-gas-natural-si-portugues 412 2800
+          URL='?pantalla=gas-natural&modo=c6&comp=n-hexano%2060%204755.9%202.9754%200.0776%2024.38%0An-heptano%2030%205502.6%203.4597%200.0951%2021.73%0An-octano%2010%206249%203.944%200.1128%2019.57' shot 412-gas-natural-c6 412 2000
+          URL='?pantalla=gas-natural&modo=humedad&hv=1015&paso=humedo&pb=14.73&agua2=base' shot 412-gas-natural-humedad 412 1800
+          # Medidor maestro: ejemplos 1 (crudo), 2 (volumen pequeño y bidireccional) y 3 (tanque) de 12.2.5.
+          mm='?pantalla=medidor-maestro&modo=mmf&liq=crudo&api=40.7&nkf=8400&pat=interno&bpvm=3.38126&gc=26.5&id=10.020&wt=0.365&e=28000000&rin=71.1%2094%2028402%2071.2%20100%0A71.1%2094%2028405%2071.2%20100%0A71.2%2094%2028404%2071.3%20100%0A71.3%2094%2028404%2071.3%20100%0A71.3%2094%2028403%2071.3%20100'
+          URL="$mm" shot 1366x650-medidor-maestro 1366 1200 "$desk"
+          URL="$mm" shot 412-medidor-maestro 412 3000
+          URL='?pantalla=medidor-maestro&modo=corridas&liq=crudo&api=40.7&nkf=8400&mi=1.000348&mf=1.000197&gcp=18.6&wtp=0.375&ep=30000000&idp=19.25&runi=262612%2071.4%20100%2071.2%2088%0A262590%2071.6%20100%2071.4%2088%0A262604%2071.8%20100%2071.6%2088&pasos=1' shot 412-medidor-maestro-corridas-pasos 412 6400
+          URL='?pantalla=medidor-maestro&modo=mmf&liq=producto&api=57.2&nkf=2100&pat=externo&bpvm=0.357249&ga=12&gl=0.8&id=12.25&wt=0.875&e=28500000&rex=52%2095%2057%20749.965%2052.2%20100%0A52%2095%2057%20750.003%2052.2%20100%0A52%2095%2057%20749.986%2052.2%20100%0A52%2095%2057%20749.969%2052.2%20100%0A52%2095%2057%20750.01%2052.2%20100' LENG=pt-BR shot 412-medidor-maestro-externo-portugues 412 3000
+          URL='?pantalla=medidor-maestro&modo=corridas&liq=producto&api=57.2&nkf=2100&mi=1.000364&mf=1.000297&tipo=bi&gcp=18.6&wtp=0.375&ep=30000000&idp=29.25&rbi=131283%2052.4%20100%2052.2%2090%0A131365%2052.6%20100%2052.4%2090%0A131278%2052.6%20100%2052.4%2090%0A131367%2052.6%20100%2052.4%2090%0A131286%2052.5%20100%2052.2%2090%0A131370%2052.6%20100%2052.4%2090' LENG=en-US shot 1366x650-medidor-maestro-bidireccional-ingles 1366 1200 "$desk" --force-dark-mode
+          URL='?pantalla=medidor-maestro&modo=mmf&liq=agua&nkf=8400&pat=tanque&gc=18.6&rta=23.8095%2071.1%20200014%2071.2%2035%0A23.8095%2071.1%20200035%2071.2%2035%0A23.8095%2071.2%20200028%2071.3%2035%0A23.8095%2071.3%20200028%2071.3%2035%0A23.8095%2071.3%20200021%2071.3%2035' shot 412-medidor-maestro-tanque 412 2600
+          URL='?pantalla=medidor-maestro&modo=bpv&juegos=31.2582%20600%0A31.2571%20400%0A31.2597%20800' shot 412-medidor-maestro-bpv 412 1800
           # Prueba del medidor E.2, corrida 1 (desplazador cautivo, MPMS 12.2 Figura E.2).
           mp='?pantalla=medidor&grupo=producto&prueba=run&probador=cautivo&bpv=0.7109500&nkf=525&pulsos=374.650&tp=85.41&pp=81.0&tm=85.42&pm=84.2&tdr=75.11&gld=0.8&dp=741.614&mat=inox316&od=20&wt=1.5'
           URL="$mp" shot 1366x650-medidor-prueba 1366 650 "$desk"
@@ -372,6 +422,16 @@ jobs:
           URL="$mz" shot 412-mezcla 412 2600
           URL="$mz" LENG=pt-BR shot 412-mezcla-portugues 412 2600 --force-dark-mode
           URL="$mz&pasos=1" shot 412-mezcla-pasos 412 5200
+          # Escenarios 1 a 3 de 11.3.4: ejemplo de la Tabla 2 (§6.2 a §6.4) y el escenario 3 sin resultado.
+          e0='?pantalla=agua-etanol&modo=mezcla&ut=F&up=psi&ve=49.644&te=76&pe=54&de=788&tb=53&pb=36&t=57&p=30'
+          URL="$e0&conocida=esc1&vb=50.603&db=781" shot 1366x650-mezcla-esc1 1366 650 "$desk"
+          URL="$e0&conocida=esc1&vb=50.603&db=781" shot 412-mezcla-esc1 412 3000
+          URL="$e0&conocida=esc1&vb=50.603&db=781" shot 320-mezcla-esc1 320 3400
+          URL="$e0&conocida=esc2&db=781&v=99.926" LENG=en-US shot 1366x650-mezcla-esc2-ingles 1366 1100 "$desk" --force-dark-mode
+          URL="$e0&conocida=esc2&db=781&v=99.926&pasos=1" shot 412-mezcla-esc2-pasos 412 6400
+          URL="$e0&conocida=esc3&v=99.926&dobs=785.023" LENG=pt-BR shot 412-mezcla-esc3-portugues 412 3000 --force-dark-mode
+          URL="$e0&conocida=esc3&v=99.926&dobs=740" shot 412-mezcla-esc3-sin-resultado 412 1500
+          URL='?pantalla=agua-etanol&modo=mezcla&conocida=esc2' shot 1366x650-mezcla-esc2-vacia 1366 650 "$desk"
           URL='?ayuda=1' shot 1366x650-ayuda 1366 650 "$desk"
           URL='?ayuda=1' shot 412-ayuda 412 1800
           URL='?ayuda=1' LENG=en-US shot 412-ayuda-ingles 412 1800
@@ -487,7 +547,7 @@ jobs:
           sed -i 's#"/\./assets/#"./assets/#g' site/index.html site/assets/*.js
           if grep -q '"/\./assets/' site/index.html site/assets/*.js; then echo "quedan rutas absolutas"; exit 1; fi
           sed -i 's#<html>#<html lang="es">#' site/index.html
-          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF y densidad en línea (API MPMS 11.1), masa y volumen (11.5), tanques (12.1.1), agua y etanol (11.4.1, 11.3.3 y 11.3.4), medidor y probador (12.2 y 12.2.4), estadística (13.2 y 13.3), medición marina (17.9 y 17.4), aforo de tanques (2.2A), conciliación (23.1), masa por presión hidrostática (16.2), carga a camión (18.2) y pérdidas por evaporación (19.1).">#' site/index.html
+          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF y densidad en línea (API MPMS 11.1), masa y volumen (11.5), tanques (12.1.1), agua y etanol (11.4.1, 11.3.3 y 11.3.4), medidor y probador (12.2, 12.2.4, 12.2.5 y 4.9.4), estadística (13.2 y 13.3), medición marina (17.9 y 17.4), aforo de tanques (2.2A), conciliación (23.1), masa por presión hidrostática (16.2), carga a camión (18.2), pérdidas por evaporación (19.1), placa de orificio (14.3) y gas natural (14.5).">#' site/index.html
           touch site/.nojekyll
           # Los cambios de arriba no deben tocar los scripts del HTML: sus huellas están en la CSP.
           python3 - site/index.html <<'PY'

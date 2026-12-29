@@ -70,10 +70,22 @@ impl Lang {
 /// Escribe un número ya formateado con el separador decimal del idioma: coma en español
 /// y portugués, punto en inglés. Recibe solo el número, nunca un texto con secciones de
 /// norma (como §11.1.6.2), que llevan punto en los tres idiomas.
+///
+/// Un cero no lleva signo: lo que al redondear queda en «-0,00» se escribe «0,00». Va aquí
+/// porque por aquí pasan los resultados, los datos de los pasos y lo que se copia.
 pub fn n(lang: Lang, s: impl AsRef<str>) -> String {
+    let s = unsigned_zero(s.as_ref());
     match lang {
-        Lang::En => s.as_ref().to_string(),
-        Lang::Es | Lang::Pt => s.as_ref().replace('.', ","),
+        Lang::En => s.to_string(),
+        Lang::Es | Lang::Pt => s.replace('.', ","),
+    }
+}
+
+/// Quita el signo menos de un número que es todo ceros.
+fn unsigned_zero(s: &str) -> &str {
+    match s.strip_prefix('-') {
+        Some(x) if x.contains('0') && x.chars().all(|c| matches!(c, '0' | '.' | ',')) => x,
+        _ => s,
     }
 }
 
@@ -156,6 +168,9 @@ pub struct Tr {
     pub nav_htg: &'static str,
     pub nav_truck: &'static str,
     pub nav_evap: &'static str,
+    pub nav_orifice: &'static str,
+    pub nav_gas: &'static str,
+    pub nav_master: &'static str,
     pub nav_stats: &'static str,
     /// Pantalla de inicio del teléfono: título, botón para volver y una línea por tarjeta.
     pub home_title: &'static str,
@@ -176,6 +191,9 @@ pub struct Tr {
     pub home_htg: &'static str,
     pub home_truck: &'static str,
     pub home_evap: &'static str,
+    pub home_orifice: &'static str,
+    pub home_gas: &'static str,
+    pub home_master: &'static str,
     pub home_stats: &'static str,
     pub line_title: &'static str,
     pub line_hint: &'static str,
@@ -257,7 +275,6 @@ pub struct Tr {
     pub density_at: &'static str,
     pub vcf_observed: &'static str,
     pub subgroup_mpms: &'static str,
-    pub not_converged: &'static str,
     pub calc: &'static str,
     pub report_rounding: &'static str,
     pub steps_word: &'static str,
@@ -344,7 +361,6 @@ pub static ES: Tr = Tr {
     density_at: "Densidad a",
     vcf_observed: "VCF observado →",
     subgroup_mpms: "Subgrupo MPMS 11.1",
-    not_converged: "La iteración de §11.1.6.2 no convergió en 15 pasos: revisa los datos.",
     calc: "Cálculo",
     report_rounding: "Redondeo de reporte: 0,1 °API, 0,0001 DR, 0,1 kg/m³ (D1298 §11).",
     steps_word: "pasos",
@@ -369,7 +385,7 @@ pub static ES: Tr = Tr {
     subgroup_word: "subgrupo",
     vcf_rounding: "Solo el CTPL se redondea a 5 decimales (§11.1.5.4); CTL y CPL se muestran a 5 decimales como referencia.",
     notes_assumptions: "Supuestos: la lectura de hidrómetro se toma a presión atmosférica (D1298 §10). Las temperaturas se corrigen con el certificado del termómetro y, si la inicial y la final difieren más de 0,05 °C, la norma pide repetir la medición (§9). Las temperaturas en °C se pasan a °F (°F = 1,8·°C + 32) cuando la escala es °API o DR 60/60 °F.",
-    notes_scope: "Fuera de alcance: GLP y LGN (MPMS 11.2.4), el cálculo de la cuña o la escora de un buque desde los calados (MPMS 12.1.1 toma la corrección ya leída de sus tablas), el método continuo de MPMS 12.2, y los escenarios 1 a 3 de mezclas de gasolina y etanol (MPMS 11.3.4); la calculadora de mezclas trae el escenario 4. Los tipos 3 y 3M de MPMS 11.1 están en Densidad en línea, con la condición del medidor. Los rangos de MPMS 11.1 son −50 a 150 °C, 0 a 1500 psig y −10 a 100 °API (crudo).",
+    notes_scope: "Fuera de alcance: GLP y LGN (MPMS 11.2.4), el cálculo de la cuña o la escora de un buque desde los calados (MPMS 12.1.1 toma la corrección ya leída de sus tablas), y el método continuo de MPMS 12.2. Los tipos 3 y 3M de MPMS 11.1 están en Densidad en línea, con la condición del medidor. Los rangos de MPMS 11.1 son −50 a 150 °C, 0 a 1500 psig y −10 a 100 °API (crudo).",
     notes_scope_android: "En esta app están Gravedad API (ASTM D1298 y MPMS 11.1) y Volumen (VCF, MPMS 11.1); las demás calculadoras están en la versión web. Fuera de alcance: GLP y LGN (MPMS 11.2.4). Los rangos de MPMS 11.1 son −50 a 150 °C, 0 a 1500 psig y −10 a 100 °API (crudo).",
     rd: "DR",
     nav_aria: "Calculadoras",
@@ -405,6 +421,9 @@ pub static ES: Tr = Tr {
     nav_htg: "Masa por presión",
     nav_truck: "Carga a camión",
     nav_evap: "Evaporación",
+    nav_orifice: "Placa de orificio",
+    nav_gas: "Gas natural",
+    nav_master: "Medidor maestro",
     nav_stats: "Estadística",
     home_title: "Elige el cálculo",
     home_btn: "Inicio",
@@ -416,13 +435,16 @@ pub static ES: Tr = Tr {
     home_tank: "Tanque en tierra, MPMS 12.1.1",
     home_fluids: "Densidad y CTPL, MPMS 11.4.1, 11.3.3 y 11.3.4",
     home_meter: "Tiquete y repetibilidad, MPMS 12.2",
-    home_prover: "Volumen base por waterdraw, MPMS 12.2.4",
+    home_prover: "Volumen base con agua, MPMS 12.2.4 y 4.9.4",
     home_marine: "VEF y cuña de OBQ y ROB, MPMS 17.9 y 17.4",
     home_strapping: "Recalibración, circunferencias y anillos, MPMS 2.2A",
     home_recon: "Pérdida o ganancia y control, MPMS 23.1",
     home_htg: "Densidad, nivel y masa con sensores, MPMS 16.2",
     home_truck: "Volumen neto y su incertidumbre, MPMS 18.2",
     home_evap: "Pérdida anual en techo fijo, MPMS 19.1",
+    home_orifice: "Caudal de gas o líquido, MPMS 14.3",
+    home_gas: "Poder calorífico y densidad, MPMS 14.5",
+    home_master: "Volumen base de un probador, MPMS 12.2.5",
     home_stats: "Control de factores e incertidumbre, MPMS 13.2 y 13.3",
     line_title: "Densidad en línea o de densímetro digital",
     line_hint: "Lleva a la base una densidad medida por densímetro a su temperatura y presión (MPMS 11.1 Tipos 2 y 2M). Para el densímetro digital de laboratorio (ASTM D4052; en crudo, D5002) deja la presión en 0. No se aplica la corrección del vidrio.",
@@ -535,7 +557,6 @@ pub static EN: Tr = Tr {
     density_at: "Density at",
     vcf_observed: "Observed VCF →",
     subgroup_mpms: "MPMS 11.1 subgroup",
-    not_converged: "The §11.1.6.2 iteration did not converge in 15 steps: check the data.",
     calc: "Calculation",
     report_rounding: "Reporting rounding: 0.1 °API, 0.0001 RD, 0.1 kg/m³ (D1298 §11).",
     steps_word: "steps",
@@ -560,7 +581,7 @@ pub static EN: Tr = Tr {
     subgroup_word: "subgroup",
     vcf_rounding: "Only CTPL is rounded to 5 decimals (§11.1.5.4); CTL and CPL are shown to 5 decimals for reference.",
     notes_assumptions: "Assumptions: the hydrometer reading is taken at atmospheric pressure (D1298 §10). Temperatures are corrected with the thermometer certificate and, if the initial and final ones differ by more than 0.05 °C, the standard calls for repeating the measurement (§9). Temperatures in °C are converted to °F (°F = 1.8·°C + 32) when the scale is °API or RD 60/60 °F.",
-    notes_scope: "Out of scope: LPG and NGL (MPMS 11.2.4), computing a vessel's wedge or list from its drafts (MPMS 12.1.1 takes the correction already read from its tables), the MPMS 12.2 continuous method, and gasoline-ethanol blend scenarios 1 to 3 (MPMS 11.3.4); the blend calculator covers scenario 4. MPMS 11.1 types 3 and 3M are in In-line density, with the meter condition. MPMS 11.1 ranges are −50 to 150 °C, 0 to 1500 psig and −10 to 100 °API (crude oil).",
+    notes_scope: "Out of scope: LPG and NGL (MPMS 11.2.4), computing a vessel's wedge or list from its drafts (MPMS 12.1.1 takes the correction already read from its tables), and the MPMS 12.2 continuous method. MPMS 11.1 types 3 and 3M are in In-line density, with the meter condition. MPMS 11.1 ranges are −50 to 150 °C, 0 to 1500 psig and −10 to 100 °API (crude oil).",
     notes_scope_android: "This app has API Gravity (ASTM D1298 and MPMS 11.1) and Volume (VCF, MPMS 11.1); the other calculators are in the web version. Out of scope: LPG and NGL (MPMS 11.2.4). MPMS 11.1 ranges are −50 to 150 °C, 0 to 1500 psig and −10 to 100 °API (crude oil).",
     rd: "RD",
     nav_aria: "Calculators",
@@ -596,6 +617,9 @@ pub static EN: Tr = Tr {
     nav_htg: "Mass by pressure",
     nav_truck: "Truck loading",
     nav_evap: "Evaporation",
+    nav_orifice: "Orifice meter",
+    nav_gas: "Natural gas",
+    nav_master: "Master meter",
     nav_stats: "Statistics",
     home_title: "Choose a calculation",
     home_btn: "Home",
@@ -607,13 +631,16 @@ pub static EN: Tr = Tr {
     home_tank: "Land tank, MPMS 12.1.1",
     home_fluids: "Density and CTPL, MPMS 11.4.1, 11.3.3 and 11.3.4",
     home_meter: "Ticket and repeatability, MPMS 12.2",
-    home_prover: "Base volume by waterdraw, MPMS 12.2.4",
+    home_prover: "Base volume with water, MPMS 12.2.4, 4.9.4",
     home_marine: "VEF and OBQ/ROB wedge, MPMS 17.9 and 17.4",
     home_strapping: "Recalibration, circumferences and rings, MPMS 2.2A",
     home_recon: "Loss or gain and control, MPMS 23.1",
     home_htg: "Density, level and mass from sensors, MPMS 16.2",
     home_truck: "Net volume and its uncertainty, MPMS 18.2",
     home_evap: "Yearly loss from fixed roofs, MPMS 19.1",
+    home_orifice: "Gas or liquid flow, MPMS 14.3",
+    home_gas: "Heating value and density, MPMS 14.5",
+    home_master: "Base volume of a prover, MPMS 12.2.5",
     home_stats: "Factor control and uncertainty, MPMS 13.2 and 13.3",
     line_title: "In-line or digital meter density",
     line_hint: "Corrects to base a density measured by a density meter at its temperature and pressure (MPMS 11.1 Types 2 and 2M). For a laboratory digital density meter (ASTM D4052; for crude, D5002) leave the pressure at 0. No glass correction is applied.",
@@ -726,7 +753,6 @@ pub static PT: Tr = Tr {
     density_at: "Densidade a",
     vcf_observed: "VCF observado →",
     subgroup_mpms: "Subgrupo MPMS 11.1",
-    not_converged: "A iteração do §11.1.6.2 não convergiu em 15 passos: revise os dados.",
     calc: "Cálculo",
     report_rounding: "Arredondamento do relatório: 0,1 °API, 0,0001 DR, 0,1 kg/m³ (D1298 §11).",
     steps_word: "passos",
@@ -751,7 +777,7 @@ pub static PT: Tr = Tr {
     subgroup_word: "subgrupo",
     vcf_rounding: "Apenas o CTPL é arredondado a 5 casas decimais (§11.1.5.4); CTL e CPL são mostrados com 5 casas como referência.",
     notes_assumptions: "Premissas: a leitura do densímetro é feita à pressão atmosférica (D1298 §10). As temperaturas são corrigidas com o certificado do termômetro e, se a inicial e a final diferirem mais de 0,05 °C, a norma pede repetir a medição (§9). As temperaturas em °C são convertidas para °F (°F = 1,8·°C + 32) quando a escala é °API ou DR 60/60 °F.",
-    notes_scope: "Fora do escopo: GLP e LGN (MPMS 11.2.4), o cálculo da cunha ou da banda de um navio a partir dos calados (a MPMS 12.1.1 toma a correção já lida das suas tabelas), o método contínuo da MPMS 12.2, e os cenários 1 a 3 de misturas de gasolina e etanol (MPMS 11.3.4); a calculadora de misturas traz o cenário 4. Os tipos 3 e 3M da MPMS 11.1 estão em Densidade em linha, com a condição do medidor. As faixas da MPMS 11.1 são −50 a 150 °C, 0 a 1500 psig e −10 a 100 °API (petróleo bruto).",
+    notes_scope: "Fora do escopo: GLP e LGN (MPMS 11.2.4), o cálculo da cunha ou da banda de um navio a partir dos calados (a MPMS 12.1.1 toma a correção já lida das suas tabelas), e o método contínuo da MPMS 12.2. Os tipos 3 e 3M da MPMS 11.1 estão em Densidade em linha, com a condição do medidor. As faixas da MPMS 11.1 são −50 a 150 °C, 0 a 1500 psig e −10 a 100 °API (petróleo bruto).",
     notes_scope_android: "Este app tem Gravidade API (ASTM D1298 e MPMS 11.1) e Volume (VCF, MPMS 11.1); as demais calculadoras estão na versão web. Fora do escopo: GLP e LGN (MPMS 11.2.4). As faixas da MPMS 11.1 são −50 a 150 °C, 0 a 1500 psig e −10 a 100 °API (petróleo bruto).",
     rd: "DR",
     nav_aria: "Calculadoras",
@@ -787,6 +813,9 @@ pub static PT: Tr = Tr {
     nav_htg: "Massa por pressão",
     nav_truck: "Carga em caminhão",
     nav_evap: "Evaporação",
+    nav_orifice: "Placa de orifício",
+    nav_gas: "Gás natural",
+    nav_master: "Medidor mestre",
     nav_stats: "Estatística",
     home_title: "Escolha o cálculo",
     home_btn: "Início",
@@ -798,13 +827,16 @@ pub static PT: Tr = Tr {
     home_tank: "Tanque em terra, MPMS 12.1.1",
     home_fluids: "Densidade e CTPL, MPMS 11.4.1, 11.3.3 e 11.3.4",
     home_meter: "Tíquete e repetibilidade, MPMS 12.2",
-    home_prover: "Volume base por waterdraw, MPMS 12.2.4",
+    home_prover: "Volume base com água, MPMS 12.2.4 e 4.9.4",
     home_marine: "VEF e cunha de OBQ e ROB, MPMS 17.9 e 17.4",
     home_strapping: "Recalibração, circunferências e anéis, MPMS 2.2A",
     home_recon: "Perda ou ganho e controle, MPMS 23.1",
     home_htg: "Densidade, nível e massa com sensores, MPMS 16.2",
     home_truck: "Volume líquido e a sua incerteza, MPMS 18.2",
     home_evap: "Perda anual em teto fixo, MPMS 19.1",
+    home_orifice: "Vazão de gás ou líquido, MPMS 14.3",
+    home_gas: "Poder calorífico e densidade, MPMS 14.5",
+    home_master: "Volume base de um provador, MPMS 12.2.5",
     home_stats: "Controle de fatores e incerteza, MPMS 13.2 e 13.3",
     line_title: "Densidade em linha ou de densímetro digital",
     line_hint: "Leva à base uma densidade medida por densímetro na sua temperatura e pressão (MPMS 11.1 Tipos 2 e 2M). Para o densímetro digital de laboratório (ASTM D4052; em petróleo, D5002) deixe a pressão em 0. Não se aplica a correção do vidro.",
@@ -970,6 +1002,46 @@ pub fn applied(lang: Lang, count: usize) -> String {
     }
 }
 
+/// Aviso de una referencia de escala que no es 15 °C, 60 °F ni 20 °C.
+pub fn scale_warning(lang: Lang, x: f64) -> String {
+    let x = n(lang, format!("{x}"));
+    match lang {
+        Lang::Es => format!(
+            "Escala referida a {x} °C: lo usual es 15 °C, 15,56 °C (60 °F) o 20 °C. Revisa que esté en °C; no es un límite de la norma (D1298 §10.5)."
+        ),
+        Lang::En => format!(
+            "Scale referred to {x} °C: 15 °C, 15.56 °C (60 °F) or 20 °C is usual. Check that it is in °C; this is not a limit of the standard (D1298 §10.5)."
+        ),
+        Lang::Pt => format!(
+            "Escala referida a {x} °C: o usual é 15 °C, 15,56 °C (60 °F) ou 20 °C. Confira se está em °C; não é um limite da norma (D1298 §10.5)."
+        ),
+    }
+}
+
+/// Aviso del menisco con el signo contrario o varias veces mayor que la Tabla 1 de D1298.
+pub fn meniscus_warning(lang: Lang, k: ReadingKind) -> String {
+    let table = match (k, lang) {
+        (ReadingKind::Api, _) => "−0,1 °API".to_string(),
+        (ReadingKind::RelativeDensity, Lang::Es) => "+0,0003 a +0,0014".into(),
+        (ReadingKind::RelativeDensity, Lang::En) => "+0,0003 to +0,0014".into(),
+        (ReadingKind::RelativeDensity, Lang::Pt) => "+0,0003 a +0,0014".into(),
+        (_, Lang::En) => "+0,3 to +1,4 kg/m³".into(),
+        _ => "+0,3 a +1,4 kg/m³".into(),
+    };
+    match lang {
+        Lang::Es => format!(
+            "Lo usual para el menisco es {table}: revisa el signo y el valor. No es un límite de la norma (D1298 Tabla 1)."
+        ),
+        Lang::En => format!(
+            "The usual meniscus correction is {}: check the sign and the value. This is not a limit of the standard (D1298 Table 1).",
+            table.replace(',', ".")
+        ),
+        Lang::Pt => format!(
+            "O usual para o menisco é {table}: confira o sinal e o valor. Não é um limite da norma (D1298 Tabela 1)."
+        ),
+    }
+}
+
 /// Aviso cuando la temperatura inicial y la final difieren más de 0,05 °C.
 pub fn spread_warning(lang: Lang, d: f64) -> String {
     let d = n(lang, format!("{d:.2}"));
@@ -1034,6 +1106,32 @@ pub fn error_text(lang: Lang, e: &FormError) -> String {
     }
 }
 
+/// Resultado que no cumplió el criterio de §11.1.6.2 en 15 iteraciones: por qué, y que sirve.
+/// Pasa con ρ60 en el límite del grupo (recortada, a menos de 0,001 kg/m³) o junto a la frontera
+/// entre dos subgrupos de productos (nota del paso 6).
+pub fn not_converged(lang: Lang, group: Group, rho60: f64) -> String {
+    if group.is_rho60_limit(rho60) {
+        let limit = n(lang, format!("{rho60:.1}"));
+        return match lang {
+            Lang::Es => format!(
+                "La densidad está en el límite del grupo: a 60 °F se toma {limit} kg/m³ (MPMS 11.1 §11.1.2.3)."
+            ),
+            Lang::En => format!(
+                "The density is at the group limit: {limit} kg/m³ is used at 60 °F (MPMS 11.1 §11.1.2.3)."
+            ),
+            Lang::Pt => format!(
+                "A densidade está no limite do grupo: a 60 °F usa-se {limit} kg/m³ (MPMS 11.1 §11.1.2.3)."
+            ),
+        };
+    }
+    match lang {
+        Lang::Es => "La iteración no convergió en 15 pasos por estar junto a la frontera entre dos subgrupos; el resultado sirve, dentro de la tolerancia (MPMS 11.1 §11.1.6.2, paso 6).",
+        Lang::En => "The iteration did not converge in 15 steps because it is next to the boundary between two subgroups; the result is usable, within tolerance (MPMS 11.1 §11.1.6.2, step 6).",
+        Lang::Pt => "A iteração não convergiu em 15 passos por estar junto à fronteira entre dois subgrupos; o resultado serve, dentro da tolerância (MPMS 11.1 §11.1.6.2, passo 6).",
+    }
+    .to_string()
+}
+
 /// Aviso al lado de una cantidad que se puede leer con separador de miles («435,218»): dice
 /// cómo se leyó, para que un volumen mil veces menor no pase callado.
 pub fn qty_hint(lang: Lang, s: &str) -> Option<String> {
@@ -1055,12 +1153,28 @@ pub fn qty_hint(lang: Lang, s: &str) -> Option<String> {
     })
 }
 
+/// Como [`qty_hint`], para un cuadro con varios números o renglones: dice cuál se puede leer con
+/// separador de miles (el primero) y cómo se leyó.
+pub fn qty_hint_any(lang: Lang, s: &str) -> Option<String> {
+    let mut parts = s
+        .split(|c: char| c.is_whitespace() || c == ';')
+        .filter(|t| !t.is_empty());
+    let many = parts.clone().count() > 1;
+    let t = parts.find(|t| crate::form::ambiguous_thousands(t))?;
+    let hint = qty_hint(lang, t)?;
+    Some(if many {
+        format!("«{t}»: {hint}")
+    } else {
+        hint
+    })
+}
+
 fn range_text(lang: Lang, e: &RangeError) -> String {
     // El valor fuera de rango, con 4 decimales a lo más (antes salía con hasta 13).
     let num = |x: f64| {
         let s = format!("{x:.4}");
         let s = s.trim_end_matches('0').trim_end_matches('.');
-        n(lang, if s == "-0" { "0" } else { s })
+        n(lang, s)
     };
     let (prefix, step) = match lang {
         Lang::Es => ("Fuera de rango de MPMS 11.1-2004", "paso"),
@@ -1182,7 +1296,10 @@ fn range_text(lang: Lang, e: &RangeError) -> String {
     };
     // La sección de MPMS 11.1 que pone el límite (api_core::norm), si el texto no la nombra.
     let detail = match e.cite() {
-        Some(c) if !detail.contains('§') => format!("{detail}, {}", c.section),
+        Some(c) if !detail.contains('§') => {
+            let section = crate::modules::localize_cite(lang, c.section);
+            format!("{detail}, {section}")
+        }
         _ => detail,
     };
     format!("{prefix}: {detail}. {}", check_text(lang, check))
@@ -1295,6 +1412,16 @@ mod tests {
     }
 
     use super::*;
+
+    /// Un cero no lleva signo en ningún idioma, y un negativo de verdad sí.
+    #[test]
+    fn zero_has_no_sign() {
+        assert_eq!(n(Lang::Es, "-0.00"), "0,00");
+        assert_eq!(n(Lang::En, "-0.000000"), "0.000000");
+        assert_eq!(n(Lang::Pt, "-0"), "0");
+        assert_eq!(n(Lang::Es, "-0.01"), "-0,01");
+        assert_eq!(n(Lang::Es, "-"), "-");
+    }
     use api_core::OutOfRange;
 
     #[test]
@@ -1321,6 +1448,18 @@ mod tests {
             error_text(Lang::En, &FormError::NotANumber("x".into())),
             "“x” is not a number. Use digits only, with a decimal point or comma."
         );
+    }
+
+    /// La sección que el texto no nombra se agrega en el idioma de la pantalla.
+    #[test]
+    fn added_section_is_localized() {
+        let e = FormError::Range(OutOfRange(RangeError::Rho60Group {
+            rho60: 520.7,
+            group: Group::Crude,
+        }));
+        assert!(error_text(Lang::Es, &e).contains(", §11.1.6.1 paso 3."));
+        assert!(error_text(Lang::En, &e).contains(", §11.1.6.1 step 3."));
+        assert!(error_text(Lang::Pt, &e).contains(", §11.1.6.1 passo 3."));
     }
 
     #[test]

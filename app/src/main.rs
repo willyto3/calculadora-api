@@ -3,17 +3,23 @@
 //! Interfaz en Dioxus 0.7 para web (WASM) y Android, sobre el núcleo `api_core`
 //! (ASTM D1298-24 §10, con el paso a base de API MPMS 11.1-2004).
 
+mod blending;
 mod conv;
 mod evap;
 mod fluids;
 mod form;
+mod gas;
 mod htg;
 mod i18n;
 mod marine;
+mod master;
 mod meter;
 mod modules;
+mod nearby;
 mod news;
+mod orifice;
 mod prover;
+mod prover_gm;
 mod puente;
 mod recon;
 mod share;
@@ -65,6 +71,9 @@ const RECON_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill
 const HTG_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5v13c0 1.7 3.1 3 7 3s7-1.3 7-3V5"/><ellipse cx="12" cy="5" rx="7" ry="2.5"/><path d="M5 12h7"/><path d="M12 12v5"/><path d="M10 15l2 2 2-2"/></svg>"#;
 const TRUCK_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h12v9H2z"/><path d="M14 10h4l4 3.5V16h-8"/><circle cx="6.5" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/></svg>"#;
 const EVAP_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/><path d="M4 11l8-3 8 3"/><path d="M8 5c0-1.5 1.5-1.5 1.5-3"/><path d="M12 5c0-1.5 1.5-1.5 1.5-3"/><path d="M16 5c0-1.5 1.5-1.5 1.5-3"/></svg>"#;
+const ORIFICE_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M3 18h18"/><path d="M12 6v3.5"/><path d="M12 14.5V18"/><path d="M4 12h13"/><path d="M14.5 9.5L17 12l-2.5 2.5"/></svg>"#;
+const GAS_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 3.5 5.5 5.5 5.5 10.5a5.5 5.5 0 0 1-11 0c0-2 .8-3.3 1.8-4.5.4 1.3 1 2 1.9 2.5C10 8.5 10.5 5.5 12 3z"/></svg>"#;
+const MASTER_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5"/><path d="M8 8l2-2"/><path d="M13 8h4a4 4 0 0 1 4 4v5H3"/><path d="M6 21l-3-4 3-3"/></svg>"#;
 const HOME_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>"#;
 const LINE_ICON: &str = r#"<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4"/><path d="M17 12h4"/><circle cx="12" cy="12" r="5"/><path d="M12 12l2.5-2.5"/></svg>"#;
 /// Íconos del tema: pantalla (según el dispositivo), sol (claro) y luna (oscuro).
@@ -311,8 +320,8 @@ pub fn App() -> Element {
     let mut lang = use_signal(|| Lang::Es);
     let mut help_open = use_signal(|| false);
     let mut theme = use_signal(|| "system".to_string());
-    // `?ayuda=1` abre la pantalla de ayuda y `?pasos=1`, los pasos del cálculo (para capturas
-    // y para enlazarlos).
+    // `?ayuda=1` abre la pantalla de ayuda; `?pasos=1`, los pasos del cálculo, y `?tabla=1`,
+    // la tabla corta de VCF (para capturas y para enlazarlos).
     use_future(move || async move {
         let q = puente::search().await;
         if q.trim_start_matches('?').split('&').any(|p| p == "ayuda=1") {
@@ -344,6 +353,9 @@ pub fn App() -> Element {
         }
         if q.trim_start_matches('?').split('&').any(|p| p == "pasos=1") {
             *OPEN_STEPS.write() = true;
+        }
+        if q.trim_start_matches('?').split('&').any(|p| p == "tabla=1") {
+            *nearby::OPEN_NEARBY.write() = true;
         }
     });
     // La barra fija aparece solo cuando la cifra del resultado no se ve en pantalla y no
@@ -589,7 +601,7 @@ async fn open_linked(mut screen: Signal<Screen>, to: Screen) {
         return;
     }
     screen.set(to);
-    // La dirección queda sin los datos del enlace (solo `ayuda=1` y `pasos=1`): así, al
+    // La dirección queda sin los datos del enlace (solo `ayuda=1`, `pasos=1` y `tabla=1`): así, al
     // recargar, vuelve lo que se escribió después y no el dato del enlace (decisión del 23 dic).
     puente::open_linked(to.key(), puente::narrow().await);
 }
@@ -768,6 +780,14 @@ fn ObservedSection(obs: Signal<ObservedForm>, lang: Lang) -> Element {
                     }
                     p { class: "hint", "{t.scale_hint}" }
                 }
+            }
+            // Fuera del desplegable, para que se vean aunque esté cerrado (por ejemplo, desde un
+            // enlace). No detienen el cálculo.
+            if f.unusual_meniscus() {
+                p { class: "warn", role: "status", "{i18n::meniscus_warning(lang, kind)}" }
+            }
+            if let Some(x) = f.unusual_scale() {
+                p { class: "warn", role: "status", "{i18n::scale_warning(lang, x)}" }
             }
             FormTools {
                 lang,
@@ -991,7 +1011,7 @@ fn BaseResults(
                 p_psig: 0.0,
             }
             if !r.converged {
-                p { class: "warn", "{t.not_converged}" }
+                p { class: "warn", "{i18n::not_converged(lang, group, r.rho60)}" }
             }
             // A la vista, la cita corta; la nota de la tabla y el redondeo van en los pasos.
             p { class: "cite",
@@ -1345,7 +1365,8 @@ fn ConvScreen(conv: Signal<conv::ConvForm>, lang: Lang) -> Element {
                             h3 { "{c.mv_qty_head}" }
                             ConvRows { lang, rows: conv::qty_rows(lang, q), head: c.mv_rounded }
                             p { class: "hint", "{c.mv_kg_note}" }
-                            if f.in_air() {
+                            // Desde °API o DR, los dos volúmenes pesan lo mismo (Ec. 31 y 33).
+                            if f.in_air() && d.vcf_from_15 {
                                 p { class: "hint", "{c.mv_air_note}" }
                             }
                         }
@@ -1616,6 +1637,9 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                             Ok(r) => rsx! {
                                 h3 { "{c.factors_head}" }
                                 ConvRows { lang, rows: tank::factor_rows(lang, &f, r), head: c.chain }
+                                for note in tank::shell_notes(lang, &f, r) {
+                                    p { class: "hint", "{note}" }
+                                }
                                 ZoneWarnings { lang, group, rho60: r.densities.kgm3_60, t_f: r.vcf.t_f, p_psig: 0.0 }
                                 h3 { "{c.volumes_head}" }
                                 ConvRows { lang, rows: tank::volume_rows(lang, &f, r), head: c.reported }
@@ -1635,6 +1659,7 @@ fn TankScreen(tank: Signal<tank::TankForm>, lang: Lang) -> Element {
                             Err(tank::TankProblem::Missing(k)) => rsx! { p { class: "hint", "{c.missing}: {tank::missing_name(lang, k)}." } },
                             Err(tank::TankProblem::NotANumber(s)) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
                             Err(tank::TankProblem::BadVolumes) => rsx! { p { class: "error", "{c.bad_volumes}" } },
+                            Err(tank::TankProblem::BadAlpha) => rsx! { p { class: "error", "{c.bad_alpha}" } },
                             Err(tank::TankProblem::NegativeGov) => rsx! { p { class: "error", "{c.negative_gov}" } },
                             Err(tank::TankProblem::Invalid(e)) => rsx! { p { class: "error", "{invalid_text(lang, c.invalid, e)}" } },
                         }
@@ -1814,7 +1839,7 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                     label { "{c.p}"
                         div { class: "unit",
                             {input(f.p.clone(), |w, v| w.p = v)}
-                            {pick_named(lang.tr().unit, f.p_unit.clone(), p_opts, |w, v| w.p_unit = v)}
+                            {pick_named(lang.tr().unit, f.p_unit.clone(), p_opts, |w, v| w.set_p_unit(v))}
                         }
                     }
                     p { class: "hint", "{c.avg_hint}" }
@@ -1853,7 +1878,7 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                     if f.prove == "run" {
                         p { class: "hint", "{c.prove_run_hint}" }
                         label { "{c.prover}"
-                            {pick(f.prover.clone(), vec![("interno", c.prover_int.into()), ("cautivo", c.prover_cap.into()), ("doble", c.prover_dbl.into()), ("maestro", c.prover_mm.into())], |w, v| w.prover = v)}
+                            {pick(f.prover.clone(), vec![("interno", c.prover_int.into()), ("cautivo", c.prover_cap.into()), ("doble", c.prover_dbl.into()), ("tanque", c.prover_tank.into()), ("maestro", c.prover_mm.into())], |w, v| w.prover = v)}
                         }
                         if f.prover == "maestro" {
                             p { class: "hint", "{c.mm_hint}" }
@@ -1861,14 +1886,14 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                                 label { "{c.nmm}"
                                     {input(f.nmm.clone(), |w, v| w.nmm = v)}
                                 }
-                                label { "{c.nkfmm}"
+                                label { "{c.nkfmm} ({c.per_pulse}/{vu})"
                                     {input(f.nkfmm.clone(), |w, v| w.nkfmm = v)}
                                 }
                             }
                             label { "{c.mmf_label}"
                                 {input(f.mmf.clone(), |w, v| w.mmf = v)}
                             }
-                            label { "{c.nkf}"
+                            label { "{c.nkf} ({c.per_pulse}/{vu})"
                                 {input(f.nkf.clone(), |w, v| w.nkf = v)}
                             }
                         } else {
@@ -1876,10 +1901,13 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                                 label { "{c.bpv} ({vu})"
                                     {input(f.bpv.clone(), |w, v| w.bpv = v)}
                                 }
-                                label { "{c.nkf}"
+                                label { "{c.nkf} ({c.per_pulse}/{vu})"
                                     {input(f.nkf.clone(), |w, v| w.nkf = v)}
                                 }
                             }
+                        }
+                        if f.prover == "tanque" {
+                            p { class: "hint", "{c.tank_hint}" }
                         }
                         label { "{c.pulses}"
                             {input(f.pulses.clone(), |w, v| w.pulses = v)}
@@ -1888,8 +1916,10 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                             label { "{tp_label} ({tu})"
                                 {input_signed(f.tp.clone(), |w, v| w.tp = v)}
                             }
-                            label { "{pp_label} ({pl})"
-                                {input(f.pp.clone(), |w, v| w.pp = v)}
+                            if f.prover != "tanque" {
+                                label { "{pp_label} ({pl})"
+                                    {input(f.pp.clone(), |w, v| w.pp = v)}
+                                }
                             }
                         }
                         div { class: "row",
@@ -1900,15 +1930,15 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                                 {input(f.pm.clone(), |w, v| w.pm = v)}
                             }
                         }
-                        label { "{c.dp} (kg/m³)"
+                        label { "{c.dp} (kg/m³ @ {base.label()})"
                             {input(f.dp.clone(), |w, v| w.dp = v)}
                         }
                         if f.prover == "cautivo" {
                             div { class: "row",
                                 label { "{c.td_rod} ({tu})"
-                                    {input(f.td_rod.clone(), |w, v| w.td_rod = v)}
+                                    {input_signed(f.td_rod.clone(), |w, v| w.td_rod = v)}
                                 }
-                                label { "{c.gld}"
+                                label { "{meter::per_degree(c.gld, base)}"
                                     {input(f.gld.clone(), |w, v| w.gld = v)}
                                 }
                             }
@@ -1918,16 +1948,16 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                             {pick(f.material.clone(), vec![("carbono", c.mat_carbon.into()), ("inox304", c.mat_304.into()), ("inox316", c.mat_316.into()), ("17-4ph", c.mat_174.into()), ("otro", c.mat_other.into())], |w, v| w.material = v)}
                         }
                         div { class: "row",
-                            label { "{c.gl}"
+                            label { "{meter::per_degree(c.gl, base)}"
                                 input { r#type: "text", inputmode: "decimal", placeholder: "{gl_hint}", value: "{f.gl}", oninput: move |e| meter.write().gl = e.value() }
                             }
-                            if f.prover != "doble" {
+                            if f.wall_stretches() {
                                 label { "{c.e_mod} ({pl})"
                                     input { r#type: "text", inputmode: "decimal", placeholder: "{e_hint}", value: "{f.e}", oninput: move |e| meter.write().e = e.value() }
                                 }
                             }
                         }
-                        if f.prover != "doble" {
+                        if f.wall_stretches() {
                             div { class: "row",
                                 label { "{c.od}"
                                     {input(f.od.clone(), |w, v| w.od = v)}
@@ -1948,8 +1978,8 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                             },
                             Some(Err(meter::MeterProblem::Missing(k))) => rsx! { p { class: "hint", "{c.missing}: {meter::missing_name(lang, k)}." } },
                             Some(Err(meter::MeterProblem::NotANumber(s))) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
-                            Some(Err(meter::MeterProblem::BadValues)) => rsx! { p { class: "error", "{c.bad_values}" } },
                             Some(Err(meter::MeterProblem::Invalid(e))) => rsx! { p { class: "error", "{invalid_text(lang, c.invalid, e)}" } },
+                            Some(Err(e)) => rsx! { p { class: "error", "{meter::problem_text(lang, e).unwrap_or_default()}" } },
                         }
                     } else {
                     p { class: "hint", "{c.proving_hint}" }
@@ -1965,16 +1995,15 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                             div { class: "results tank-out",
                                 ConvRows { lang, rows: meter::repeat_rows(lang, &f, r), head: c.reported }
                             }
-                            match meter::five_runs_ok(r) {
-                                Some(true) => rsx! { p { class: "hint", "{c.five_ok}" } },
-                                Some(false) => rsx! { p { class: "warn", "{c.five_bad}" } },
-                                None => rsx! { p { class: "hint", "{c.other_runs}" } },
+                            match meter::repeat_verdict(lang, r) {
+                                (Some(false), text) => rsx! { p { class: "warn", "{text}" } },
+                                (_, text) => rsx! { p { class: "hint", "{text}" } },
                             }
                             p { class: "cite", "{c.cite_proving}" }
                         },
                         Some(Err(meter::MeterProblem::Missing(k))) => rsx! { p { class: "hint", "{c.missing}: {meter::missing_name(lang, k)}." } },
                         Some(Err(meter::MeterProblem::NotANumber(s))) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
-                        Some(Err(_)) => rsx! { p { class: "error", "{c.bad_values}" } },
+                        Some(Err(e)) => rsx! { p { class: "error", "{meter::problem_text(lang, e).unwrap_or_default()}" } },
                     }
                     }
                     FormTools {
@@ -2003,6 +2032,9 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                                 ConvRows { lang, rows: meter::volume_rows(lang, &f, r), head: c.reported }
                                 h3 { "{c.density_head}" }
                                 ConvRows { lang, rows: meter::density_rows(lang, &f, r), head: c.reported }
+                                if let Some(note) = meter::wet_note(lang, &f) {
+                                    p { class: "warn", "{note}" }
+                                }
                                 p { class: "hint", "{c.chain_note}" }
                                 p { class: "cite", "{c.cite}" }
                                 {
@@ -2013,8 +2045,8 @@ fn MeterScreen(meter: Signal<meter::MeterForm>, lang: Lang) -> Element {
                             },
                             Err(meter::MeterProblem::Missing(k)) => rsx! { p { class: "hint", "{c.missing}: {meter::missing_name(lang, k)}." } },
                             Err(meter::MeterProblem::NotANumber(s)) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
-                            Err(meter::MeterProblem::BadValues) => rsx! { p { class: "error", "{c.bad_values}" } },
                             Err(meter::MeterProblem::Invalid(e)) => rsx! { p { class: "error", "{invalid_text(lang, c.invalid, e)}" } },
+                            Err(e) => rsx! { p { class: "error", "{meter::problem_text(lang, e).unwrap_or_default()}" } },
                         }
                     }
                 }
@@ -2065,7 +2097,7 @@ fn ModuleScreen(
                                         }
                                     }
                                 },
-                                modules::Kind::Area => rsx! {
+                                modules::Kind::Area | modules::Kind::Named => rsx! {
                                     textarea { rows: "4", value: "{f.get(x.key)}", oninput: move |e| set(x.key, e.value()) }
                                 },
                                 modules::Kind::Num => rsx! {
@@ -2073,7 +2105,7 @@ fn ModuleScreen(
                                 },
                             }
                         }
-                        if let Some(h) = x.qty.then(|| i18n::qty_hint(lang, f.get(x.key))).flatten() {
+                        if let Some(h) = x.qty_hint(lang, &f) {
                             p { class: "hint", "{h}" }
                         }
                         if let Some(h) = x.hint {
@@ -2136,9 +2168,9 @@ const EMPTY: modules::T3 = [
 ];
 const MISSING: modules::T3 = ["Falta", "Missing", "Falta"];
 const STEPS_META: modules::T3 = [
-    "Pasos con las secciones de la norma; los valores intermedios van sin redondear.",
-    "Steps with the standard's sections; intermediate values are unrounded.",
-    "Passos com as seções da norma; os valores intermediários vão sem arredondar.",
+    "Pasos con las secciones de la norma; los valores intermedios van sin redondear, salvo donde la norma los redondea.",
+    "Steps with the standard's sections; intermediate values are unrounded, except where the standard rounds them.",
+    "Passos com as seções da norma; os valores intermediários vão sem arredondar, salvo onde a norma os arredonda.",
 ];
 const RESULT: modules::T3 = ["Resultado", "Result", "Resultado"];
 const REPORTED: modules::T3 = ["Reportado", "Reported", "Reportado"];
@@ -2150,6 +2182,16 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
     let f = fluids.read().clone();
     let tl = fluids::temp_label(&f.t_unit);
     let bl = fluids::baro_label(&f.p_unit);
+    // Escenarios 1 a 3 de 11.3.4: datos propios en una cuadrícula, siempre a 60 °F.
+    let blending = blending::scenario(&f);
+    let known_opts: Vec<(&'static str, String)> = blending::OPTIONS
+        .iter()
+        .map(|(k, t)| (*k, modules::pick(lang, t).to_string()))
+        .chain([
+            ("mezcla", c.known_blend.to_string()),
+            ("bob", c.known_bob.to_string()),
+        ])
+        .collect();
     let result = f.compute();
     let pick = |value: String,
                 opts: Vec<(&'static str, String)>,
@@ -2223,7 +2265,10 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
             div { class: "col",
                 section { class: "card fluid-in",
                     h2 { id: "pantalla-titulo", tabindex: "-1", "{c.title}" }
-                    p { class: "hint", "{c.hint}" }
+                    // En los escenarios 1 a 3 cada corriente tiene su temperatura y su presión.
+                    if blending.is_none() {
+                        p { class: "hint", "{c.hint}" }
+                    }
                     div { class: "seg fluid-seg", role: "group", aria_label: "{c.mode}",
                         for (key , label) in modes {
                             button {
@@ -2259,11 +2304,15 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
                             }
                         }
                         if f.mode == "mezcla" {
+                            label { "{c.known}"
+                                {pick(f.known.clone(), known_opts, |w, v| w.known = v)}
+                            }
+                        }
+                        if let Some(scenario) = blending {
+                            blending::BlendGrid { fluids, scenario, lang }
+                        } else if f.mode == "mezcla" {
                             label { "{c.pct}"
                                 {input(f.pct.clone(), |w, v| w.pct = v)}
-                            }
-                            label { "{c.known}"
-                                {pick(f.known.clone(), vec![("mezcla", c.known_blend.into()), ("bob", c.known_bob.into())], |w, v| w.known = v)}
                             }
                             if f.known != "bob" {
                                 label { "{c.rho_e}"
@@ -2279,36 +2328,38 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
                                 }
                             }
                         }
-                        div { class: "row",
-                            label { "{c.base}"
-                                {pick(f.base.clone(), base_opts, |w, v| w.base = v)}
+                        if blending.is_none() {
+                            div { class: "row",
+                                label { "{c.base}"
+                                    {pick(f.base.clone(), base_opts, |w, v| w.base = v)}
+                                }
+                                label { "{c.t_unit}"
+                                    {pick(f.t_unit.clone(), t_opts, |w, v| w.set_t_unit(v))}
+                                }
                             }
-                            label { "{c.t_unit}"
-                                {pick(f.t_unit.clone(), t_opts, |w, v| w.set_t_unit(v))}
+                            label { "{c.t} ({tl})"
+                                {input_signed(f.t.clone(), |w, v| w.t = v)}
                             }
-                        }
-                        label { "{c.t} ({tl})"
-                            {input_signed(f.t.clone(), |w, v| w.t = v)}
-                        }
-                        label { "{c.p}"
-                            div { class: "unit",
-                                {input(f.p.clone(), |w, v| w.p = v)}
-                                {pick_named(lang.tr().unit, f.p_unit.clone(), p_opts, |w, v| w.p_unit = v)}
+                            label { "{c.p}"
+                                div { class: "unit",
+                                    {input(f.p.clone(), |w, v| w.p = v)}
+                                    {pick_named(lang.tr().unit, f.p_unit.clone(), p_opts, |w, v| w.p_unit = v)}
+                                }
                             }
-                        }
-                        if f.mode == "agua" {
-                            label { "{c.baro} ({bl})"
-                                {input(f.baro.clone(), |w, v| w.baro = v)}
+                            if f.mode == "agua" {
+                                label { "{c.baro} ({bl})"
+                                    {input(f.baro.clone(), |w, v| w.baro = v)}
+                                }
+                                p { class: "hint", "{c.baro_hint}" }
                             }
-                            p { class: "hint", "{c.baro_hint}" }
+                            label { "{c.v}"
+                                {input(f.v.clone(), |w, v| w.v = v)}
+                            }
+                            if let Some(h) = i18n::qty_hint(lang, &f.v) {
+                                p { class: "hint", "{h}" }
+                            }
+                            p { class: "hint", "{c.v_hint}" }
                         }
-                        label { "{c.v}"
-                            {input(f.v.clone(), |w, v| w.v = v)}
-                        }
-                        if let Some(h) = i18n::qty_hint(lang, &f.v) {
-                            p { class: "hint", "{h}" }
-                        }
-                        p { class: "hint", "{c.v_hint}" }
                         if f.mode == "etanol" {
                             label { "{c.density}"
                                 div { class: "unit",
@@ -2394,11 +2445,30 @@ fn FluidsScreen(fluids: Signal<fluids::FluidsForm>, lang: Lang) -> Element {
                                     }
                                 }
                             }
+                            Ok(fluids::FluidsResult::Mix(m)) => {
+                                let st = blending::steps(lang, &f, m);
+                                let tsv = steps::to_tsv(lang, VERSION, norm, &blending::inputs(lang, &f, m.scenario), &st);
+                                rsx! {
+                                    for (head , rows) in blending::rows(lang, m) {
+                                        h3 { "{head}" }
+                                        ConvRows { lang, rows, head: c.reported }
+                                    }
+                                    for w in m.warnings.iter() {
+                                        p { class: "warn", "{fluids::blend_warning_text(lang, *w)}" }
+                                    }
+                                    p { class: "cite", "{blending::cite(lang, m.scenario)}" }
+                                    StepsPanel { lang, meta: c.steps_meta.to_string(), steps: st, tsv }
+                                }
+                            }
+                            Err(fluids::FluidsProblem::MissingName(name)) => rsx! { p { class: "hint", "{c.missing}: {modules::pick(lang, name)}." } },
+                            Err(fluids::FluidsProblem::NotPositive) => rsx! { p { class: "error", "{c.not_positive}" } },
+                            Err(fluids::FluidsProblem::Blending(e)) => rsx! { p { class: "error", "{blending::problem_text(lang, e)}" } },
                             Err(fluids::FluidsProblem::Missing(k)) => rsx! { p { class: "hint", "{c.missing}: {fluids::missing_name(lang, k)}." } },
                             Err(fluids::FluidsProblem::NotANumber(s)) => rsx! { p { class: "error", "{i18n::error_text(lang, &form::FormError::NotANumber(s.clone()))}" } },
                             Err(fluids::FluidsProblem::BadValues) => rsx! { p { class: "error", "{c.bad_values}" } },
                             Err(fluids::FluidsProblem::Invalid) => rsx! { p { class: "error", "{c.invalid}" } },
                             Err(fluids::FluidsProblem::Pressure) => rsx! { p { class: "error", "{c.too_much_pressure}" } },
+                            Err(fluids::FluidsProblem::WaterPressure) => rsx! { p { class: "error", "{c.water_pressure}" } },
                             Err(fluids::FluidsProblem::WaterTemperature) => rsx! { p { class: "error", "{c.water_temp}" } },
                         }
                     }
@@ -2926,7 +2996,7 @@ fn LineScreen(line: Signal<form::LineForm>, lang: Lang) -> Element {
                                     ZoneWarnings { lang, group: form::group_from_key(&f.group), rho60: r.rho60, t_f: m.t_f, p_psig: m.p_psig, at_meter: true }
                                 }
                                 if !r.converged {
-                                    p { class: "warn", "{t.not_converged}" }
+                                    p { class: "warn", "{i18n::not_converged(lang, form::group_from_key(&f.group), r.rho60)}" }
                                 }
                                 if [&f.p, &f.mp].iter().any(|x| form::parse_num(x).is_some_and(|x| x < 0.0)) {
                                     p { class: "warn", "{t.negative_pressure}" }
@@ -3033,9 +3103,11 @@ fn vcf_card(lang: Lang, v: &form::VcfResult, d: VcfShare) -> share::Card {
 #[component]
 fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) -> Element {
     let t = lang.tr();
-    let f = vcf.read().effective(from_result.as_ref());
+    let mut f = vcf.read().effective(from_result.as_ref());
+    // Sin resultado de Gravedad API no hay enlace: la densidad es la escrita.
+    f.linked &= from_result.is_some();
+    let linked = f.linked;
     let res = f.compute(from_result.as_ref());
-    let linked = f.linked && from_result.is_some();
     // Lo que muestran los campos de densidad: el resultado (enlazado) o lo escrito.
     let (kind, value, group) = match (&from_result, linked) {
         (Some(fr), true) => {
@@ -3271,12 +3343,23 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                                 }
                                 ZoneWarnings { lang, group: v.group, rho60: v.rho60, t_f: v.vcf.t_f, p_psig: v.vcf.p_psig }
                                 if !v.converged {
-                                    p { class: "warn", "{t.not_converged}" }
+                                    p { class: "warn", "{i18n::not_converged(lang, v.group, v.rho60)}" }
                                 }
                                 if form::parse_num(&f.p).is_some_and(|x| x < 0.0) {
                                     p { class: "warn", "{t.negative_pressure}" }
                                 }
                                 p { class: "cite", "{t.calc}: {cite}, {t.subgroup_word} {i18n::subgroup_label(lang, v.vcf.subgroup)}. {t.vcf_rounding}" }
+                                // Por ahora solo en la web (docs/decisiones.md, 27 dic).
+                                if !android() {
+                                    nearby::NearbyPanel {
+                                        lang,
+                                        form: f.clone(),
+                                        from: from_result.clone(),
+                                        kind: kind.clone(),
+                                        value: value.clone(),
+                                        result: v.clone(),
+                                    }
+                                }
                                 if android() {
                                     {
                                         let tu = if f.t_unit == "C" { "°C" } else { "°F" };
@@ -3371,6 +3454,9 @@ fn screen_icon(s: Screen) -> &'static str {
         Screen::Htg => HTG_ICON,
         Screen::Truck => TRUCK_ICON,
         Screen::Evap => EVAP_ICON,
+        Screen::Orifice => ORIFICE_ICON,
+        Screen::Gas => GAS_ICON,
+        Screen::Master => MASTER_ICON,
     }
 }
 
@@ -3393,6 +3479,9 @@ fn screen_name(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Htg => t.nav_htg,
         Screen::Truck => t.nav_truck,
         Screen::Evap => t.nav_evap,
+        Screen::Orifice => t.nav_orifice,
+        Screen::Gas => t.nav_gas,
+        Screen::Master => t.nav_master,
     }
 }
 
@@ -3405,7 +3494,7 @@ fn screen_norm(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Tank => "API MPMS 12.1.1",
         Screen::Fluids => t.header_fluids,
         Screen::Meter => "API MPMS 12.2",
-        Screen::Prover => "API MPMS 12.2.4",
+        Screen::Prover => "API MPMS 12.2.4 · 4.9.4",
         Screen::Stats => "API MPMS 13.2 · 13.3",
         Screen::Marine => "API MPMS 17.9 · 17.4",
         Screen::Strapping => "API MPMS 2.2A",
@@ -3413,6 +3502,9 @@ fn screen_norm(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Htg => "API MPMS 16.2",
         Screen::Truck => "API MPMS 18.2",
         Screen::Evap => "API MPMS 19.1",
+        Screen::Orifice => "API MPMS 14.3",
+        Screen::Gas => "API MPMS 14.5",
+        Screen::Master => "API MPMS 12.2.5",
     }
 }
 
@@ -3435,6 +3527,9 @@ fn screen_desc(t: &i18n::Tr, s: Screen) -> &'static str {
         Screen::Htg => t.home_htg,
         Screen::Truck => t.home_truck,
         Screen::Evap => t.home_evap,
+        Screen::Orifice => t.home_orifice,
+        Screen::Gas => t.home_gas,
+        Screen::Master => t.home_master,
     }
 }
 
@@ -3888,6 +3983,7 @@ mod tests {
                 for s in [
                     Screen::Prover, Screen::Marine, Screen::Stats, Screen::Strapping,
                     Screen::Recon, Screen::Htg, Screen::Truck, Screen::Evap,
+                    Screen::Orifice, Screen::Gas, Screen::Master,
                 ] {
                     ModuleScreen { mods, screen: s, lang }
                 }
@@ -3901,8 +3997,8 @@ mod tests {
             let mut dom = VirtualDom::new_with_props(All, AllProps { lang });
             dom.rebuild_in_place();
             let html = dioxus_ssr::render(&dom);
-            assert_eq!(html.matches(&format!(">{copy}<")).count(), 15, "{lang:?}");
-            assert_eq!(html.matches(&format!(">{clear}<")).count(), 15, "{lang:?}");
+            assert_eq!(html.matches(&format!(">{copy}<")).count(), 18, "{lang:?}");
+            assert_eq!(html.matches(&format!(">{clear}<")).count(), 18, "{lang:?}");
         }
     }
 
@@ -3937,6 +4033,90 @@ mod tests {
         assert!(render(Lang::En, "").contains("four significant figures"));
         // Con presión ya no es el densímetro de laboratorio.
         assert!(!render(Lang::Es, "500").contains("ASTM D4052 (§14)"));
+    }
+
+    /// Menisco raro y escala lejos de 15 °C, 60 °F y 20 °C: aviso a la vista, sin quitar el
+    /// resultado. Lo usual no avisa.
+    #[test]
+    fn unusual_hydrometer_corrections_warn() {
+        #[component]
+        fn A(q: String, lang: Lang) -> Element {
+            let obs = use_signal(|| form::from_query(&q).unwrap().form);
+            rsx! { ObservedSection { obs, lang } }
+        }
+        let render = |q: &str, lang| {
+            let d = form::from_query(q).unwrap();
+            assert!(d.problems.is_empty() && d.form.compute().is_ok(), "{q}");
+            let props = AProps { q: q.into(), lang };
+            let mut dom = VirtualDom::new_with_props(A, props);
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        };
+        let metric = "?tipo=d15&valor=858.29&t=25&ut=C";
+        let api = "?tipo=api&valor=33.2&t=77&ut=F";
+        let scale = "Escala referida a";
+        let men = "Lo usual para el menisco";
+        for (q, scale_on, men_on) in [
+            (format!("{metric}&escala=60"), true, false),
+            (format!("{metric}&escala=2000"), true, false),
+            (format!("{metric}&escala=15.56"), false, false),
+            (format!("{metric}&escala=20&menisco=1.4"), false, false),
+            (format!("{metric}&menisco=-0.7"), false, true),
+            (format!("{api}&menisco=50"), false, true),
+            (format!("{api}&menisco=0.1"), false, true),
+            (format!("{api}&menisco=-0.1"), false, false),
+            (format!("{api}&menisco=-0.5"), false, false),
+            (
+                "?tipo=dr&valor=0.85&t=77&ut=F&menisco=0.07".into(),
+                false,
+                true,
+            ),
+            (
+                "?tipo=dr&valor=0.85&t=77&ut=F&menisco=0.0007".into(),
+                false,
+                false,
+            ),
+        ] {
+            let html = render(&q, Lang::Es);
+            assert_eq!(html.contains(scale), scale_on, "{q}");
+            assert_eq!(html.contains(men), men_on, "{q}");
+        }
+        let en = render(&format!("{api}&menisco=50"), Lang::En);
+        assert!(en.contains("−0.1 °API: check the sign"));
+        assert!(
+            render(&format!("{metric}&escala=60"), Lang::Pt).contains("Escala referida a 60 °C")
+        );
+    }
+
+    /// Sin converger: junto a una frontera de subgrupo el resultado sirve (§11.1.6.2 paso 6) y en
+    /// el límite que imprime §11.1.2.3 se dice que es el límite; ninguno pide «revisar los datos».
+    #[test]
+    fn not_converged_says_why() {
+        #[component]
+        fn L(q: String) -> Element {
+            let line = use_signal(|| form::line_from_query(&q).form);
+            let vcf = use_signal(|| form::vcf_from_query(&q).form);
+            rsx! {
+                if q.contains("linea") {
+                    LineScreen { line, lang: Lang::Es }
+                } else {
+                    VcfScreen { vcf, from_result: None, lang: Lang::Es }
+                }
+            }
+        }
+        let render = |q: &str| {
+            let mut dom = VirtualDom::new_with_props(L, LProps { q: q.into() });
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        };
+        let edge = render(
+            "?pantalla=linea&tipo=kgm3&valor=784.6127299442651&t=86&ut=F&p=1500&up=psig&grupo=producto&base=60F",
+        );
+        assert!(edge.contains("junto a la frontera entre dos subgrupos"));
+        assert!(edge.contains("sin llegar al criterio de convergencia"));
+        let limit = render("?pantalla=vcf&d20=606.12&t=15&ut=C");
+        assert!(limit.contains("a 60 °F se toma 610,6 kg/m³"), "{limit}");
+        assert!(!limit.contains("frontera"));
     }
 
     #[test]
@@ -4650,6 +4830,29 @@ mod tests {
         assert!(en.contains("Meter ticket") && en.contains("31.586"));
         let pt = render(Lang::Pt, "");
         assert!(pt.contains("Escreva o volume indicado, a densidade e a temperatura."));
+        // Avisos: S&W de más de 3 %, corridas de una prueba y un coeficiente sin su ×10⁻⁶.
+        let wet = render(
+            Lang::Es,
+            "?iv=100000&d=35&t=80&sw=12&corridas=1;1.0001;1.0005",
+        );
+        assert!(wet.contains("§10.5 y Anexo C") && wet.contains("0,02 % (Anexo G)"));
+        // Prueba con un tanque: las unidades en los rótulos, sin presión ni pared.
+        let tank =
+            "?base=15C&prueba=run&probador=tanque&bpv=1&nkf=100&pulsos=100&tp=20&tm=20&dp=850";
+        let html = render(Lang::Es, tank);
+        for s in [
+            "pulsos/m³",
+            "kg/m³ @ 15 °C",
+            "×10⁻⁶ /°C",
+            "SRu − SRl",
+            "CPLp",
+        ] {
+            assert!(html.contains(s), "falta «{s}»");
+        }
+        assert!(!html.contains("Presión en el probador") && !html.contains("Espesor de pared"));
+        let html = render(Lang::Es, &format!("{tank}&gl=0.0000062"));
+        assert!(html.contains("escribe 6,2, no 0,0000062"));
+        assert!(!html.contains("el cierre debe ser mayor"));
     }
 
     #[test]
@@ -4709,6 +4912,35 @@ mod tests {
             "transferência de custódia",
         ] {
             assert!(pt.contains(s), "falta «{s}» en portugués");
+        }
+        // Escenarios 1 a 3 de 11.3.4 (§6.2 a §6.4): cuadrícula, resultado y pasos.
+        for (lang, q, words) in [
+            (
+                Lang::Es,
+                blending::tests::SC1,
+                ["Volumen de gasolina base", "49,116", "§6.2 (escenario 1)"],
+            ),
+            (
+                Lang::En,
+                blending::tests::SC2,
+                ["calculated", "50.817", "§6.3.2 steps 3 to 11"],
+            ),
+            (
+                Lang::Pt,
+                blending::tests::SC3,
+                [
+                    "Densidade da mistura a t e P",
+                    "781,000",
+                    "§6.4.2 passos 3 a 15",
+                ],
+            ),
+        ] {
+            let html = render(lang, q);
+            for w in words {
+                assert!(html.contains(w), "falta «{w}» en {q}");
+            }
+            // La base se queda en 60 °F: no se ofrece otra.
+            assert!(!html.contains(">15 °C<"), "{q}");
         }
         let ctdw = render(Lang::Es, "?modo=agua&calc=ctdw&tp=19&tm=18.4");
         assert!(ctdw.contains("1,000116"));

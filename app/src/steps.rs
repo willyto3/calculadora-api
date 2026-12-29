@@ -44,6 +44,22 @@ fn w(lang: Lang, es: &str, en: &str, pt: &str) -> String {
     .to_string()
 }
 
+/// De dónde sale ρ60 en VCF, según la densidad de partida y no según la base del volumen: °API,
+/// DR y kg/m³ a 60 °F solo cambian de unidad (§11.1.5.1); los kg/m³ a 15 o 20 °C se llevan a
+/// 60 °F por iteración (§11.1.7.1, paso 2). Enlazada, ya viene de Gravedad API (§11.1.6.2).
+fn rho60_section(lang: Lang, f: &VcfForm) -> String {
+    if f.linked {
+        return "MPMS 11.1 §11.1.6.2".into();
+    }
+    match f.kind.as_str() {
+        "d15" | "d20" => format!(
+            "MPMS 11.1 §11.1.7.1, {} 2 (§11.1.6.2)",
+            w(lang, "paso", "step", "passo")
+        ),
+        _ => "MPMS 11.1 §11.1.5.1".into(),
+    }
+}
+
 /// Decimales del resultado: los mismos 12 que imprimen los ejemplos de la norma.
 const RAW: usize = 12;
 
@@ -119,11 +135,7 @@ pub fn vcf_steps(lang: Lang, f: &VcfForm, r: &VcfResult, volume: Option<f64>) ->
                 "Density at 60 °F (ρ60)",
                 "Densidade a 60 °F (ρ60)",
             ),
-            section: if metric {
-                format!("{sec_name}, {} 2", w(lang, "paso", "step", "passo"))
-            } else {
-                "MPMS 11.1 §11.1.5.1".into()
-            },
+            section: rho60_section(lang, f),
             data: w(
                 lang,
                 "densidad base escrita o de Gravedad API",
@@ -510,6 +522,20 @@ pub fn line_steps(
         ("MPMS 11.1 §11.1.6.2", "MPMS 11.1 §11.1.6.3")
     };
     let word = w(lang, "paso", "step", "passo");
+    // Con base 60 °F, la iteración son los pasos 2 a 7 de §11.1.6.2 y los factores, el 3; en
+    // métrico, todo eso es el paso 2 de §11.1.7.2.
+    let (sec_rho60, sec_factors) = if metric {
+        (
+            format!("{sec2}, {word} 2 (§11.1.6.2)"),
+            format!("{sec2}, {word} 2 (§11.1.6.1)"),
+        )
+    } else {
+        let range = w(lang, "pasos 2 a 7", "steps 2 to 7", "passos 2 a 7");
+        (
+            format!("{sec2}, {range}"),
+            format!("{sec2}, {word} 3 (§11.1.6.1)"),
+        )
+    };
     let tu = if f.t_unit == "C" { "°C" } else { "°F" };
     let pu = match f.p_unit.as_str() {
         "psig" => "psig",
@@ -576,17 +602,31 @@ pub fn line_steps(
                 "Density at 60 °F (ρ60), by iteration",
                 "Densidade a 60 °F (ρ60), por iteração",
             ),
-            section: format!("{sec2}, {word} 2 (§11.1.6.2)"),
-            data: match lang {
-                Lang::Es => format!(
+            section: sec_rho60,
+            data: match (lang, r.converged) {
+                (Lang::Es, true) => format!(
                     "{} iteraciones hasta el criterio de convergencia",
                     r.iterations
                 ),
-                Lang::En => format!(
+                (Lang::En, true) => format!(
                     "{} iterations until the convergence criterion",
                     r.iterations
                 ),
-                Lang::Pt => format!("{} iterações até o critério de convergência", r.iterations),
+                (Lang::Pt, true) => {
+                    format!("{} iterações até o critério de convergência", r.iterations)
+                }
+                (Lang::Es, false) => format!(
+                    "{} iteraciones, sin llegar al criterio de convergencia",
+                    r.iterations
+                ),
+                (Lang::En, false) => format!(
+                    "{} iterations, without meeting the convergence criterion",
+                    r.iterations
+                ),
+                (Lang::Pt, false) => format!(
+                    "{} iterações, sem chegar ao critério de convergência",
+                    r.iterations
+                ),
             },
             value: r.rho60,
             digits: RAW,
@@ -605,7 +645,7 @@ pub fn line_steps(
         r.rho60,
         r.t_f,
         r.p_psig,
-        &format!("{sec2}, {word} 2 (§11.1.6.1)"),
+        &sec_factors,
         &obs_tag,
         &mut s,
     );
@@ -731,7 +771,7 @@ pub fn line_steps(
             r.rho60,
             m.t_f,
             m.p_psig,
-            &format!("{sec3}, {word} 2 (§11.1.6.1)"),
+            &format!("{sec3}, {word} {} (§11.1.6.1)", if metric { 3 } else { 2 }),
             &tag,
             &mut s,
         );
@@ -743,7 +783,7 @@ pub fn line_steps(
                     "CTL from base to meter",
                     "CTL da base ao medidor",
                 ),
-                section: format!("{sec3}, {word} 4"),
+                section: format!("{sec3}, {word} 5"),
                 data: "CTL* / CTL,60".into(),
                 value: m.ctl,
                 digits: RAW,
@@ -1080,5 +1120,98 @@ mod tests {
             );
         }
         assert!(s.iter().all(|x| !x.section.is_empty()));
+    }
+
+    /// Las citas de los pasos dicen el paso de la norma donde está cada cosa.
+    #[test]
+    fn step_numbers_follow_the_standard() {
+        let sections = |f: &LineForm| -> Vec<(String, String)> {
+            let r = f.compute().unwrap();
+            line_steps(Lang::Es, f, &r, None)
+                .into_iter()
+                .map(|s| (s.what, s.section))
+                .collect()
+        };
+        let at = |v: &[(String, String)], what: &str| {
+            v.iter()
+                .find(|(w, _)| w.starts_with(what))
+                .unwrap_or_else(|| panic!("falta «{what}»"))
+                .1
+                .clone()
+        };
+        let mut f = LineForm {
+            value: "823.7".into(),
+            t: "80".into(),
+            t_unit: "F".into(),
+            base: "60F".into(),
+            mt: "90".into(),
+            ..LineForm::default()
+        };
+        let v = sections(&f);
+        assert_eq!(
+            at(&v, "Densidad a 60 °F"),
+            "MPMS 11.1 §11.1.6.2, pasos 2 a 7"
+        );
+        let obs = "CTL de 60 °F a t (condición medida)";
+        let met = "CTL de 60 °F a t (medidor)";
+        assert_eq!(at(&v, obs), "MPMS 11.1 §11.1.6.2, paso 3 (§11.1.6.1)");
+        assert_eq!(at(&v, met), "MPMS 11.1 §11.1.6.3, paso 2 (§11.1.6.1)");
+        f.base = "15C".into();
+        let v = sections(&f);
+        assert_eq!(
+            at(&v, "Densidad a 60 °F"),
+            "MPMS 11.1 §11.1.7.2, paso 2 (§11.1.6.2)"
+        );
+        assert_eq!(at(&v, obs), "MPMS 11.1 §11.1.7.2, paso 2 (§11.1.6.1)");
+        assert_eq!(at(&v, met), "MPMS 11.1 §11.1.7.3, paso 3 (§11.1.6.1)");
+        assert_eq!(
+            at(&v, "CTL de la base al medidor"),
+            "MPMS 11.1 §11.1.7.3, paso 5"
+        );
+        // VCF: ρ60 según la densidad escrita, no según la base del volumen.
+        for (kind, value, base, want) in [
+            (
+                "d15",
+                "865.2",
+                "60F",
+                "MPMS 11.1 §11.1.7.1, paso 2 (§11.1.6.2)",
+            ),
+            (
+                "d15",
+                "865.2",
+                "15C",
+                "MPMS 11.1 §11.1.7.1, paso 2 (§11.1.6.2)",
+            ),
+            ("api", "30", "15C", "MPMS 11.1 §11.1.5.1"),
+            ("api", "30", "60F", "MPMS 11.1 §11.1.5.1"),
+        ] {
+            let f = VcfForm {
+                linked: false,
+                kind: kind.into(),
+                value: value.into(),
+                t: "40".into(),
+                t_unit: "C".into(),
+                base: base.into(),
+                ..VcfForm::default()
+            };
+            let s = vcf_steps(Lang::Es, &f, &f.compute(None).unwrap(), None);
+            assert_eq!(s[2].section, want, "{kind} {base}");
+        }
+    }
+
+    /// A 60 °F la diferencia de temperatura no sale «-0,000000».
+    #[test]
+    fn delta_t_at_60_f_has_no_minus_zero() {
+        let f = LineForm {
+            value: "823.7".into(),
+            t: "60".into(),
+            t_unit: "F".into(),
+            base: "60F".into(),
+            ..LineForm::default()
+        };
+        let r = f.compute().unwrap();
+        for s in line_steps(Lang::Es, &f, &r, None) {
+            assert!(!s.data.contains("-0,000000 "), "{}: {}", s.what, s.data);
+        }
     }
 }

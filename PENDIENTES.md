@@ -7,7 +7,7 @@ que no urge están en [MEJORAS-FUTURAS.md](MEJORAS-FUTURAS.md); lo cerrado, en
 **Decisión pendiente** significa que no se toca hasta que Willy decida. Estado al 27 de diciembre
 de 2026, versión 0.10.6 publicada (PR 47 a 50 unidos): Compartir en Android, los puntos bajos de
 la revisión de la 0.10.0, pasos del cálculo en Probador, Estadística y Medición marina, y web sin
-conexión. La web tiene quince calculadoras; la app de Android, Gravedad API y VCF.
+conexión. La web tiene dieciocho calculadoras; la app de Android, Gravedad API y VCF.
 
 ---
 
@@ -18,6 +18,13 @@ conexión. La web tiene quince calculadoras; la app de Android, Gravedad API y V
 - [ ] **GLP y LGN** (MPMS 11.2.2, 11.2.4 y 11.2.5), al final de la lista. 11.2.4 necesita su Tabla 2
       entera y 11.2.5 su Tabla 1 entera: no se publican hasta aclarar la licencia con API. 11.2.2 usa
       solo las constantes de sus ecuaciones.
+
+## Revisión de la 0.11.0: lo que quedó
+
+- [ ] Mezcla de etanol con gasolina base conocida: pide el % en volumen y lo usa como fracción ideal (11.3.4 §5.1.4);
+      la diferencia en el CTPL llega a 4,4×10⁻⁵ con mucho etanol. Falta también decir que en el escenario 4 solo el
+      volumen es resultado (§6.5.3). Se hace después de unir los escenarios 1 a 3.
+- [ ] Bordes de las zonas ampliadas de MPMS 11.1 (§11.1.2.3): son figuras; esta vez no se pudieron volver a cotejar.
 
 ## Revisión de la 0.10.0: puntos bajos
 

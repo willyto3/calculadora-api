@@ -30,6 +30,106 @@ pub const SHOWN: usize = 5;
 
 pub const ITEMS: &[Item] = &[
     Item {
+        version: "0.12.0",
+        place: Where::Web,
+        screen: Some(Screen::Prover),
+        text: [
+            "Probador: volumen base pesando el agua (método gravimétrico, MPMS 4.9.4), en unidades de campo o SI, también con detectores externos y con tanques.",
+            "Prover: base volume by weighing the water (gravimetric method, MPMS 4.9.4), in field or SI units, also with external detectors and with tanks.",
+            "Provador: volume base pesando a água (método gravimétrico, MPMS 4.9.4), em unidades de campo ou SI, também com detectores externos e com tanques.",
+        ],
+    },
+    Item {
+        version: "0.12.0",
+        place: Where::Web,
+        screen: Some(Screen::Master),
+        text: [
+            "Calculadora nueva, Medidor maestro (MPMS 12.2.5): volumen base de un probador de campo en tres pasos, con la repetibilidad y las reglas de cada uno.",
+            "New calculator, Master meter (MPMS 12.2.5): base volume of a field prover in three steps, with the repeatability and rules of each one.",
+            "Calculadora nova, Medidor mestre (MPMS 12.2.5): volume base de um provador de campo em três passos, com a repetibilidade e as regras de cada um.",
+        ],
+    },
+    Item {
+        version: "0.12.0",
+        place: Where::Web,
+        screen: Some(Screen::Gas),
+        text: [
+            "Calculadora nueva, Gas natural (MPMS 14.5, GPA 2172): poder calorífico, densidad relativa, compresibilidad y líquidos de un gas a partir de su composición, seco o con agua.",
+            "New calculator, Natural gas (MPMS 14.5, GPA 2172): heating value, relative density, compressibility and liquids of a gas from its composition, dry or with water.",
+            "Calculadora nova, Gás natural (MPMS 14.5, GPA 2172): poder calorífico, densidade relativa, compressibilidade e líquidos de um gás a partir da sua composição, seco ou com água.",
+        ],
+    },
+    Item {
+        version: "0.12.0",
+        place: Where::Web,
+        screen: Some(Screen::Orifice),
+        text: [
+            "Calculadora nueva, Placa de orificio (MPMS 14.3, AGA 3): caudal de gas natural o de un líquido, en unidades de campo o SI, y cuánto puede variar según tus equipos.",
+            "New calculator, Orifice meter (MPMS 14.3, AGA 3): flow of natural gas or a liquid, in field or SI units, and how much it can vary with your devices.",
+            "Calculadora nova, Placa de orifício (MPMS 14.3, AGA 3): vazão de gás natural ou de um líquido, em unidades de campo ou SI, e quanto pode variar conforme os seus equipamentos.",
+        ],
+    },
+    Item {
+        version: "0.11.3",
+        place: Where::Web,
+        screen: Some(Screen::Fluids),
+        text: [
+            "En Agua y etanol, mezclas para quien mezcla y mide (escenarios 1 a 3 de MPMS 11.3.4): con las corrientes medidas salen el volumen, la densidad y el % de etanol de la mezcla, y cuánta gasolina base entró.",
+            "In Water and ethanol, blends for those who blend and measure (scenarios 1 to 3 of MPMS 11.3.4): from the measured streams you get the blend's volume, density and ethanol %, and how much gasoline base went in.",
+            "Em Água e etanol, misturas para quem mistura e mede (cenários 1 a 3 da MPMS 11.3.4): com as correntes medidas saem o volume, a densidade e o % de etanol da mistura, e quanta gasolina base entrou.",
+        ],
+    },
+    Item {
+        version: "0.11.3",
+        place: Where::Web,
+        screen: Some(Screen::Vcf),
+        text: [
+            "En Volumen (VCF), una tabla corta con tu temperatura y tu densidad en el centro y sus vecinas alrededor: se ve cuánto cambia el factor si la lectura varía un poco.",
+            "In Volume (VCF), a short table with your temperature and density in the center and their neighbors around: see how much the factor changes if the reading varies a little.",
+            "Em Volume (VCF), uma tabela curta com a sua temperatura e a sua densidade no centro e as vizinhas ao redor: dá para ver quanto o fator muda se a leitura variar um pouco.",
+        ],
+    },
+    Item {
+        version: "0.11.2",
+        place: Where::Web,
+        screen: None,
+        text: [
+            "Las quince calculadoras se revisaron contra sus normas: más avisos cuando un dato no puede ser o la norma no lo cubre, y errores que dicen la sección.",
+            "All fifteen calculators were checked against their standards: more warnings when a value cannot be right or the standard does not cover it, and errors that name the section.",
+            "As quinze calculadoras foram conferidas com as suas normas: mais avisos quando um dado não pode ser ou a norma não o cobre, e erros que dizem a seção.",
+        ],
+    },
+    Item {
+        version: "0.11.2",
+        place: Where::Web,
+        screen: Some(Screen::Prover),
+        text: [
+            "Probador calcula tanques abiertos con sus escalas y el BPV objetivo (MPMS 12.2.4), y cada medida de prueba puede llevar su propio coeficiente.",
+            "Prover calculates open tanks with their scales and the target BPV (MPMS 12.2.4), and each test measure can have its own coefficient.",
+            "Provador calcula tanques abertos com as suas escalas e o BPV alvo (MPMS 12.2.4), e cada medida de prova pode ter o seu próprio coeficiente.",
+        ],
+    },
+    Item {
+        version: "0.11.2",
+        place: Where::Web,
+        screen: Some(Screen::Marine),
+        text: [
+            "En Medición marina, el factor de experiencia del buque resta el OBQ o ROB si lo escribes y deja fuera los viajes con error grueso, como pide MPMS 17.9.",
+            "In Marine measurement, the vessel experience factor deducts the OBQ or ROB if you type it and leaves out voyages with a gross error, as MPMS 17.9 asks.",
+            "Em Medição marítima, o fator de experiência do navio subtrai o OBQ ou ROB se você o digitar e deixa de fora as viagens com erro grosseiro, como pede a MPMS 17.9.",
+        ],
+    },
+    Item {
+        version: "0.11.2",
+        place: Where::Both,
+        screen: Some(Screen::Api),
+        text: [
+            "Gravedad API avisa si la referencia de la escala del hidrómetro o el menisco se salen de lo usual.",
+            "API Gravity warns you if the hydrometer scale reference or the meniscus is outside the usual values.",
+            "Gravidade API avisa se a referência da escala do densímetro ou o menisco saem do usual.",
+        ],
+    },
+    Item {
         version: "0.11.0",
         place: Where::Web,
         screen: Some(Screen::Evap),

@@ -34,6 +34,10 @@ En la app de Android están activas Gravedad API y Volumen (VCF). Las demás se 
 | 13 | [Masa por presión](13-masa-por-presion.md) | ¿Cuánto pesa lo que hay en el tanque? | API MPMS 16.2 |
 | 14 | [Carga a camión](14-carga-a-camion.md) | ¿Qué tan seguro es el neto del camión? | API MPMS 18.2 |
 | 15 | [Evaporación](15-evaporacion.md) | ¿Cuánto se va al aire en un año? | API MPMS 19.1 |
+| 16 | [Placa de orificio](16-placa-de-orificio.md) | ¿Cuánto gas pasa por esta placa? | API MPMS 14.3 |
+| 17 | [Gas natural](17-gas-natural.md) | ¿Cuánta energía trae este gas? | API MPMS 14.5 |
+| 18 | [Medidor maestro](18-medidor-maestro.md) | ¿Cuál es el factor del medidor que hace de patrón? | API MPMS 12.2.5 |
+| 19 | [Probador, pesando el agua](19-probador-gravimetrico.md) | ¿Da lo mismo pesar el agua que medirla? | API MPMS 4.9.4 |
 
 ## Tres ideas que se repiten
 
@@ -55,5 +59,3 @@ En la app de Android están activas Gravedad API y Volumen (VCF). Las demás se 
 - Para agregar una calculadora: un archivo nuevo con el número que sigue, su enlace con `pasos=1` y su
   fila en la tabla de arriba.
 - Sin ecuaciones, coeficientes ni texto de las normas: se cita la sección donde están.
-- La carpeta [`proximas/`](proximas/) tiene los ejemplos de las calculadoras que aún no se publican.
-  Cuando una se publica, su archivo sube a esta carpeta y entra en la tabla.

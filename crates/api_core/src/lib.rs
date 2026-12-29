@@ -13,6 +13,10 @@
 //! - API MPMS 12.2 (2021): tiquete de medidor y repetibilidad de pruebas ([`mpms12_2`]).
 //! - API MPMS 2.2A (2019): aforo de tanques verticales ([`mpms2_2a`]).
 //! - API MPMS 23.1 (2016): conciliación en oleoductos ([`mpms23_1`]).
+//! - API MPMS 12.2.5: volumen base de un probador con medidor maestro ([`mpms12_2_5`]).
+//! - API MPMS 4.9.4: volumen base de un probador por el método gravimétrico ([`mpms4_9_4`]).
+//! - API MPMS 14.3 (AGA 3): caudal por placa de orificio y su incertidumbre ([`mpms14_3`]).
+//! - API MPMS 14.5 (GPA 2172): propiedades del gas natural por su composición ([`mpms14_5`]).
 //! - API MPMS 16.2 (1994, R2012): masa por presión hidrostática ([`mpms16_2`]).
 //! - API MPMS 18.2 (2016): crudo de tanque a camión y su incertidumbre ([`mpms18_2`]).
 //! - API MPMS 19.1 (2017, R2022): pérdidas por evaporación en techo fijo ([`mpms19_1`]).
@@ -38,8 +42,11 @@ pub mod mpms11_5;
 pub mod mpms12_1_1;
 pub mod mpms12_2;
 pub mod mpms12_2_4;
+pub mod mpms12_2_5;
 pub mod mpms13_2;
 pub mod mpms13_3;
+pub mod mpms14_3;
+pub mod mpms14_5;
 pub mod mpms16_2;
 pub mod mpms17_4;
 pub mod mpms17_9;
@@ -47,6 +54,7 @@ pub mod mpms18_2;
 pub mod mpms19_1;
 pub mod mpms23_1;
 pub mod mpms2_2a;
+pub mod mpms4_9_4;
 pub mod norm;
 pub mod zones;
 
