@@ -1,7 +1,8 @@
 //! Pantalla Probador: volumen base de un probador por extracción de agua (API MPMS 12.2.4), en
 //! unidades USC (in³, °F, psig), con dos modos: una pasada (llenados de las medidas de prueba)
 //! y el BPV con la repetibilidad de las pasadas o viajes aceptados. En un tanque abierto, cada
-//! corrida lleva las lecturas de sus escalas y el BPV objetivo (§12.2).
+//! corrida lleva las lecturas de sus escalas y el BPV objetivo (§12.2). El tercer modo, pesando
+//! el agua (API MPMS 4.9.4), está en `prover_gm`.
 
 use crate::conv::Row;
 use crate::form::Screen;
@@ -10,6 +11,7 @@ use crate::modules::{
     Block, Field, Kind, ModForm, Problem, Spec, block, fx, lines, localize_cite, need, need_pos,
     norm_problem, num, numbers, pick, plain, row, step, with_cite,
 };
+use crate::prover_gm as gm;
 use crate::steps::Step;
 use api_core::calculator::TempUnit;
 use api_core::mpms11_5::round_half_up as r;
@@ -43,7 +45,7 @@ const fn f(
     }
 }
 
-static FIELDS: [Field; 15] = [
+const WATERDRAW: [Field; 15] = [
     f(
         "modo",
         ["Qué se calcula", "What is calculated", "O que se calcula"],
@@ -62,6 +64,14 @@ static FIELDS: [Field; 15] = [
                     "BPV y repetibilidad",
                     "BPV and repeatability",
                     "BPV e repetibilidade",
+                ],
+            ),
+            (
+                gm::MODE,
+                [
+                    "Volumen base pesando el agua",
+                    "Base volume by weighing the water",
+                    "Volume base pesando a água",
                 ],
             ),
         ]),
@@ -306,6 +316,20 @@ static FIELDS: [Field; 15] = [
     .narrow(),
 ];
 
+static FIELDS: [Field; WATERDRAW.len() + gm::FIELDS.len()] = {
+    let mut all = [WATERDRAW[0]; WATERDRAW.len() + gm::FIELDS.len()];
+    let mut i = 0;
+    while i < all.len() {
+        all[i] = if i < WATERDRAW.len() {
+            WATERDRAW[i]
+        } else {
+            gm::FIELDS[i - WATERDRAW.len()]
+        };
+        i += 1;
+    }
+    all
+};
+
 /// Un llenado leído de su renglón, ya con el CTDW y el Gcm que usa el cálculo.
 struct FillLine {
     bmv: f64,
@@ -488,6 +512,9 @@ fn read_pass(f: &ModForm, lang: Lang) -> Result<(Vec<FillLine>, w::PassInput), P
 }
 
 fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
+    if f.get("modo") == gm::MODE {
+        return gm::compute(f, lang);
+    }
     if f.get("modo") == "bpv" {
         return if f.get("tipo") == "tanque" {
             tank_bpv(f, lang)
@@ -869,6 +896,9 @@ fn tank_bpv(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
 /// (WDz, CPSp, CPLp y WDzb); en BPV, los viajes, el rango y el BPV. Los valores son los mismos
 /// que da la pantalla; se omiten si el cálculo no sale.
 fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
+    if f.get("modo") == gm::MODE {
+        return gm::steps(f, lang);
+    }
     compute(f, lang).ok()?;
     let sec = |s: &str| localize_cite(lang, s);
     let mut out = Vec::new();
@@ -1244,18 +1274,16 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
 }
 
 fn cite(f: &ModForm, _lang: Lang) -> String {
-    if f.get("modo") == "bpv" {
-        if f.get("tipo") == "tanque" {
+    match f.get("modo") {
+        "bpv" if f.get("tipo") == "tanque" => {
             "API MPMS 12.2.4 (1997, R2022) §9.3, §12.2.3 a §12.2.7 y Tabla 8"
-        } else {
-            "API MPMS 12.2.4 (1997, R2022) §8.1.12, §9 y Tabla 8"
         }
-        .to_string()
-    } else if f.get("pared") == "tanque" {
-        "API MPMS 12.2.4 (1997, R2022) §7, §10 y §12.2".to_string()
-    } else {
-        "API MPMS 12.2.4 (1997, R2022) §7, §10 y §12.1".to_string()
+        "bpv" => "API MPMS 12.2.4 (1997, R2022) §8.1.12, §9 y Tabla 8",
+        gm::MODE => "API MPMS 4.9.4 (2010, R2021) §5.2 y Anexo A",
+        _ if f.get("pared") == "tanque" => "API MPMS 12.2.4 (1997, R2022) §7, §10 y §12.2",
+        _ => "API MPMS 12.2.4 (1997, R2022) §7, §10 y §12.1",
     }
+    .to_string()
 }
 
 pub static SPEC: Spec = Spec {
@@ -1266,9 +1294,9 @@ pub static SPEC: Spec = Spec {
         "Volume base do provador",
     ],
     intro: [
-        "Calibración por extracción de agua (waterdraw), en in³, °F y psig. El CTDW de cada llenado se toma de MPMS 11.2.3 o, si se deja vacío, se calcula con MPMS 11.4.1. No cubre los probadores de volumen pequeño con detectores externos.",
-        "Waterdraw calibration, in in³, °F and psig. Each fill's CTDW comes from MPMS 11.2.3 or, if left out, is calculated with MPMS 11.4.1. It does not cover small volume provers with external detectors.",
-        "Calibração por extração de água (waterdraw), em in³, °F e psig. O CTDW de cada enchimento vem da MPMS 11.2.3 ou, se ficar vazio, é calculado com a MPMS 11.4.1. Não cobre os provadores de pequeno volume com detectores externos.",
+        "Calibración con agua, medida con medidas de prueba (waterdraw, en in³, °F y psig) o pesada en una balanza. Sin el CTDW, se calcula con MPMS 11.4.1. Con detectores externos, solo pesando el agua.",
+        "Calibration with water, measured with test measures (waterdraw, in in³, °F and psig) or weighed on a scale. Without the CTDW, it is calculated with MPMS 11.4.1. With external detectors, only by weighing the water.",
+        "Calibração com água, medida com medidas de prova (waterdraw, em in³, °F e psig) ou pesada em uma balança. Sem o CTDW, ele é calculado com a MPMS 11.4.1. Com detectores externos, só pesando a água.",
     ],
     fields: &FIELDS,
     compute,
@@ -1278,6 +1306,9 @@ pub static SPEC: Spec = Spec {
         ("pared", "simple"),
         ("tipo", "uni"),
         ("escala", "gal"),
+        ("sis", "usc"),
+        ("pg", "interno"),
+        ("sent", "uni"),
     ],
     steps,
 };

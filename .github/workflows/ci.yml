@@ -306,6 +306,13 @@ jobs:
           pt='?pantalla=probador&modo=bpv&tipo=tanque&objetivo=1000&corridas=231127.1048%201000.60%20-0.20%0A230921.0146%201000.60%200.60'
           URL="$pt" shot 1366x650-probador-tanque 1366 650 "$desk"
           URL="$pt" LENG=pt-BR shot 412-probador-tanque-portugues 412 2000
+          # Probador pesando el agua (MPMS 4.9.4): Anexos C (USC), B (SI) y F (tanque).
+          gm='?pantalla=probador&modo=gravimetrico&sis=usc&pg=externo&elev=1440&dpes=7.20&dref=7.84&gag=19.2&glg=6.2&idg=20.501&wtg=2.525&eg=28000000&gex=150698%2077%2077%2068%2034%2025%20345%0A150694%2077%2077%2068%2034%2026%20783%0A150690%2077%2077%2068%2034%2027%20302&bpvant=39.9029'
+          URL="$gm" shot 1366x650-probador-gravimetrico 1366 1200 "$desk"
+          URL="$gm" shot 412-probador-gravimetrico 412 3000
+          URL="$gm&pasos=1" shot 412-probador-gravimetrico-pasos 412 6400
+          URL='?pantalla=probador&modo=gravimetrico&sis=si&pg=externo&elev=438.9&dpes=7.20&dref=7.84&gag=34.56&glg=11.16&idg=520.73&wtg=64.12&eg=193000000&gex=150698%2025%2025%2020%20234%2025%20345%0A150694%2025%2025%2020%20234%2026%20783%0A150690%2025%2025%2020%20234%2027%20302&bpvant=151.044' LENG=en-US shot 1366x650-probador-gravimetrico-si-ingles 1366 1200 "$desk" --force-dark-mode
+          URL='?pantalla=probador&modo=gravimetrico&sis=usc&pg=tanque&elev=1440&dpes=7.20&dref=7.84&gcg=1.86&gta=150698%2077%2068%200%0A150694%2077%2068%200&bpvant=39.9228' LENG=pt-BR shot 412-probador-gravimetrico-tanque-portugues 412 2600
           # Estadística: Tipo A del ejemplo 1 (13.3 §5.5.5.4) y combinada del Anexo B.1.
           es='?pantalla=estadistica&modo=tipoa&valores=0.9745%200.9741%200.9746%200.9744%200.9746'
           URL="$es" shot 1366x650-estadistica 1366 650 "$desk"
@@ -540,7 +547,7 @@ jobs:
           sed -i 's#"/\./assets/#"./assets/#g' site/index.html site/assets/*.js
           if grep -q '"/\./assets/' site/index.html site/assets/*.js; then echo "quedan rutas absolutas"; exit 1; fi
           sed -i 's#<html>#<html lang="es">#' site/index.html
-          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF y densidad en línea (API MPMS 11.1), masa y volumen (11.5), tanques (12.1.1), agua y etanol (11.4.1, 11.3.3 y 11.3.4), medidor y probador (12.2, 12.2.4 y 12.2.5), estadística (13.2 y 13.3), medición marina (17.9 y 17.4), aforo de tanques (2.2A), conciliación (23.1), masa por presión hidrostática (16.2), carga a camión (18.2), pérdidas por evaporación (19.1), placa de orificio (14.3) y gas natural (14.5).">#' site/index.html
+          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF y densidad en línea (API MPMS 11.1), masa y volumen (11.5), tanques (12.1.1), agua y etanol (11.4.1, 11.3.3 y 11.3.4), medidor y probador (12.2, 12.2.4, 12.2.5 y 4.9.4), estadística (13.2 y 13.3), medición marina (17.9 y 17.4), aforo de tanques (2.2A), conciliación (23.1), masa por presión hidrostática (16.2), carga a camión (18.2), pérdidas por evaporación (19.1), placa de orificio (14.3) y gas natural (14.5).">#' site/index.html
           touch site/.nojekyll
           # Los cambios de arriba no deben tocar los scripts del HTML: sus huellas están en la CSP.
           python3 - site/index.html <<'PY'

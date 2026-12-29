@@ -1,6 +1,6 @@
 //! Calculadoras sencillas descritas por datos: cada una es una lista de campos (número, lista o
 //! elección) y una función que calcula bloques de renglones. Las usan las pantallas de MPMS
-//! 12.2.4, 12.2.5, 13.2, 13.3, 17.9, 17.4, 2.2A, 23.1, 16.2, 18.2, 19.1, 14.3 y 14.5, que comparten la misma forma: un modo, unos datos y unas
+//! 12.2.4, 12.2.5, 4.9.4, 13.2, 13.3, 17.9, 17.4, 2.2A, 23.1, 16.2, 18.2, 19.1, 14.3 y 14.5, que comparten la misma forma: un modo, unos datos y unas
 //! tablas de resultado. El cálculo está en `api_core`; aquí solo se leen los datos y se
 //! presentan los resultados redondeados como pide cada norma.
 
@@ -627,6 +627,14 @@ pub const EXAMPLES: &[(Screen, &str, Lang, &str)] = &[
         Lang::En,
         "42389.1924",
     ),
+    (Screen::Prover, crate::prover_gm::EX_C, Lang::Es, "39,9045"),
+    (Screen::Prover, crate::prover_gm::EX_B, Lang::En, "0.151051"),
+    (
+        Screen::Prover,
+        crate::prover_gm::EX_F,
+        Lang::Pt,
+        "151116,030",
+    ),
     (Screen::Prover, crate::prover::EJ4, Lang::Es, "231127,1048"),
     (
         Screen::Prover,
@@ -838,6 +846,11 @@ mod tests {
                 Screen::Master,
                 "?modo=corridas&liq=producto&api=57.2&nkf=2100&mi=1.000364&mf=1.000297&tipo=bi&gcp=18.6&wtp=0.375&ep=30000000&idp=29.25&rbi=131283%2052.4%20100%2052.2%2090%0A131365%2052.6%20100%2052.4%2090%0A131278%2052.6%20100%2052.4%2090%0A131367%2052.6%20100%2052.4%2090%0A131286%2052.5%20100%2052.2%2090",
                 "MPMS 12.2.5 §12.1.4",
+            ),
+            (
+                Screen::Prover,
+                "?modo=gravimetrico&sis=usc&pg=externo&sent=bi&elev=1440&dpes=7.20&dref=7.84&gag=19.2&glg=6.2&idg=20.501&wtg=2.525&eg=28000000&gex=150698%2077%2077%2068%2034%2025%20345%0A150694%2077%2077%2068%2034%2026%20783%0A150690%2077%2077%2068%2034%2027%20302&bpvant=39.9029",
+                "MPMS 4.9.4 §A.11.2",
             ),
         ];
         let screens: std::collections::BTreeSet<&str> = cases.iter().map(|c| c.0.key()).collect();

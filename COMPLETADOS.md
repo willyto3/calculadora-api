@@ -12,6 +12,7 @@ request o en el commit. Fechas de los commits (UTC).
 
 | Fecha | Qué quedó | Versión | Referencia |
 |---|---|---|---|
+| 29 dic | Probador, volumen base pesando el agua (método gravimétrico, MPMS 4.9.4, 2010, R2021): USC o SI, detectores internos o externos, doble pared y tanque, agua destilada o corregida por su conductividad; salen todos los valores impresos de los Anexos B y C | 0.12.0 | PR 69 |
 | 29 dic | Calculadora 18, Medidor maestro (MPMS 12.2.5, 2001, R2016): factor del medidor maestro contra un probador de desplazamiento, de volumen pequeño o un tanque, corridas de un probador unidireccional o bidireccional y volumen base con tres o más juegos, con las reglas de repetibilidad; pasan los cuatro ejemplos de §13 | 0.12.0 | PR 68 |
 | 29 dic | Calculadora 17, Gas natural (MPMS 14.5, GPA 2172, 2009, R2020): poder calorífico bruto, densidad relativa, compresibilidad y líquidos teóricos por la composición, seco, saturado o con agua medida, fracción C6+ y paso de un poder calorífico entre seco y húmedo; las propiedades de GPA 2145 las escribe quien calcula; pasan los ejemplos B.1 a B.10 y los del Anexo C | 0.12.0 | PR 67 |
 | 29 dic | Calculadora 16, Placa de orificio (MPMS 14.3, AGA 3): caudal másico y volumétrico de gas natural o de un líquido, en unidades de campo o SI, con presión aguas arriba o abajo, gas por densidad relativa, base del contrato e incertidumbre del caudal; pasan en la pantalla los ejemplos de 14.3.4 §5.3.7, 14.3.3 Anexo C y las Tablas 6 y 7 de 14.3.1 | 0.12.0 | PR 66 |

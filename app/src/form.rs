@@ -322,7 +322,7 @@ pub enum Screen {
     Fluids,
     /// Tiquete de medidor y repetibilidad de la prueba (MPMS 12.2).
     Meter,
-    /// Volumen base del probador por extracción de agua (MPMS 12.2.4).
+    /// Volumen base del probador por extracción de agua (MPMS 12.2.4) o pesándola (4.9.4).
     Prover,
     /// Límites de control de factores de medidor (MPMS 13.2) e incertidumbre (MPMS 13.3).
     Stats,
