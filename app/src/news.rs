@@ -32,6 +32,16 @@ pub const ITEMS: &[Item] = &[
     Item {
         version: "0.12.0",
         place: Where::Web,
+        screen: Some(Screen::Gas),
+        text: [
+            "Calculadora nueva, Gas natural (MPMS 14.5, GPA 2172): poder calorífico, densidad relativa, compresibilidad y líquidos de un gas a partir de su composición, seco o con agua.",
+            "New calculator, Natural gas (MPMS 14.5, GPA 2172): heating value, relative density, compressibility and liquids of a gas from its composition, dry or with water.",
+            "Calculadora nova, Gás natural (MPMS 14.5, GPA 2172): poder calorífico, densidade relativa, compressibilidade e líquidos de um gás a partir da sua composição, seco ou com água.",
+        ],
+    },
+    Item {
+        version: "0.12.0",
+        place: Where::Web,
         screen: Some(Screen::Orifice),
         text: [
             "Calculadora nueva, Placa de orificio (MPMS 14.3, AGA 3): caudal de gas natural o de un líquido, en unidades de campo o SI, y cuánto puede variar según tus equipos.",

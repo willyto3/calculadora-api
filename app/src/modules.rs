@@ -1,6 +1,6 @@
 //! Calculadoras sencillas descritas por datos: cada una es una lista de campos (número, lista o
 //! elección) y una función que calcula bloques de renglones. Las usan las pantallas de MPMS
-//! 12.2.4, 13.2, 13.3, 17.9, 17.4, 2.2A, 23.1, 16.2, 18.2, 19.1 y 14.3, que comparten la misma forma: un modo, unos datos y unas
+//! 12.2.4, 13.2, 13.3, 17.9, 17.4, 2.2A, 23.1, 16.2, 18.2, 19.1, 14.3 y 14.5, que comparten la misma forma: un modo, unos datos y unas
 //! tablas de resultado. El cálculo está en `api_core`; aquí solo se leen los datos y se
 //! presentan los resultados redondeados como pide cada norma.
 
@@ -44,6 +44,8 @@ pub enum Kind {
     Num,
     /// Varios números o renglones (un área de texto).
     Area,
+    /// Varios renglones con un nombre delante de los números (un área de texto).
+    Named,
     /// Una opción de la lista: clave y texto.
     Choice(&'static [(&'static str, T3)]),
 }
@@ -109,6 +111,11 @@ impl Field {
     /// Varios números o renglones.
     pub const fn area(key: &'static str, label: T3, modes: &'static [&'static str]) -> Field {
         Field::new(key, label, Kind::Area, false, modes)
+    }
+
+    /// Renglones con nombre y números, como los componentes de un gas.
+    pub const fn named(key: &'static str, label: T3, modes: &'static [&'static str]) -> Field {
+        Field::new(key, label, Kind::Named, false, modes)
     }
 
     /// Una opción de una lista.
@@ -276,7 +283,7 @@ impl Spec {
                         .map(|(_, t)| pick(lang, t).to_string())
                         .unwrap_or_else(|| v.to_string()),
                     // Renglones de un área: separados con « / » para que quepan en una celda.
-                    Kind::Area => crate::i18n::n(
+                    Kind::Area | Kind::Named => crate::i18n::n(
                         lang,
                         v.lines()
                             .map(str::trim)
@@ -331,6 +338,7 @@ impl Spec {
                 Kind::Choice(opts) => opts.iter().any(|(k, _)| *k == v.to_lowercase()),
                 Kind::Num => parse_num(&v).is_some(),
                 Kind::Area => numbers(&v).is_ok(),
+                Kind::Named => named_lines(&v).is_ok(),
             };
             if ok {
                 let v = if matches!(field.kind, Kind::Choice(_)) {
@@ -369,6 +377,39 @@ pub fn lines(s: &str) -> Result<Vec<Vec<f64>>, Problem> {
         .map(str::trim)
         .filter(|l| !l.is_empty())
         .map(numbers)
+        .collect()
+}
+
+/// Renglones con un nombre, que puede faltar, y sus números. El nombre termina en el primer
+/// número: «n-hexano 60 4755,9 …».
+pub fn named_lines(s: &str) -> Result<Vec<(String, Vec<f64>)>, Problem> {
+    s.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(|l| {
+            let mut name = String::new();
+            let mut xs = Vec::new();
+            for t in l
+                .split(|c: char| c.is_whitespace() || c == ';')
+                .filter(|t| !t.is_empty())
+            {
+                match parse_num(t) {
+                    Some(x) => xs.push(x),
+                    None if xs.is_empty() => {
+                        if !name.is_empty() {
+                            name.push(' ');
+                        }
+                        name.push_str(t);
+                    }
+                    None => return Err(Problem::NotANumber(t.to_string())),
+                }
+            }
+            if xs.is_empty() {
+                Err(Problem::NotANumber(name))
+            } else {
+                Ok((name, xs))
+            }
+        })
         .collect()
 }
 
@@ -571,6 +612,7 @@ pub static SPECS: &[&Spec] = &[
     &crate::truck::SPEC,
     &crate::evap::SPEC,
     &crate::orifice::SPEC,
+    &crate::gas::SPEC,
 ];
 
 #[cfg(test)]
@@ -626,6 +668,11 @@ pub const EXAMPLES: &[(Screen, &str, Lang, &str)] = &[
     (Screen::Orifice, crate::orifice::SI_EX1, Lang::En, "1899.78"),
     (Screen::Orifice, crate::orifice::LIQUID, Lang::Pt, "821,368"),
     (Screen::Orifice, crate::orifice::TABLE7, Lang::Es, "0,66"),
+    (Screen::Gas, crate::gas::B3, Lang::Es, "1164,4"),
+    (Screen::Gas, crate::gas::B6, Lang::En, "1162.2"),
+    (Screen::Gas, crate::gas::B9, Lang::Pt, "43,498"),
+    (Screen::Gas, crate::gas::B10, Lang::Es, "5129,2"),
+    (Screen::Gas, crate::gas::C1, Lang::Es, "1033,0"),
 ];
 
 /// Arma un formulario buscando cada campo por lo que dice su rótulo en español, no por su
@@ -685,6 +732,20 @@ mod tests {
             lines("1 2\n\n3 4").unwrap(),
             vec![vec![1.0, 2.0], vec![3.0, 4.0]]
         );
+    }
+
+    #[test]
+    fn lines_with_a_name() {
+        assert_eq!(
+            named_lines("C1 83,02 1010\n\n iso butano; 0.83; 3251.9\n5 6").unwrap(),
+            vec![
+                ("C1".to_string(), vec![83.02, 1010.0]),
+                ("iso butano".to_string(), vec![0.83, 3251.9]),
+                (String::new(), vec![5.0, 6.0]),
+            ]
+        );
+        assert!(named_lines("C1 83 x 1010").is_err());
+        assert!(named_lines("metano").is_err());
     }
 
     /// Un caso por pantalla que el núcleo rechaza: el mensaje dice la sección en los tres idiomas,
@@ -759,6 +820,11 @@ mod tests {
                 Screen::Orifice,
                 "?modo=caudal&fluido=liq&d=9&dt=8&dp=50&p=370&t=65&rho=50&mu=1",
                 "MPMS 14.3.4 §5.2.2.3",
+            ),
+            (
+                Screen::Gas,
+                "?modo=gas&u=usc&comp=C1%20100%201010%200.5539%200.0116&agua=mol&mol=100",
+                "MPMS 14.5 §7.1",
             ),
         ];
         let screens: std::collections::BTreeSet<&str> = cases.iter().map(|c| c.0.key()).collect();

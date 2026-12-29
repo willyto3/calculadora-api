@@ -4,7 +4,7 @@ Calculadora de medición de hidrocarburos líquidos de Black Dog Solutions: grav
 densidad a la base, factor de corrección de volumen (VCF), densidad en línea, conversiones,
 tanques, agua y etanol, medidor, probador, estadística de medición, medición marina, aforo de
 tanques, conciliación, masa por presión hidrostática,
-carga de crudo a camión, pérdidas por evaporación y placa de orificio (dieciséis calculadoras en la web; en Android están activas Gravedad API y VCF). Para trabajar en el repo, empieza por la
+carga de crudo a camión, pérdidas por evaporación, placa de orificio y gas natural (diecisiete calculadoras en la web; en Android están activas Gravedad API y VCF). Para trabajar en el repo, empieza por la
 [guía del repo](./GUIA-DEL-REPO.md). Todo en Rust: un núcleo de cálculo sin interfaz (`api_core`) y una app
 en [Dioxus 0.7](https://dioxuslabs.com) que compila para **web (WASM)** y **Android**.
 
@@ -16,7 +16,7 @@ volumen, API MPMS 12.1.1 para tanques, API MPMS 11.4.1, 11.3.3 y 11.3.4 para agu
 API MPMS 12.2 para el medidor, 12.2.4 para el probador, 13.2 y 13.3 para la estadística, 17.9
 y 17.4 para la medición marina, 2.2A para el aforo de tanques, 23.1 para la
 conciliación, 16.2 para la masa por presión hidrostática, 18.2 para la carga a camión, 19.1 para las
-pérdidas por evaporación y 14.3 para la placa de orificio. En el inicio del teléfono la línea es general:
+pérdidas por evaporación, 14.3 para la placa de orificio y 14.5 para el gas natural. En el inicio del teléfono la línea es general:
 «Medición de hidrocarburos líquidos».
 
 | Operación | Norma y sección |
@@ -46,6 +46,7 @@ pérdidas por evaporación y 14.3 para la placa de orificio. En el inicio del te
 | Crudo de tanque a camión: volumen neto por niveles o con medidor y su incertidumbre | API MPMS 18.2 (2016) §13.2 y Anexo B |
 | Pérdida anual por evaporación en tanques de techo fijo, en reposo y de trabajo | API MPMS 19.1 (2017, R2022) §4 |
 | Caudal de gas natural o de un líquido por una placa de orificio con tomas en las bridas, y su incertidumbre | API MPMS 14.3.4 (2019) §5.2 y §5.3, 14.3.3 (2013, R2021) §4 y §6 y 14.3.1 (2012, R2017) §12 |
+| Poder calorífico bruto, densidad relativa, compresibilidad y líquidos teóricos de un gas natural por su composición, seco o con agua | API MPMS 14.5 (2009, R2020) §7 y Anexos B y C |
 
 Grupos: crudo (tablas A), productos refinados (tablas B, subgrupo por densidad), lubricantes
 (tablas D). El núcleo también acepta α60 dado (aplicaciones especiales, tablas C), aunque la
@@ -130,6 +131,7 @@ calculadora-api/
 │   ├── src/mpms18_2.rs        # MPMS 18.2: crudo de tanque a camión y su incertidumbre
 │   ├── src/mpms19_1.rs        # MPMS 19.1: pérdidas por evaporación en techo fijo
 │   ├── src/mpms14_3.rs        # MPMS 14.3: caudal por placa de orificio (AGA 3)
+│   ├── src/mpms14_5.rs        # MPMS 14.5: propiedades del gas natural (GPA 2172)
 │   ├── tests/                 # ejemplos publicados en cada norma (un archivo por norma)
 │   └── examples/cross_check.rs
 ├── app/                       # interfaz Dioxus (web y Android)
@@ -515,6 +517,8 @@ redondeado da lo que imprime la norma (§13 de 12.2.4, §5.5.5.4 y B.1 de 13.3, 
 **Evaporación** (`?pantalla=evaporacion`): API MPMS 19.1 (2017, R2022), en ft, °F, psia y lb/año. Tanque: `modo` = `vertical` (`dv`, `hs`, `hlx`, `hln`, `hl`, `techo` = `cono`, `domo` o `plano`, `hr`) u `horizontal` (`lh`, `dh`). Temperatura: `aislado` = `no` (`tmax`, `tmin`, `sol`, `abs`, `tb`), `si` (`tbi`) o `ciclos` (`tbi`, `nhc`, `tbx`, `tbn`). Producto: `prod` = `crudo` o `refinado`, `mv`, y `pv` = `ab` (`a`, `b`) o `valor` (`pva`, `pvx`, `pvn`). Movimiento: `mov` = `q` (`q`) o `hq` (`hq`). Venteos: `pbx`, `pbn` (sin signo es vacío; con `%2B`, presión), `pa` y `junta` = `sold` o `pern`. `wl` da la pérdida también en barriles. La app no trae las tablas de MPMS 19.4: el peso molecular, las constantes de presión de vapor, la absortancia y el clima se escriben. Sin la presión de vapor da las temperaturas con las que se busca. Pruebas: cada paso del ejemplo §5 redondeado da el valor impreso; las pérdidas impresas (309, 1651 y 1960 lb/año) salen con esos intermedios de una a tres cifras, y sin redondear dan 316, 1664 y 1980 lb/año, 1 % más.
 
 **Placa de orificio** (`?pantalla=orificio`): API MPMS 14.3 (AGA 3), placa concéntrica con tomas en las bridas. `u` = `usc` (in, psia, in H₂O a 60 °F, °F, lb/ft³; da lb/h y ft³/h) o `si` (mm, kPa, °C, kg/m³; da kg/h y m³/h). Modo `caudal`: `fluido` = `gr` (gas con `gr`, `zs` y `zf`; opcionales `pb`, `tb` y `zb` para la base del contrato), `gas` o `liq` (con `rho` y, si se quiere el volumen a la base, `rhob`); `d`, `dt`, `mp` y `mt` (`304`, `316`, `monel` o `carbono`), `dp`, `p` absoluta, `toma` = `arriba` o `abajo`, `t`, `mu` y `k`. Modo `incertidumbre`: `ufl` = `gas` o `liq`, `beta`, `re`, `udp`, `up` y los ± `ed`, `edt`, `edp`, `erho`, `ep`, `ez`, `et` y `eg`. Las compresibilidades se escriben: MPMS 14.2 (AGA 8) no está en la app. Pruebas: los ejemplos de 14.3.4 §5.3.7, 14.3.3 Anexo C y 14.3.1 Tablas 6 y 7, en el núcleo y en la pantalla, y siete de los 72 casos de 14.3.4 §5.4; los 72 se comprobaron aparte, todos dentro de 16 ppm (la norma acepta 50). La Tabla 6 imprime 0,5728 porque redondea antes el ± del coeficiente de descarga; el resultado, ±0,57 %, es el mismo.
+
+**Gas natural** (`?pantalla=gas-natural`): API MPMS 14.5 (GPA 2172, 2009, R2020). `u` = `usc` (Btu/ft³ a 14,696 psia y 60 °F, psia) o `si` (MJ/m³ a 101,325 kPa y 15 °C, kPa). Modo `gas`: `comp`, un renglón por componente (`nombre % Hv G b relación`; el nombre y la relación gas/líquido son opcionales), `pb`, y `agua` = `seco`, `base`, `flujo` (`tf` y `pf`), `lb` (`lb`, en lb por millón de ft³) o `mol` (`mol`, en % mol). Modo `c6`: `comp` con los componentes pesados, que salen como uno solo. Modo `humedad`: `hv`, `paso` = `seco` o `humedo` (de dónde se parte), `pb`, `agua2` = `base` o `lb` (`lb2`). La app no trae las propiedades de GPA 2145: se escriben, y el botón «Copiar enlace» guarda la composición. La compresibilidad es la del método simple; el riguroso no está, porque pide la tabla completa de segundos coeficientes viriales. Pruebas: los ejemplos B.1 a B.10 y los cuatro del Anexo C dan el valor impreso; los de catorce componentes se comprobaron aparte, renglón por renglón, y en el repo van con los menores juntos en uno. Notas de la norma: en B.3 imprime 0,01744 para el agua, que da 0,017447; B.5 y B.6 usan el agua de la correlación sin la corrección de la base que pone la Tabla C.3; y en el segundo caso de B.10 la tabla repite 22,975 ft³/gal donde el cálculo da 22,456, como dice más abajo.
 
 ### Publicación en GitHub Pages
 

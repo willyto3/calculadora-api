@@ -370,6 +370,15 @@ jobs:
           URL='?pantalla=orificio&u=si&fluido=gas&d=50.8&dt=102.24&mp=316&mt=carbono&dp=4.98&p=1374&toma=abajo&t=30&rho=9.94929&rhob=0.752756&mu=0.010268&k=1.3' LENG=en-US shot 1366x650-orificio-si-ingles 1366 1100 "$desk" --force-dark-mode
           URL='?pantalla=orificio&fluido=liq&d=0.875&dt=8.071&mp=316&mt=carbono&dp=100&p=1000&t=75&rho=4.02316&rhob=4.01361&mu=0.106' LENG=pt-BR shot 412-orificio-liquido-portugues 412 2800
           URL='?pantalla=orificio&modo=incertidumbre&ufl=gas&beta=0.5&udp=50&up=250&ed=0.05&edt=0.25&edp=0.50&ep=0.50&ez=0.1&et=0.25&eg=0.60' shot 412-orificio-incertidumbre 412 2600
+          # Gas natural: ejemplos B.3, B.6, B.9 y B.10 y Anexo C.1 de 14.5.
+          gn='?pantalla=gas-natural&agua=base&comp=C1%2083.02%201010%200.5539%200.0116%2059.138%0AC2%207.45%201769.7%201.0382%200.0238%2037.488%0AOtros%209.53%202208.7366%201.70620%200.0356157%2037.6245'
+          URL="$gn" shot 1366x650-gas-natural 1366 1200 "$desk"
+          URL="$gn" shot 412-gas-natural 412 2800
+          URL="$gn&pasos=1" shot 412-gas-natural-pasos 412 6000
+          URL='?pantalla=gas-natural&agua=flujo&tf=76&pf=28&pb=14.65&comp=C1%2083.02%201010%200.5539%200.0116%2059.138%0AC2%207.45%201769.7%201.0382%200.0238%2037.488%0AOther%209.53%202208.7366%201.70620%200.0356157%2037.6245' LENG=en-US shot 1366x650-gas-natural-flujo-ingles 1366 1200 "$desk" --force-dark-mode
+          URL='?pantalla=gas-natural&u=si&agua=base&comp=C1%2083.02%2037.706%200.5539%200.00442%20442.17%0AC2%207.45%2066.066%201.0382%200.0091%20281.4%0AOutros%209.53%2082.458034%201.70620%200.01357125%20281.45218' LENG=pt-BR shot 412-gas-natural-si-portugues 412 2800
+          URL='?pantalla=gas-natural&modo=c6&comp=n-hexano%2060%204755.9%202.9754%200.0776%2024.38%0An-heptano%2030%205502.6%203.4597%200.0951%2021.73%0An-octano%2010%206249%203.944%200.1128%2019.57' shot 412-gas-natural-c6 412 2000
+          URL='?pantalla=gas-natural&modo=humedad&hv=1015&paso=humedo&pb=14.73&agua2=base' shot 412-gas-natural-humedad 412 1800
           # Prueba del medidor E.2, corrida 1 (desplazador cautivo, MPMS 12.2 Figura E.2).
           mp='?pantalla=medidor&grupo=producto&prueba=run&probador=cautivo&bpv=0.7109500&nkf=525&pulsos=374.650&tp=85.41&pp=81.0&tm=85.42&pm=84.2&tdr=75.11&gld=0.8&dp=741.614&mat=inox316&od=20&wt=1.5'
           URL="$mp" shot 1366x650-medidor-prueba 1366 650 "$desk"
@@ -522,7 +531,7 @@ jobs:
           sed -i 's#"/\./assets/#"./assets/#g' site/index.html site/assets/*.js
           if grep -q '"/\./assets/' site/index.html site/assets/*.js; then echo "quedan rutas absolutas"; exit 1; fi
           sed -i 's#<html>#<html lang="es">#' site/index.html
-          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF y densidad en línea (API MPMS 11.1), masa y volumen (11.5), tanques (12.1.1), agua y etanol (11.4.1, 11.3.3 y 11.3.4), medidor y probador (12.2 y 12.2.4), estadística (13.2 y 13.3), medición marina (17.9 y 17.4), aforo de tanques (2.2A), conciliación (23.1), masa por presión hidrostática (16.2), carga a camión (18.2), pérdidas por evaporación (19.1) y placa de orificio (14.3).">#' site/index.html
+          sed -i 's#<meta charset="UTF-8">#<meta charset="UTF-8">\n        <meta name="description" content="Calculadora de medición de hidrocarburos líquidos: gravedad API (ASTM D1298), VCF y densidad en línea (API MPMS 11.1), masa y volumen (11.5), tanques (12.1.1), agua y etanol (11.4.1, 11.3.3 y 11.3.4), medidor y probador (12.2 y 12.2.4), estadística (13.2 y 13.3), medición marina (17.9 y 17.4), aforo de tanques (2.2A), conciliación (23.1), masa por presión hidrostática (16.2), carga a camión (18.2), pérdidas por evaporación (19.1), placa de orificio (14.3) y gas natural (14.5).">#' site/index.html
           touch site/.nojekyll
           # Los cambios de arriba no deben tocar los scripts del HTML: sus huellas están en la CSP.
           python3 - site/index.html <<'PY'
