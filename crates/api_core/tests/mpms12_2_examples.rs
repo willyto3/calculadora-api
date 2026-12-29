@@ -53,8 +53,10 @@ fn example_d1_ticket() {
 
 #[test]
 fn table_b1_discrete_gsv() {
-    // GSV discreto = IV × CTL × CPL, a 0,01 bbl (MF = 1).
+    // GSV discreto = IV × CTL × CPL, a 0,01 bbl (MF = 1). Escenarios 1, 2, 5, 6, 7 y 8.
     for (iv, ctl, cpl, gsv) in [
+        (239_877.88, 0.957402, 1.000512, 229_777.15),
+        (257_658.36, 0.974899, 1.000454, 251_304.92),
         (257_831.32, 0.989288, 1.000333, 255_154.37),
         (263_134.88, 0.986619, 1.000339, 259_701.88),
         (240_285.75, 0.986066, 1.000456, 237_045.65),
@@ -210,6 +212,14 @@ fn example_d4_diesel_temperature_compensated() {
     assert_eq!((r.ctl, r.cpl), (1.0, 1.0));
     assert_eq!(r.gsv, 96_056.37);
     assert_eq!(r.price_density, 35.4);
+    // El ejemplo pone «N/A» en la temperatura y la presión: no cuentan aunque se escriban.
+    assert_eq!((r.ctl_raw, r.cpl_raw), (1.0, 1.0));
+    t.t = 900.0;
+    t.p = 9000.0;
+    assert_eq!(ticket(&t).unwrap().gsv, 96_056.37);
+    // Sin CMF, el CPL sí usa la temperatura.
+    t.factor = FactorKind::Mf;
+    assert!(ticket(&t).is_err());
 }
 
 #[test]
@@ -477,4 +487,19 @@ fn example_e4_master_meter() {
         imfs.push(r.imf);
     }
     assert_eq!(meter_factor_from_imf(&imfs).unwrap(), 0.9993);
+}
+
+/// Una presión negativa cuenta como 0 en el acero y en el líquido.
+#[test]
+fn negative_prover_pressure_counts_as_zero() {
+    let steel = ProverSteel {
+        gl_p: 6.20e-6,
+        gl_d: None,
+        od: 20.0,
+        wt: 0.5,
+        e: 30_000_000.0,
+        no_pressure: false,
+    };
+    assert_eq!(cps(&steel, -39.4), 1.0);
+    assert_eq!(round_half_up(cps(&steel, 39.4), 1e-6), 1.000050);
 }

@@ -70,10 +70,22 @@ impl Lang {
 /// Escribe un número ya formateado con el separador decimal del idioma: coma en español
 /// y portugués, punto en inglés. Recibe solo el número, nunca un texto con secciones de
 /// norma (como §11.1.6.2), que llevan punto en los tres idiomas.
+///
+/// Un cero no lleva signo: lo que al redondear queda en «-0,00» se escribe «0,00». Va aquí
+/// porque por aquí pasan los resultados, los datos de los pasos y lo que se copia.
 pub fn n(lang: Lang, s: impl AsRef<str>) -> String {
+    let s = unsigned_zero(s.as_ref());
     match lang {
-        Lang::En => s.as_ref().to_string(),
-        Lang::Es | Lang::Pt => s.as_ref().replace('.', ","),
+        Lang::En => s.to_string(),
+        Lang::Es | Lang::Pt => s.replace('.', ","),
+    }
+}
+
+/// Quita el signo menos de un número que es todo ceros.
+fn unsigned_zero(s: &str) -> &str {
+    match s.strip_prefix('-') {
+        Some(x) if x.contains('0') && x.chars().all(|c| matches!(c, '0' | '.' | ',')) => x,
+        _ => s,
     }
 }
 
@@ -257,7 +269,6 @@ pub struct Tr {
     pub density_at: &'static str,
     pub vcf_observed: &'static str,
     pub subgroup_mpms: &'static str,
-    pub not_converged: &'static str,
     pub calc: &'static str,
     pub report_rounding: &'static str,
     pub steps_word: &'static str,
@@ -344,7 +355,6 @@ pub static ES: Tr = Tr {
     density_at: "Densidad a",
     vcf_observed: "VCF observado →",
     subgroup_mpms: "Subgrupo MPMS 11.1",
-    not_converged: "La iteración de §11.1.6.2 no convergió en 15 pasos: revisa los datos.",
     calc: "Cálculo",
     report_rounding: "Redondeo de reporte: 0,1 °API, 0,0001 DR, 0,1 kg/m³ (D1298 §11).",
     steps_word: "pasos",
@@ -535,7 +545,6 @@ pub static EN: Tr = Tr {
     density_at: "Density at",
     vcf_observed: "Observed VCF →",
     subgroup_mpms: "MPMS 11.1 subgroup",
-    not_converged: "The §11.1.6.2 iteration did not converge in 15 steps: check the data.",
     calc: "Calculation",
     report_rounding: "Reporting rounding: 0.1 °API, 0.0001 RD, 0.1 kg/m³ (D1298 §11).",
     steps_word: "steps",
@@ -726,7 +735,6 @@ pub static PT: Tr = Tr {
     density_at: "Densidade a",
     vcf_observed: "VCF observado →",
     subgroup_mpms: "Subgrupo MPMS 11.1",
-    not_converged: "A iteração do §11.1.6.2 não convergiu em 15 passos: revise os dados.",
     calc: "Cálculo",
     report_rounding: "Arredondamento do relatório: 0,1 °API, 0,0001 DR, 0,1 kg/m³ (D1298 §11).",
     steps_word: "passos",
@@ -970,6 +978,46 @@ pub fn applied(lang: Lang, count: usize) -> String {
     }
 }
 
+/// Aviso de una referencia de escala que no es 15 °C, 60 °F ni 20 °C.
+pub fn scale_warning(lang: Lang, x: f64) -> String {
+    let x = n(lang, format!("{x}"));
+    match lang {
+        Lang::Es => format!(
+            "Escala referida a {x} °C: lo usual es 15 °C, 15,56 °C (60 °F) o 20 °C. Revisa que esté en °C; no es un límite de la norma (D1298 §10.5)."
+        ),
+        Lang::En => format!(
+            "Scale referred to {x} °C: 15 °C, 15.56 °C (60 °F) or 20 °C is usual. Check that it is in °C; this is not a limit of the standard (D1298 §10.5)."
+        ),
+        Lang::Pt => format!(
+            "Escala referida a {x} °C: o usual é 15 °C, 15,56 °C (60 °F) ou 20 °C. Confira se está em °C; não é um limite da norma (D1298 §10.5)."
+        ),
+    }
+}
+
+/// Aviso del menisco con el signo contrario o varias veces mayor que la Tabla 1 de D1298.
+pub fn meniscus_warning(lang: Lang, k: ReadingKind) -> String {
+    let table = match (k, lang) {
+        (ReadingKind::Api, _) => "−0,1 °API".to_string(),
+        (ReadingKind::RelativeDensity, Lang::Es) => "+0,0003 a +0,0014".into(),
+        (ReadingKind::RelativeDensity, Lang::En) => "+0,0003 to +0,0014".into(),
+        (ReadingKind::RelativeDensity, Lang::Pt) => "+0,0003 a +0,0014".into(),
+        (_, Lang::En) => "+0,3 to +1,4 kg/m³".into(),
+        _ => "+0,3 a +1,4 kg/m³".into(),
+    };
+    match lang {
+        Lang::Es => format!(
+            "Lo usual para el menisco es {table}: revisa el signo y el valor. No es un límite de la norma (D1298 Tabla 1)."
+        ),
+        Lang::En => format!(
+            "The usual meniscus correction is {}: check the sign and the value. This is not a limit of the standard (D1298 Table 1).",
+            table.replace(',', ".")
+        ),
+        Lang::Pt => format!(
+            "O usual para o menisco é {table}: confira o sinal e o valor. Não é um limite da norma (D1298 Tabela 1)."
+        ),
+    }
+}
+
 /// Aviso cuando la temperatura inicial y la final difieren más de 0,05 °C.
 pub fn spread_warning(lang: Lang, d: f64) -> String {
     let d = n(lang, format!("{d:.2}"));
@@ -1034,6 +1082,32 @@ pub fn error_text(lang: Lang, e: &FormError) -> String {
     }
 }
 
+/// Resultado que no cumplió el criterio de §11.1.6.2 en 15 iteraciones: por qué, y que sirve.
+/// Pasa con ρ60 en el límite del grupo (recortada, a menos de 0,001 kg/m³) o junto a la frontera
+/// entre dos subgrupos de productos (nota del paso 6).
+pub fn not_converged(lang: Lang, group: Group, rho60: f64) -> String {
+    if group.is_rho60_limit(rho60) {
+        let limit = n(lang, format!("{rho60:.1}"));
+        return match lang {
+            Lang::Es => format!(
+                "La densidad está en el límite del grupo: a 60 °F se toma {limit} kg/m³ (MPMS 11.1 §11.1.2.3)."
+            ),
+            Lang::En => format!(
+                "The density is at the group limit: {limit} kg/m³ is used at 60 °F (MPMS 11.1 §11.1.2.3)."
+            ),
+            Lang::Pt => format!(
+                "A densidade está no limite do grupo: a 60 °F usa-se {limit} kg/m³ (MPMS 11.1 §11.1.2.3)."
+            ),
+        };
+    }
+    match lang {
+        Lang::Es => "La iteración no convergió en 15 pasos por estar junto a la frontera entre dos subgrupos; el resultado sirve, dentro de la tolerancia (MPMS 11.1 §11.1.6.2, paso 6).",
+        Lang::En => "The iteration did not converge in 15 steps because it is next to the boundary between two subgroups; the result is usable, within tolerance (MPMS 11.1 §11.1.6.2, step 6).",
+        Lang::Pt => "A iteração não convergiu em 15 passos por estar junto à fronteira entre dois subgrupos; o resultado serve, dentro da tolerância (MPMS 11.1 §11.1.6.2, passo 6).",
+    }
+    .to_string()
+}
+
 /// Aviso al lado de una cantidad que se puede leer con separador de miles («435,218»): dice
 /// cómo se leyó, para que un volumen mil veces menor no pase callado.
 pub fn qty_hint(lang: Lang, s: &str) -> Option<String> {
@@ -1055,12 +1129,28 @@ pub fn qty_hint(lang: Lang, s: &str) -> Option<String> {
     })
 }
 
+/// Como [`qty_hint`], para un cuadro con varios números o renglones: dice cuál se puede leer con
+/// separador de miles (el primero) y cómo se leyó.
+pub fn qty_hint_any(lang: Lang, s: &str) -> Option<String> {
+    let mut parts = s
+        .split(|c: char| c.is_whitespace() || c == ';')
+        .filter(|t| !t.is_empty());
+    let many = parts.clone().count() > 1;
+    let t = parts.find(|t| crate::form::ambiguous_thousands(t))?;
+    let hint = qty_hint(lang, t)?;
+    Some(if many {
+        format!("«{t}»: {hint}")
+    } else {
+        hint
+    })
+}
+
 fn range_text(lang: Lang, e: &RangeError) -> String {
     // El valor fuera de rango, con 4 decimales a lo más (antes salía con hasta 13).
     let num = |x: f64| {
         let s = format!("{x:.4}");
         let s = s.trim_end_matches('0').trim_end_matches('.');
-        n(lang, if s == "-0" { "0" } else { s })
+        n(lang, s)
     };
     let (prefix, step) = match lang {
         Lang::Es => ("Fuera de rango de MPMS 11.1-2004", "paso"),
@@ -1295,6 +1385,16 @@ mod tests {
     }
 
     use super::*;
+
+    /// Un cero no lleva signo en ningún idioma, y un negativo de verdad sí.
+    #[test]
+    fn zero_has_no_sign() {
+        assert_eq!(n(Lang::Es, "-0.00"), "0,00");
+        assert_eq!(n(Lang::En, "-0.000000"), "0.000000");
+        assert_eq!(n(Lang::Pt, "-0"), "0");
+        assert_eq!(n(Lang::Es, "-0.01"), "-0,01");
+        assert_eq!(n(Lang::Es, "-"), "-");
+    }
     use api_core::OutOfRange;
 
     #[test]

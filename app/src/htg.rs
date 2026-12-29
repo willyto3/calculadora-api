@@ -65,6 +65,7 @@ static FIELDS: [Field; 23] = [
         ],
         MASS,
     )
+    .qty_when("up", &["pa"])
     .wide(),
     Field::choice(
         "dens",
@@ -87,6 +88,7 @@ static FIELDS: [Field; 23] = [
         ["Presión del sensor intermedio (P2)", "Middle sensor pressure (P2)", "Pressão do sensor intermediário (P2)"],
         MASS,
     )
+    .qty_when("up", &["pa"])
     .when("dens", &["p2"]),
     Field::num(
         "h",
@@ -133,6 +135,7 @@ static FIELDS: [Field; 23] = [
         ["Presión del vapor (P3)", "Vapor pressure (P3)", "Pressão do vapor (P3)"],
         MASS,
     ).signed()
+    .qty_when("up", &["pa"])
     .when("techo", &["fijo"]),
     Field::num(
         "ht",
@@ -243,9 +246,9 @@ static FIELDS: [Field; 23] = [
         MASS,
     ).qty()
     .hint([
-        "Primero sale el nivel; con él se lee V en la tabla de aforo y sale la masa.",
-        "The level comes first; read V in the capacity table with it and the mass follows.",
-        "Primeiro sai o nível; com ele se lê V na tabela de arqueação e sai a massa.",
+        "Primero sale el nivel; con él se lee V en la tabla de aforo y sale la masa. V y Yb van corregidos por la temperatura de la lámina (B.3).",
+        "The level comes first; read V in the capacity table with it and the mass follows. V and Yb are corrected for the shell temperature (B.3).",
+        "Primeiro sai o nível; com ele se lê V na tabela de arqueação e sai a massa. V e Yb vão corrigidos pela temperatura do costado (B.3).",
     ]),
     // Exactitud.
     Field::num(
@@ -416,6 +419,61 @@ fn accuracy(f: &ModForm) -> Result<f64, Problem> {
     c::accuracy(p, g, a).ok_or(Problem::Negative("ep"))
 }
 
+/// Avisos sobre datos que calculan pero no parecen medidas: el que manda va primero.
+fn warnings(lang: Lang, x: &c::Reading, l: &c::Level) -> Vec<String> {
+    let mut out = Vec::new();
+    if l.barely_covers_p2(x) {
+        out.push(
+            pick(
+                lang,
+                &[
+                    "El nivel sale casi a la altura del sensor P2. Si el líquido no lo cubre, esta densidad no vale: escribe la última medida (§5.3).",
+                    "The level comes out almost at sensor P2. If the liquid does not cover it, this density is not valid: type the last measured one (§5.3).",
+                    "O nível sai quase na altura do sensor P2. Se o líquido não o cobre, esta densidade não vale: digite a última medida (§5.3).",
+                ],
+            )
+            .to_string(),
+        );
+    }
+    let si = x.unit.is_si();
+    // En la Tierra la gravedad se aparta menos de 0,5 % de la estándar; el tope es criterio nuestro.
+    let g = x.unit.standard_gravity();
+    if (x.g / g - 1.0).abs() > 0.005 {
+        let g = if si {
+            format!("{} m/s²", fx(lang, g, 5))
+        } else {
+            format!("{} ft/s²", fx(lang, g, 5))
+        };
+        out.push(match lang {
+            Lang::Es => {
+                format!("La gravedad se aleja más de 0,5 % de la estándar ({g}): revisa la unidad.")
+            }
+            Lang::En => format!(
+                "Gravity is more than 0.5 % away from the standard one ({g}): check the unit."
+            ),
+            Lang::Pt => {
+                format!("A gravidade se afasta mais de 0,5 % da padrão ({g}): confira a unidade.")
+            }
+        });
+    }
+    let (lo, hi) = x.unit.density_limits();
+    if !(lo..=hi).contains(&l.density) {
+        let range = format!(
+            "{} – {} {}",
+            fx(lang, lo, 1),
+            fx(lang, hi, 1),
+            if si { "kg/m³" } else { "lb/ft³" }
+        );
+        let cite = localize_cite(lang, "MPMS 11.1-2004 §11.1.6.2");
+        out.push(match lang {
+            Lang::Es => format!("Densidad fuera del rango de crudos y productos ({range}, {cite}): revisa las unidades y las alturas."),
+            Lang::En => format!("Density outside the range of crudes and products ({range}, {cite}): check the units and heights."),
+            Lang::Pt => format!("Densidade fora da faixa de petróleos e produtos ({range}, {cite}): confira as unidades e as alturas."),
+        });
+    }
+    out
+}
+
 const DENSITY: T3 = ["Densidad", "Density", "Densidade"];
 const LEVEL: T3 = ["Nivel", "Level", "Nível"];
 const PRODUCT: T3 = ["Masa del producto", "Product mass", "Massa do produto"];
@@ -528,16 +586,26 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
         );
         if x.vapor.is_none() {
             b.notes.push(
-                p([
+                p(if f.get("wr").trim().is_empty() {
+                    [
+                        "Sin la masa del techo: si es flotante, este resultado la incluye. Escríbela para restarla (A.8).",
+                        "Without the roof mass: if it is a floating roof, this result includes it. Type it to deduct it (A.8).",
+                        "Sem a massa do teto: se é flutuante, este resultado a inclui. Digite-a para subtraí-la (A.8).",
+                    ]
+                } else {
+                    [
                     "Cerca del fondo el techo flotante se apoya en sus patas y deja de pesar sobre el líquido: ahí este cálculo no vale (A.8).",
                     "Near the bottom the floating roof rests on its legs and stops loading the liquid: this calculation does not hold there (A.8).",
                     "Perto do fundo o teto flutuante se apoia nas pernas e deixa de pesar sobre o líquido: aí este cálculo não vale (A.8).",
-                ])
+                    ]
+                })
                 .to_string(),
             );
         }
         out.push(b);
     }
+    // Junto al primer resultado, antes de las notas de siempre.
+    out[0].notes.splice(0..0, warnings(lang, &x, &l));
     Ok(out)
 }
 
@@ -598,19 +666,26 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
             n(lang, v.dv.unwrap_or(x.air).to_string())
         );
     }
-    data += &format!("; D = {}", fx(lang, l.density, 4));
+    let mut heights = String::new();
     for (k, v) in [("Hb", txt("hb")), ("Ho", txt("ho"))] {
         if !v.is_empty() {
-            data += &format!("; {k} = {v}");
+            heights += &format!("; {k} = {v}");
         }
     }
-    out.push(step(p(LEVEL), &s("A.4"), data, l.level, 6, ul));
+    out.push(step(
+        p(LEVEL),
+        &s("A.4"),
+        format!("{data}; D = {}{heights}; {g}; {da}", fx(lang, l.density, 4)),
+        l.level,
+        6,
+        ul,
+    ));
     if let Some((t, m)) = m {
         out.push(step(
             p(AREA),
             &s("A.5"),
             format!(
-                "V = {}; Yb = {}; L = {}",
+                "V = {}; Yb = {}; L = {}{heights}",
                 fx(lang, t.volume, 3),
                 fx(lang, t.heel, 3),
                 fx(lang, l.level, 4)
@@ -622,7 +697,11 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
         out.push(step(
             p(HEAD),
             &s("A.6"),
-            format!("AE = {}; {g}", fx(lang, m.area, 4)),
+            format!(
+                "AE = {}; {data}; L = {}{heights}; {g}; {da}",
+                fx(lang, m.area, 4),
+                fx(lang, l.level, 4)
+            ),
             m.head,
             2,
             um,
@@ -682,9 +761,9 @@ pub static SPEC: Spec = Spec {
         "Massa por pressão hidrostática",
     ],
     intro: [
-        "Tanque cilíndrico vertical con sensores de presión (HTG): densidad, nivel y masa. API retiró esta norma en 2023; sirve para estudio y para sistemas que aún la usan.",
-        "Upright cylindrical tank with pressure sensors (HTG): density, level and mass. API withdrew this standard in 2023; it is here for study and for systems that still use it.",
-        "Tanque cilíndrico vertical com sensores de pressão (HTG): densidade, nível e massa. A API retirou esta norma em 2023; serve para estudo e para sistemas que ainda a usam.",
+        "Tanque cilíndrico vertical con sensores de presión (HTG): densidad, nivel y masa. No vale para tanques a presión (§1). API retiró esta norma en 2023; sirve para estudio y para sistemas que aún la usan.",
+        "Upright cylindrical tank with pressure sensors (HTG): density, level and mass. Not for pressurized tanks (§1). API withdrew this standard in 2023; it is here for study and for systems that still use it.",
+        "Tanque cilíndrico vertical com sensores de pressão (HTG): densidade, nível e massa. Não vale para tanques pressurizados (§1). A API retirou esta norma em 2023; serve para estudo e para sistemas que ainda a usam.",
     ],
     fields: &FIELDS,
     compute,
@@ -824,5 +903,66 @@ mod tests {
             err(&D2.replace("&v=1000", "&v=1000&vw=5")),
             Problem::Bad(_)
         ));
+    }
+
+    const NOISY: &str = "?up=kpa&h=2.5&g=9.80665&da=1.2&p1=9.99&p2=0.002&techo=flotante&hb=0.3&v=280.05&yb=30&wr=1000";
+
+    /// P2 en el vapor con 2 Pa de ruido: sale un número, pero con aviso junto a la masa.
+    #[test]
+    fn level_at_p2_warns() {
+        let b = run(NOISY, Lang::Es);
+        assert_eq!(get(&b, "Nivel (m)"), "2,801");
+        assert!(b[0].notes[0].contains("sensor P2"));
+        // Techo fijo, sin volumen: el aviso va con la densidad.
+        let b = run(
+            "?up=kpa&h=2.5&g=9.80665&da=1.2&p1=10.504&p2=0.505&p3=0.5&ht=12&dv=1.25",
+            Lang::En,
+        );
+        assert!(b[0].notes[0].contains("sensor P2"));
+        // Los ejemplos de la norma no llevan avisos.
+        for q in [D2, D2_USC] {
+            assert!(run(q, Lang::Es)[0].notes.is_empty());
+        }
+    }
+
+    /// Un error de unidad da un número absurdo: se avisa con la densidad o con la gravedad.
+    #[test]
+    fn unit_mistakes_warn() {
+        let notes = |q: &str| run(q, Lang::Es)[0].notes.join(" ");
+        let q = "?up=kpa&p1=80&p2=60&h=2.5&techo=flotante";
+        assert!(!notes(q).contains("ensidad fuera"));
+        assert!(notes(&format!("{q}&g=32.17")).contains("9,80665 m/s²"));
+        assert!(notes(&format!("{q}&g=9.76")).find("gravedad").is_none());
+        assert!(notes(&q.replace("h=2.5", "h=0.25")).contains("470,4 – 1209,5 kg/m³"));
+        assert!(notes(&format!("{q}&da=1200")).contains("Densidad fuera"));
+        let usc = "?up=psi&p1=14.92&p2=11.41&h=95&techo=flotante";
+        assert!(notes(usc).contains("29,4 – 75,5 lb/ft³"));
+        // En Pa, tres decimales son miles mal escritos; en kPa son lo normal.
+        let p1 = SPEC.fields.iter().find(|x| x.key == "p1").unwrap();
+        let (mut f, _) = SPEC.parse_query("?up=pa&p1=101.537");
+        assert!(p1.qty_hint(Lang::Es, &f).is_some());
+        f.set("up", "kpa".into());
+        assert!(p1.qty_hint(Lang::Es, &f).is_none());
+    }
+
+    /// Techo flotante sin su masa: el resultado la incluye y se dice.
+    #[test]
+    fn blank_roof_mass_is_said() {
+        let q = "?up=kpa&techo=flotante&p1=95.2&p2=71.9&h=3&da=1.05&g=9.7791&hb=0.35&ho=0.05&v=3541.2&yb=142.6&vw=12.5";
+        let b = run(q, Lang::Es);
+        assert_eq!(get(&b, "Masa del producto (kg)"), "2806237");
+        assert!(b[2].notes[0].starts_with("Sin la masa del techo"));
+        let q = format!("{q}&wr=41250");
+        let b = run(&q, Lang::Es);
+        assert_eq!(get(&b, "Masa del producto (kg)"), "2764987");
+        assert_eq!(b[2].notes.len(), 1);
+        assert!(b[2].notes[0].contains("patas"));
+        // El paso de la masa sobre P1 lleva todos los datos de A.6.
+        let st = steps(&SPEC.parse_query(&q).0, Lang::Es).unwrap();
+        let head = &st[3];
+        assert!(head.section.ends_with("A.6"));
+        for k in ["AE =", "P1 =", "L =", "Hb =", "Ho =", "g =", "DA ="] {
+            assert!(head.data.contains(k), "{k}");
+        }
     }
 }

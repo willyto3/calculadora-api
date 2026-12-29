@@ -50,7 +50,7 @@ Grupos: crudo (tablas A), productos refinados (tablas B, subgrupo por densidad),
 (tablas D). El núcleo también acepta α60 dado (aplicaciones especiales, tablas C), aunque la
 interfaz todavía no lo expone.
 
-**No cubre:** GLP y LGN (MPMS 11.2.4), buques de MPMS 12.1.1 (trimado y escora) ni los
+**No cubre:** GLP y LGN (MPMS 11.2.4), las tablas de trimado y escora de cada buque ni los
 escenarios 1 a 3 de MPMS 11.3.4.
 Fuera de los límites de MPMS 11.1 (−50 a 150 °C, 0 a 1500 psig, rangos de densidad de
 §11.1.2) el cálculo devuelve un error de rango; no extrapola.
@@ -420,7 +420,7 @@ prueba la cuenta correcta.
   base; o el CTDW de una calibración con agua (Ec. 12). Con la discriminación de la Tabla 2:
   temperatura a 0,05 °C, Δp a 1 kPa, densidades a 0,001 kg/m³ y factores a 6 decimales, con la
   mitad hacia arriba. Avisa fuera de 1 a 40 °C (§5) y por encima de 800 kPa (§6.4); fuera de 0 a
-  100 °C da error, porque el agua no es líquida a presión atmosférica.
+  100 °C da error, también en el CTDW, porque el agua no es líquida a presión atmosférica.
 - **Etanol** (API MPMS 11.3.3-2019): CTL con MPMS 11.1 como aplicación especial y el α60 del
   grado (99+ % o 95 a 99 %; con base métrica, el α en 1/°C de la norma), CPL del Anexo E con
   P0 = 0 manométrica, CTPL a 5 decimales, volumen y densidad.
@@ -452,8 +452,9 @@ kg/m³); la densidad puede ser la de la base u observada (kg/m³ a su temperatur
 llevada a la base con MPMS 11.1 Tipo 2 o 2M). CTL y CPL de MPMS 11.1 por separado a 6
 decimales, MF a 4, CSW a 5 y %S&W a 3 (Tabla 7); volúmenes a 0,01 bbl o 0,001 m³ (Tabla 8), cada
 uno redondeado antes del siguiente. RHObWA sin redondear y densidad de precio a 0,1 (§8). Debajo,
-la repetibilidad de una prueba por rango fijo (§12.3) con los IMF o los pulsos de cada corrida y
-el MF promedio de los IMF (Ec. 20). El método continuo no está. Si el contador dio la vuelta
+la repetibilidad de una prueba por rango fijo (§12.3, 5 corridas en 0,05 % o 3 en 0,02 %) con los
+IMF o los pulsos de cada corrida y el MF promedio de los IMF (Ec. 20). En la prueba, `probador` = `tanque` es un
+tanque atmosférico: CPSp y CPLp van en 1 (§10.5). El método continuo no está. Si el contador dio la vuelta
 (cierre menor que la apertura), `vuelta` es la lectura en la que vuelve a cero e IV = vuelta − MRo
 + MRc. Enlace: `base`, `iv` o `mro`, `mrc` y `vuelta`, `mf`, `d`, `ud` (`api`, `dr`, `d15`, `d20`, `obs`), `td`, `pd`, `grupo`, `t`, `p`, `up`
 (`psi`, `kpa`, `bar`), `sw`, `corridas` y `tipo` (`imf`, `pulsos`). Pruebas
@@ -464,13 +465,15 @@ discretos de la Tabla B.1 y la repetibilidad de las Tablas F.1 y F.2.
 **Probador** (`?pantalla=probador`): volumen base de un probador por extracción de agua con API
 MPMS 12.2.4 (1997, R2022), en in³, °F y psig. Modo `pasada`: los llenados de las medidas de
 prueba (`llenados`, un renglón por medida con BMV, SR, Ttm y CTDW; sin el CTDW se calcula con
-MPMS 11.4.1 §6.7 desde Tp y Ttm), `gcm`, `tp`, `pp`, `gc`,
-`pared` (`simple`, `doble`), `id`, `wt` y `e` dan BMVa, CCTS y WD de cada llenado y WDz, CPSp,
-CPLp y WDzb. Modo `bpv`: los volúmenes aceptados (`volumenes`; `tipo=bi` suma ida y vuelta) dan
+MPMS 11.4.1 §6.7 desde Tp y Ttm; un quinto número es el Gcm de esa medida y, en ese renglón, un CTDW de 0 se
+calcula), `gcm`, `tp`, `pp`, `gc`, `pared` (`simple`, `doble`, `tanque`), `id`, `wt` y `e` dan BMVa, CCTS y WD de cada llenado y WDz, CPSp,
+CPLp y WDzb. Modo `bpv`: los volúmenes aceptados (`volumenes`; `tipo=bi` suma ida y vuelta; con `tipo=tanque`,
+`corridas` lleva WDzb y las dos lecturas de escala, SRu y SRl, por renglón, `objetivo` el BPV buscado y `escala` su unidad, §12.2.3) dan
 el rango (§9.4), si está dentro de 0,020 % y el BPV en in³, galones y barriles. El CTDW es dato
 (MPMS 11.2.3) o, si se deja vacío, se calcula con MPMS 11.4.1, que puede diferir en la sexta cifra
 (en el ejemplo 1, 0,999939 frente a 0,999932). No cubre los probadores de volumen pequeño con
-detectores externos. Pruebas: ejemplos 1 y 2 de §13 en el núcleo y en la pantalla.
+detectores externos. Pruebas: ejemplos 1, 2 y 4 de §13 en el núcleo y en la pantalla, y el
+BPV del 3.
 
 Probador, Estadística y Medición marina muestran también los pasos del cálculo de cada modo, con
 sección, datos y resultado sin redondear, y «Copiar pasos»; las pruebas comprueban que cada paso
@@ -479,17 +482,17 @@ redondeado da lo que imprime la norma (§13 de 12.2.4, §5.5.5.4 y B.1 de 13.3, 
 
 **Estadística** (`?pantalla=estadistica`): límites de control de los factores de medidor con API MPMS 13.2 (2018), Anexo C, e incertidumbre con API MPMS 13.3 (2017). Modos: `xmr` (gráfico XmR con los MF en orden, `mf`), `rango` (MF y rango de sus corridas, `mf`, `rr` y `n`), `corridas` (factores de prueba, un MF por renglón, `pruebas`), `tipoa` (valores repetidos, `valores`), `porrango` (rango `w` de `nv` valores, Anexo E) y `combinada` (`componentes`: c, u y grupo de correlación por renglón; `k`, 2 si falta). Pruebas: §5.5.5.4 ejemplos 1 a 3 y Anexo B.1 de 13.3 en la pantalla; el factor de Student de 13.2 en el núcleo; los límites de las Tablas C.4 a C.6 se comprobaron fuera del repositorio, porque salen de la Tabla 3 entera de la norma.
 
-**Medición marina** (`?pantalla=marina`): factor de experiencia del buque con API MPMS 17.9 (2019) y fórmula de cuña con API MPMS 17.4 (2016). Modos: `primario` (`viajes`: TCV del buque y de tierra por renglón; banda de ±0,30 % y al menos 5 viajes que califican), `alterno` (`relaciones` buque / tierra, prueba de Dixon al 90 % del Anexo F), `cuna` (`u`, `d`, `trim`, `lbp`, `s`, `l`, `tv` y `proa`; da F, el sondeo ajustado A, el largo de la cuña, A / 2 para la tabla y el volumen en cadena, §7) y `simple` (`trim`, `lbp`, `a` y `w`, fórmula C.3). Pruebas: Anexos A y F de 17.9 y A.3.1 y C.3 de 17.4 en la pantalla y en el núcleo. En A.3.1 el cálculo en cadena da 132,12 bbl; la norma imprime 131,98 con redondeos intermedios.
+**Medición marina** (`?pantalla=marina`): factor de experiencia del buque con API MPMS 17.9 (2019) y fórmula de cuña con API MPMS 17.4 (2016). Modos: `primario` (`viajes`: TCV del buque menos OBQ o ROB y TCV de tierra por renglón, o el del buque completo con el OBQ o ROB como tercer número; un viaje de relación menor de 0,98 o mayor de 1,02 no entra, §5.2; banda de ±0,30 % y al menos 5 viajes que califican), `alterno` (`relaciones` buque / tierra, prueba de Dixon al 90 % del Anexo F), `cuna` (`u`, `d`, `trim`, `lbp`, `s`, `l`, `tv` y `proa`; da F, el sondeo ajustado A, el largo de la cuña, A / 2 para la tabla y el volumen en cadena, §7) y `simple` (`trim`, `lbp`, `a`, `w` y, opcional, `lt` para revisar que haya cuña, fórmula C.3). Pruebas: Anexos A y F de 17.9 y A.3.1 y C.3 de 17.4 en la pantalla y en el núcleo. En A.3.1 el cálculo en cadena da 132,12 bbl; la norma imprime 131,98 con redondeos intermedios.
 
 **Aforo de tanques** (`?pantalla=aforo`): API MPMS 2.2A (2019), en ft, in y °F. Modos: `intervalo` (`vl1`, `vh1`, `vl2`, `vh2`: volúmenes de la tabla anterior y la nueva a los mismos dos niveles; da los años hasta la próxima calibración, Tabla A.1), `circunferencia` (`c`, `t`, `cinta`; `salto` = `no`, `platina` o `traslapo` con `ns`, `es`, `as` y `dn`; `g1`, `h1`, `g2`, `h2`), `anillos` (`anillos`: circunferencia interior, espesor y alto por renglón; `g`), `cinta` (`ct`, `cm`, `cert`, `tc`), `lamina` (`v`, `tl`, `ta`, `aislado`, `tt`) e `inclinacion` (`inc`). No arma la tabla de aforo completa: faltan el fondo, los desplazadores y el techo. Pruebas: Tabla A.2, Anexo B y Anexo D en el núcleo y en la pantalla. En B.1.6 la norma imprime 210,4405 ft para un anillo cuyos propios datos suman 210,4403.
 
-**Conciliación** (`?pantalla=conciliacion`): API MPMS 23.1 (2016), en la unidad que se escriba. Modos: `periodo` (`bi`, `r`, `ci`, `d`; `contra` = `recibos` o `entregas`; `signo` = `negativa` o `positiva` para la pérdida), `acumulado` (`periodos`: cantidad y L/G por renglón, en la misma unidad; da la suma acumulada y la móvil), `limites` (`lg` en %, y `nuevos` para comparar periodos nuevos con los límites de la historia), `factores` (`mf`: límites con rangos móviles para menos de 24 factores) y `tendencia` (`xy` por renglón y `x` para proyectar). Avisa los puntos fuera de los límites y cinco seguidos de un lado de la media o en una dirección (§4.5.7). Pruebas: Tablas 1, 2, A.1, A.2 y A.3 y la recta de A.2, en el núcleo y en la pantalla. En la recta la norma imprime 51,9 para el corte porque redondea antes la pendiente; sin redondear da 52,0. Los límites que siguen una tendencia (§4.8.4) no están: la norma no trae ejemplo.
+**Conciliación** (`?pantalla=conciliacion`): API MPMS 23.1 (2016), en la unidad que se escriba. Modos: `periodo` (`bi`, `r`, `ci`, `d`; `contra` = `recibos` o `entregas`; `signo` = `negativa` o `positiva` para la pérdida), `acumulado` (`periodos`: cantidad y L/G por renglón, en la misma unidad; da la suma acumulada y la móvil), `limites` (`lg` en %, y `nuevos` para comparar periodos nuevos con los límites de la historia), `factores` (`mf`: límites con rangos móviles para menos de 24 factores y con la desviación estándar desde 24) y `tendencia` (`xy` por renglón y `x` para proyectar). Avisa los puntos fuera de los límites y cinco seguidos de un lado de la media o en una dirección (§4.5.7). Pruebas: Tablas 1, 2, A.1, A.2 y A.3 y la recta de A.2, en el núcleo y en la pantalla. En la recta la norma imprime 51,9 para el corte porque redondea antes la pendiente; sin redondear da 52,0. Los límites que siguen una tendencia (§4.8.4) no están: la norma no trae ejemplo.
 
 **Masa por presión** (`?pantalla=masa-presion`): API MPMS 16.2 (1994, R2012). La unidad de presión, `up` (`pa`, `kpa`, `mbar`, `bar`; `inh2o`, `psi`), decide el sistema: m, m³, kg/m³ y kg, o ft, ft³, lb/ft³ y lb. Modo `masa`: `p1`; `dens` = `p2` (con `p2` y `h`) o `dato` (con `d`); `techo` = `fijo` (con `p3`, `ht` y `dv`) o `flotante` (con `wr`); opcionales `da`, `g`, `hb`, `ho`; y los volúmenes de la tabla de aforo `v`, `yb` y `vw` (`uv` = `ft3` o `bbl`). Sin `v` da la densidad y el nivel, con los que se lee la tabla. Modo `exactitud`: `ep`, `ea` y `eg`. Pruebas: ejemplo D.2 en Pa y en pulgadas de agua y Tabla A-2, en el núcleo y en la pantalla. Erratas de la norma: imprime 10,000 kg donde sus datos dan 1 000 000 kg, y 1067.391 ft² en la lista de datos donde el cálculo usa 1076.391 ft².
 
 **Carga a camión** (`?pantalla=camion`): API MPMS 18.2 (2016), solo crudo, en bbl, °F y psig. Modo `estatico`: `lo`, `lc` y `dl` (niveles y su ±), `lt`, `ltc` y `dlt` (tabla de aforo en bbl por unidad de nivel), `lw` y `dlw` (agua libre). Modo `dinamico`: `ivo`, `ivc`, `div`, `mf` y `dmf`. Los dos: `api`, `t`, `p` y `sw` con sus ± `dapi`, `dt`, `dp` y `dsw`, y `meta` para comparar con un máximo en %. CTL y CPL salen de MPMS 11.1-2004; las incertidumbres, del Anexo B. Pruebas: ejemplos 1 y 2 de §13.2, en el núcleo y en la pantalla. La ecuación impresa para el ± del GOV no lleva la lectura del agua libre, pero el ±0,42 bbl del ejemplo 1 solo sale con ella: se incluye, y con `dlw=0` queda la ecuación impresa. Erratas de la norma: 10.010147 ft donde 10 ft 1 1/4 in son 10,104167 ft, y 178.38 bbl donde sus factores dan 174,38.
 
-**Evaporación** (`?pantalla=evaporacion`): API MPMS 19.1 (2017, R2022), en ft, °F, psia y lb/año. Tanque: `modo` = `vertical` (`dv`, `hs`, `hlx`, `hln`, `hl`, `techo` = `cono`, `domo` o `plano`, `hr`) u `horizontal` (`lh`, `dh`). Temperatura: `aislado` = `no` (`tmax`, `tmin`, `sol`, `abs`, `tb`), `si` (`tbi`) o `ciclos` (`tbi`, `nhc`, `tbx`, `tbn`). Producto: `prod` = `crudo` o `refinado`, `mv`, y `pv` = `ab` (`a`, `b`) o `valor` (`pva`, `pvx`, `pvn`). Movimiento: `mov` = `q` (`q`) o `hq` (`hq`). Venteos: `pbx`, `pbn`, `pa` y `junta` = `sold` o `pern`. `wl` da la pérdida también en barriles. La app no trae las tablas de MPMS 19.4: el peso molecular, las constantes de presión de vapor, la absortancia y el clima se escriben. Sin la presión de vapor da las temperaturas con las que se busca. Pruebas: cada paso del ejemplo §5 redondeado da el valor impreso; las pérdidas impresas (309, 1651 y 1960 lb/año) salen con esos intermedios de una a tres cifras, y sin redondear dan 316, 1664 y 1980 lb/año, 1 % más.
+**Evaporación** (`?pantalla=evaporacion`): API MPMS 19.1 (2017, R2022), en ft, °F, psia y lb/año. Tanque: `modo` = `vertical` (`dv`, `hs`, `hlx`, `hln`, `hl`, `techo` = `cono`, `domo` o `plano`, `hr`) u `horizontal` (`lh`, `dh`). Temperatura: `aislado` = `no` (`tmax`, `tmin`, `sol`, `abs`, `tb`), `si` (`tbi`) o `ciclos` (`tbi`, `nhc`, `tbx`, `tbn`). Producto: `prod` = `crudo` o `refinado`, `mv`, y `pv` = `ab` (`a`, `b`) o `valor` (`pva`, `pvx`, `pvn`). Movimiento: `mov` = `q` (`q`) o `hq` (`hq`). Venteos: `pbx`, `pbn` (sin signo es vacío; con `%2B`, presión), `pa` y `junta` = `sold` o `pern`. `wl` da la pérdida también en barriles. La app no trae las tablas de MPMS 19.4: el peso molecular, las constantes de presión de vapor, la absortancia y el clima se escriben. Sin la presión de vapor da las temperaturas con las que se busca. Pruebas: cada paso del ejemplo §5 redondeado da el valor impreso; las pérdidas impresas (309, 1651 y 1960 lb/año) salen con esos intermedios de una a tres cifras, y sin redondear dan 316, 1664 y 1980 lb/año, 1 % más.
 
 ### Publicación en GitHub Pages
 

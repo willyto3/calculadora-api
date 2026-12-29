@@ -49,9 +49,9 @@ static FIELDS: [Field; 13] = [
             (
                 "factores",
                 [
-                    "Límites para pocos factores de medidor",
-                    "Limits for a few meter factors",
-                    "Limites para poucos fatores do medidor",
+                    "Límites para factores de medidor",
+                    "Limits for meter factors",
+                    "Limites para fatores do medidor",
                 ],
             ),
             (
@@ -112,6 +112,7 @@ static FIELDS: [Field; 13] = [
         ],
         CUMUL,
     )
+    .qty()
     .hint([
         "En orden y en la misma unidad: si los recibos van en miles de barriles, el L/G también.",
         "In order and in the same unit: if receipts are in thousand barrels, so is L/G.",
@@ -152,9 +153,9 @@ static FIELDS: [Field; 13] = [
         MF,
     )
     .hint([
-        "Para menos de 24 pruebas: la desviación se estima con la diferencia entre factores seguidos.",
-        "For fewer than 24 provings: the deviation is estimated from the difference between consecutive factors.",
-        "Para menos de 24 provas: o desvio se estima com a diferença entre fatores seguidos.",
+        "Con menos de 24 pruebas, la desviación se estima con la diferencia entre factores seguidos; con 24 o más, es la desviación estándar.",
+        "With fewer than 24 provings, the deviation is estimated from the difference between consecutive factors; with 24 or more, it is the standard deviation.",
+        "Com menos de 24 provas, o desvio se estima com a diferença entre fatores seguidos; com 24 ou mais, é o desvio padrão.",
     ]),
     // Tendencia.
     Field::area(
@@ -166,6 +167,7 @@ static FIELDS: [Field; 13] = [
         ],
         LINE,
     )
+    .qty()
     .hint([
         "Por ejemplo, el mes (1, 2, 3…) y el L/G acumulado, o la cantidad del mes y su L/G.",
         "For example, the month (1, 2, 3…) and the cumulative L/G, or the monthly quantity and its L/G.",
@@ -180,6 +182,7 @@ static FIELDS: [Field; 13] = [
         ],
         LINE,
     ).signed()
+    .qty()
     .wide(),
 ];
 
@@ -255,7 +258,7 @@ fn limits(f: &ModForm, lang: Lang) -> Result<(c::Limits, Vec<f64>, usize), Probl
     }
     let count = series.len();
     let l = if mf {
-        c::moving_range_limits(&series)
+        c::meter_factor_limits(&series)
     } else {
         c::control_limits(&series)
     }
@@ -299,16 +302,42 @@ fn line(f: &ModForm, lang: Lang) -> Result<c::Line, Problem> {
     })
 }
 
-/// Las señales de pérdida de control, en palabras.
-fn signal_text(lang: Lang, s: c::Signal) -> String {
+/// Decimales con que se escribieron las Y de la recta: el corte y la proyección se dan con uno
+/// más, para que un factor de medidor de cuatro decimales no quede en 1,000 (criterio nuestro).
+fn y_decimals(f: &ModForm) -> usize {
+    f.get("xy")
+        .lines()
+        .filter_map(|l| {
+            let y = l
+                .split(|c: char| c.is_whitespace() || c == ';')
+                .filter(|t| !t.is_empty())
+                .nth(1)?;
+            Some(y.rfind([',', '.']).map_or(0, |i| y.len() - i - 1))
+        })
+        .max()
+        .unwrap_or(0)
+        .min(9)
+}
+
+/// Las señales de pérdida de control, en palabras. `history` son los puntos de la historia: los
+/// que siguen son los periodos nuevos y llevan también su propio número, «6 (nuevo 1)».
+fn signal_text(lang: Lang, s: c::Signal, history: usize) -> String {
+    let point = |i: usize| {
+        if i < history {
+            (i + 1).to_string()
+        } else {
+            let word = pick(lang, &["nuevo", "new", "novo"]);
+            format!("{} ({word} {})", i + 1, i + 1 - history)
+        }
+    };
     match s {
         c::Signal::Outside(i) => match lang {
-            Lang::Es => format!("El punto {} está fuera de los límites (§4.5.13).", i + 1),
-            Lang::En => format!("Point {} is outside the limits (§4.5.13).", i + 1),
-            Lang::Pt => format!("O ponto {} está fora dos limites (§4.5.13).", i + 1),
+            Lang::Es => format!("El punto {} está fuera de los límites (§4.5.13).", point(i)),
+            Lang::En => format!("Point {} is outside the limits (§4.5.13).", point(i)),
+            Lang::Pt => format!("O ponto {} está fora dos limites (§4.5.13).", point(i)),
         },
         c::Signal::SameSide { from, to, above } => {
-            let (a, b) = (from + 1, to + 1);
+            let (a, b) = (point(from), point(to));
             match (lang, above) {
                 (Lang::Es, true) => {
                     format!("Los puntos {a} a {b} van seguidos por encima de la media (§4.5.7).")
@@ -325,7 +354,7 @@ fn signal_text(lang: Lang, s: c::Signal) -> String {
             }
         }
         c::Signal::Trend { from, to, up } => {
-            let (a, b) = (from + 1, to + 1);
+            let (a, b) = (point(from), point(to));
             match (lang, up) {
                 (Lang::Es, true) => format!("Los puntos {a} a {b} suben sin parar (§4.5.7)."),
                 (Lang::Es, false) => format!("Los puntos {a} a {b} bajan sin parar (§4.5.7)."),
@@ -443,26 +472,34 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
         }
         "limites" | "factores" => {
             let (l, series, count) = limits(f, lang)?;
-            let mf = l.range.is_some();
+            let mf = f.get("modo") == "factores";
             let (d, inc) = if mf { (5, 1e-5) } else { (3, 1e-3) };
-            let one = |t: &T3, x: f64| row(lang, pick(lang, t), r(x, inc), d, x, d + 3);
+            let raw = |t: &T3, x: f64, raw: f64| row(lang, pick(lang, t), r(x, inc), d, raw, d + 3);
+            let one = |t: &T3, x: f64| raw(t, x, x);
+            // Con rangos, la media, el rango y la desviación ya vienen redondeados (Tabla A.2).
+            let (mean, range, sigma) = l
+                .range
+                .and_then(|_| c::moving_range_unrounded(&series))
+                .unwrap_or((l.mean, 0.0, l.sigma));
             let mut rows = vec![
                 one(&UPPER, l.upper),
-                one(&MEAN, l.mean),
+                raw(&MEAN, l.mean, mean),
                 one(&LOWER, l.lower),
             ];
             if let Some(ra) = l.range {
-                rows.push(one(
+                rows.push(raw(
                     &["Rango promedio", "Average range", "Amplitude média"],
                     ra,
+                    range,
                 ));
-                rows.push(one(
+                rows.push(raw(
                     &[
                         "Desviación estimada",
                         "Estimated deviation",
                         "Desvio estimado",
                     ],
                     l.sigma,
+                    sigma,
                 ));
             } else {
                 rows.push(one(
@@ -486,7 +523,7 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
             };
             let signals = l.signals(&series);
             b.notes
-                .extend(signals.iter().map(|s| signal_text(lang, *s)));
+                .extend(signals.iter().map(|s| signal_text(lang, *s, count)));
             if signals.is_empty() {
                 b.notes.push(
                     p([
@@ -507,24 +544,27 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
                     ]),
                 )
                 .with_note_if(
-                    mf && count >= c::PRACTICAL_POINTS,
+                    l.range.is_some_and(|x| x == r(x, 1e-5)),
                     p([
-                        "Con 24 factores o más corresponde la desviación estándar de los datos (A.1.2.1).",
-                        "With 24 factors or more the standard deviation of the data applies (A.1.2.1).",
-                        "Com 24 fatores ou mais corresponde o desvio padrão dos dados (A.1.2.1).",
+                        "Los límites salen con la media, el rango y la desviación ya redondeados, como la Tabla A.2.",
+                        "The limits use the mean, range and deviation already rounded, as in Table A.2.",
+                        "Os limites usam a média, a amplitude e o desvio já arredondados, como a Tabela A.2.",
                     ]),
                 ),
             ])
         }
         "tendencia" => {
             let x = line(f, lang)?;
+            let like_y = |label: &str, v: f64| {
+                let d = four_figures(v).max(y_decimals(f) + 1);
+                row(lang, label, r(v, 10f64.powi(-(d as i32))), d, v, d + 4)
+            };
             let mut rows = vec![
                 figures_row(lang, p(SLOPE), x.slope),
-                figures_row(lang, p(INTERCEPT), x.intercept),
+                like_y(p(INTERCEPT), x.intercept),
             ];
             if let Some(at) = num(f, "x", false)? {
-                rows.push(figures_row(
-                    lang,
+                rows.push(like_y(
                     &format!(
                         "Y {} X = {}",
                         p(["en", "at", "em"]),
@@ -604,7 +644,8 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
                         r(pc, 1e-3),
                         3,
                         pc,
-                        6,
+                        // Un porcentaje muy pequeño no se queda en 0,000000.
+                        four_figures(pc).max(6),
                     ),
                 ],
             )])
@@ -653,8 +694,13 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
         }
         "limites" | "factores" => {
             let (l, _, count) = limits(f, lang).ok()?;
-            let mf = l.range.is_some();
-            let (d, u) = if mf { (5, "") } else { (6, "%") };
+            let ranges = l.range.is_some();
+            let (d, u) = match (f.get("modo") == "factores", l.range) {
+                // Un rango que a 5 decimales sería cero va sin redondear: se ve con 8.
+                (true, Some(x)) if x != r(x, 1e-5) => (8, ""),
+                (true, _) => (5, ""),
+                _ => (6, "%"),
+            };
             out.push(step(
                 p(["Media de los datos", "Mean of the data", "Média dos dados"]),
                 &sec("MPMS 23.1 Anexo A, Ec. A.1"),
@@ -678,7 +724,7 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
                 ));
             }
             out.push(step(
-                if mf {
+                if ranges {
                     p([
                         "Desviación estimada con los rangos",
                         "Deviation estimated from the ranges",
@@ -691,7 +737,7 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
                         "Desvio padrão, com n no denominador",
                     ])
                 },
-                &sec(if mf {
+                &sec(if ranges {
                     "MPMS 23.1 Anexo A, Ec. A.4"
                 } else {
                     "MPMS 23.1 Anexo A, Ec. A.2"
@@ -704,7 +750,7 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
             for (t, x) in [(UPPER, l.upper), (LOWER, l.lower)] {
                 out.push(step(
                     p(t),
-                    &sec(if mf {
+                    &sec(if ranges {
                         "MPMS 23.1 Anexo A, Ec. A.3"
                     } else {
                         "MPMS 23.1 §4.4.5"
@@ -718,7 +764,12 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
         }
         "tendencia" => {
             let x = line(f, lang).ok()?;
-            let means = format!("{}; {}", fx(lang, x.mean_x, 4), fx(lang, x.mean_y, 4));
+            let dy = y_decimals(f) + 1;
+            let means = format!(
+                "{}; {}",
+                fx(lang, x.mean_x, 4),
+                fx(lang, x.mean_y, dy.max(4))
+            );
             for (t, s, v) in [
                 (
                     ["Media de X", "Mean of X", "Média de X"],
@@ -738,7 +789,7 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
                     &sec(s),
                     means.clone(),
                     v,
-                    four_figures(v) + 4,
+                    four_figures(v).max(dy) + 4,
                     "",
                 ));
             }
@@ -759,7 +810,7 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
                     &sec("MPMS 23.1 Anexo A, A.2"),
                     format!("X = {}", txt("x")),
                     y,
-                    four_figures(y) + 4,
+                    four_figures(y).max(dy) + 4,
                     "",
                 ));
             }
@@ -814,7 +865,7 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
                     format!("R = {}", txt("r"))
                 },
                 k * x.percent + 0.0,
-                6,
+                four_figures(x.percent).max(6),
                 "%",
             ));
         }
@@ -822,10 +873,16 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
     Some(out)
 }
 
+/// 24 factores de medidor o más: ya no se estima la desviación con los rangos (A.1.2.1).
+fn many_factors(f: &ModForm) -> bool {
+    numbers(f.get("mf")).is_ok_and(|x| x.len() >= c::PRACTICAL_POINTS)
+}
+
 fn cite(f: &ModForm, _lang: Lang) -> String {
     let s = match f.get("modo") {
         "acumulado" => "§4.10",
         "limites" => "§4.4.5, §4.5 y Anexo A, A.1.1",
+        "factores" if many_factors(f) => "§4.6.3 y Anexo A, A.1.1",
         "factores" => "§4.6.4 y Anexo A, A.1.2.1",
         "tendencia" => "Anexo A, A.1.2.2 y A.2",
         _ => "§4.2, Ec. 1 y 2",
@@ -943,7 +1000,7 @@ mod tests {
         // Un periodo nuevo no cambia los límites, solo se compara.
         let c = run(&format!("{A1}&nuevos=0.30"), Lang::Es);
         assert_eq!(b[0].rows, c[0].rows);
-        assert!(c[0].notes[0].starts_with("El punto 6 está fuera"));
+        assert!(c[0].notes[0].starts_with("El punto 6 (nuevo 1) está fuera"));
         let b = run(A2, Lang::Es);
         assert_eq!(get(&b, CONTROL[0], UPPER[0]), "1,00200");
         assert_eq!(get(&b, CONTROL[0], LOWER[0]), "0,99972");
@@ -1004,5 +1061,93 @@ mod tests {
             assert!(matches!(compute(&f, Lang::Es), Err(Problem::Bad(_))), "{q}");
             assert_eq!(steps(&f, Lang::Es), None);
         }
+    }
+
+    /// Punto de miles en los renglones: se lee como decimal, pero se dice, como en un periodo.
+    #[test]
+    fn thousands_separator_in_lines_is_flagged() {
+        for (key, typed, read) in [
+            (
+                "periodos",
+                "100.000 100\n120.000 150",
+                "«100.000»: Se lee como 100,",
+            ),
+            (
+                "xy",
+                "25.300 -755\n45.300 -445",
+                "«25.300»: Se lee como 25,3,",
+            ),
+            ("x", "50.000", "Se lee como 50,"),
+        ] {
+            let field = FIELDS.iter().find(|x| x.key == key).unwrap();
+            assert!(field.qty, "{key}");
+            let hint = crate::i18n::qty_hint_any(Lang::Es, typed).unwrap();
+            assert!(hint.starts_with(read), "{hint}");
+        }
+        // Los ejemplos de la norma no avisan.
+        for typed in ["100 0.100\n120 0.150", "1 -20\n2 -60"] {
+            assert_eq!(crate::i18n::qty_hint_any(Lang::Es, typed), None);
+        }
+    }
+
+    /// El corte y la proyección llevan un decimal más que las Y: con factores de medidor, cuatro
+    /// cifras los dejaban en 1,000 y 1,002.
+    #[test]
+    fn trend_of_meter_factors_keeps_its_decimals() {
+        let q =
+            "?modo=tendencia&xy=1%201.0005%0A2%201.0007%0A3%201.0008%0A4%201.0011%0A5%201.0012&x=7";
+        let b = run(q, Lang::Es);
+        assert_eq!(get(&b, "Recta de tendencia", INTERCEPT[0]), "1,00032");
+        assert_eq!(get(&b, "Recta de tendencia", "Y en X = 7"), "1,00158");
+        let (f, _) = SPEC.parse_query(q);
+        let st = steps(&f, Lang::Es).unwrap();
+        assert!(st.last().unwrap().digits >= 5);
+        assert!(st[0].data.contains("1,00086"), "{}", st[0].data);
+    }
+
+    /// Con 24 factores o más, media y desviación estándar (A.1 y A.2) a 5 decimales y sin %.
+    #[test]
+    fn many_meter_factors_use_the_standard_deviation() {
+        let mf: Vec<String> = (0..25)
+            .map(|i| format!("{:.4}", 1.0005 + f64::from(i % 5) * 2e-4))
+            .collect();
+        let q = format!("?modo=factores&mf={}", mf.join("%20"));
+        let b = run(&q, Lang::Es);
+        // Media 1,0009 y desviación √8·10⁻⁴ = 0,00028; límites a tres desviaciones.
+        assert_eq!(b[0].title, CONTROL[0]);
+        assert_eq!(get(&b, CONTROL[0], "Media"), "1,00090");
+        assert_eq!(get(&b, CONTROL[0], "Desviación estándar"), "0,00028");
+        assert_eq!(get(&b, CONTROL[0], UPPER[0]), "1,00175");
+        assert_eq!(get(&b, CONTROL[0], LOWER[0]), "1,00005");
+        assert!(b[0].rows.iter().all(|r| r.unit != "Rango promedio"));
+        let (f, _) = SPEC.parse_query(&q);
+        let st = steps(&f, Lang::Es).unwrap();
+        assert!(st.iter().all(|s| s.unit.is_empty() && s.digits == 5));
+        assert!(st.iter().any(|s| s.section.contains("Ec. A.2")));
+        assert!(cite(&f, Lang::Es).contains("A.1.1"));
+        let (f, _) = SPEC.parse_query(A2);
+        assert!(cite(&f, Lang::Es).contains("A.1.2.1"));
+    }
+
+    /// «Sin redondear» muestra el rango promedio de verdad (0,000425), no el ya redondeado.
+    #[test]
+    fn unrounded_column_of_meter_factors() {
+        let b = run(A2, Lang::Es);
+        let raw = |u: &str| {
+            let r = b[0].rows.iter().find(|r| r.unit == u).unwrap();
+            r.raw.clone()
+        };
+        assert_eq!(raw("Rango promedio"), "0,00042500");
+        assert_eq!(raw("Desviación estimada"), "0,00037677");
+        assert_eq!(raw(LOWER[0]), "0,99972000");
+        assert!(b[0].notes.iter().any(|n| n.contains("Tabla A.2")));
+    }
+
+    #[test]
+    fn very_small_loss_is_not_minus_zero() {
+        let b = run("?bi=0&r=1000000&ci=0&d=999999.999", Lang::Es);
+        let row = &b[0].rows[2];
+        assert_eq!(row.rounded, "0,000");
+        assert_eq!(row.raw, "-0,0000001000");
     }
 }

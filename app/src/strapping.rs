@@ -5,8 +5,8 @@
 use crate::form::Screen;
 use crate::i18n::{Lang, n};
 use crate::modules::{
-    Block, Field, ModForm, Problem, Spec, T3, block, fx, lines, localize_cite, need, need_nonneg,
-    need_pos, num, pick, plain, row, step,
+    Block, Field, ModForm, Problem, Spec, T3, block, fx, lines, localize_cite, need, need_count,
+    need_nonneg, need_pos, num, odd, odd_ambient, odd_liquid, pick, plain, row, step,
 };
 use crate::steps::Step;
 use api_core::mpms2_2a as c;
@@ -117,9 +117,9 @@ static FIELDS: [Field; 29] = [
     )
     .qty()
     .hint([
-        "Volúmenes a los mismos dos niveles en las dos tablas: 12 in dentro de cada extremo de la zona uniforme. Antes, lleva las dos a la misma temperatura de lámina.",
-        "Volumes at the same two levels in both tables: 12 in inside each end of the uniform zone. First bring both to the same shell temperature.",
-        "Volumes nos mesmos dois níveis das duas tabelas: 12 in dentro de cada extremo da zona uniforme. Antes, leve as duas à mesma temperatura do costado.",
+        "Volúmenes a los mismos dos niveles en las dos tablas: 12 in dentro de cada extremo de la zona uniforme. Antes, lleva las dos a la misma temperatura de lámina. Las dos salen de calibraciones, no de un recálculo (A.3.3).",
+        "Volumes at the same two levels in both tables: 12 in inside each end of the uniform zone. First bring both to the same shell temperature. Both come from calibrations, not from a recomputation (A.3.3).",
+        "Volumes nos mesmos dois níveis das duas tabelas: 12 in dentro de cada extremo da zona uniforme. Antes, leve as duas à mesma temperatura do costado. As duas vêm de calibrações, não de um recálculo (A.3.3).",
     ]),
     // Circunferencia.
     Field::num(
@@ -261,9 +261,9 @@ static FIELDS: [Field; 29] = [
         CIRC,
     )
     .hint([
-        "Las alturas van desde la medida hacia arriba: hasta el nivel al medir y hasta el tope del anillo. La densidad relativa es la observada del líquido. En un tanque remachado, deja vacía esta corrección en la circunferencia de abajo del primer anillo (B.1.4).",
-        "Heads go up from the strap: to the level when strapped and to the top of the ring. Relative density is the observed one of the liquid. On a riveted tank, leave this correction blank for the bottom circumference of the first ring (B.1.4).",
-        "As alturas vão da medida para cima: até o nível ao medir e até o topo do anel. A densidade relativa é a observada do líquido. Em um tanque rebitado, deixe esta correção vazia na circunferência de baixo do primeiro anel (B.1.4).",
+        "Las alturas van desde la medida hacia arriba: hasta el nivel al medir y hasta el tope del anillo. La densidad relativa es la observada del líquido. En un tanque remachado, deja vacía esta corrección en la circunferencia de abajo del primer anillo (B.1.4). En tanques de menos de 500 bbl no hace falta (§19.6).",
+        "Heads go up from the strap: to the level when strapped and to the top of the ring. Relative density is the observed one of the liquid. On a riveted tank, leave this correction blank for the bottom circumference of the first ring (B.1.4). Not needed in tanks under 500 bbl (§19.6).",
+        "As alturas vão da medida para cima: até o nível ao medir e até o topo do anel. A densidade relativa é a observada do líquido. Em um tanque rebitado, deixe esta correção vazia na circunferência de baixo do primeiro anel (B.1.4). Em tanques de menos de 500 bbl não é necessária (§19.6).",
     ]),
     // Anillos.
     Field::area(
@@ -276,9 +276,9 @@ static FIELDS: [Field; 29] = [
         RINGS_MODE,
     )
     .hint([
-        "De abajo hacia arriba. La circunferencia es la interior media del anillo, lleno.",
-        "From bottom to top. The circumference is the ring's mean internal one, ring full.",
-        "De baixo para cima. A circunferência é a interna média do anel, cheio.",
+        "De abajo hacia arriba. La circunferencia es la interior del anillo lleno: el promedio de la de abajo y la de arriba. Si la de arriba se midió en el anillo siguiente, suma o resta la deducción por espesor según cuál encaja por dentro (B.1.7).",
+        "From bottom to top. The circumference is the internal one, ring full: the mean of the lower and the upper one. If the upper one was measured on the next ring, add or subtract the thickness deduction depending on which ring fits inside (B.1.7).",
+        "De baixo para cima. A circunferência é a interna do anel cheio: a média da de baixo e da de cima. Se a de cima foi medida no anel seguinte, some ou subtraia a dedução pela espessura conforme qual encaixa por dentro (B.1.7).",
     ]),
     Field::num(
         "g",
@@ -413,9 +413,9 @@ fn bad(lang: Lang, t: T3) -> Problem {
 }
 
 const SHELL_USE: T3 = [
-    "Para liquidar un tanque usa el CTSh de MPMS 12.1.1, en la calculadora Tanque.",
-    "To settle a tank use the CTSh of MPMS 12.1.1, in the Tank calculator.",
-    "Para liquidar um tanque use o CTSh da MPMS 12.1.1, na calculadora Tanque.",
+    "El factor es para acero de bajo carbono; el inoxidable necesita otro (§19.7). Para liquidar un tanque usa el CTSh de MPMS 12.1.1, en la calculadora Tanque.",
+    "The factor is for low-carbon steel; stainless needs another one (§19.7). To settle a tank use the CTSh of MPMS 12.1.1, in the Tank calculator.",
+    "O fator é para aço de baixo carbono; o inoxidável precisa de outro (§19.7). Para liquidar um tanque use o CTSh da MPMS 12.1.1, na calculadora Tanque.",
 ];
 
 fn recalibration(f: &ModForm, lang: Lang) -> Result<c::Recalibration, Problem> {
@@ -449,12 +449,12 @@ fn strapped(f: &ModForm) -> Result<c::Strapped, Problem> {
     let salto = f.get("salto");
     let rise = match salto {
         "platina" => c::TapeRise::ButtStrap {
-            count: need_nonneg(f, "ns")?,
+            count: need_count(f, "ns", 0, 999)? as f64,
             rise: need_nonneg(f, "es")?,
             width: need_nonneg(f, "as")?,
         },
         "traslapo" => c::TapeRise::LapJoint {
-            count: need_nonneg(f, "ns")?,
+            count: need_count(f, "ns", 0, 999)? as f64,
             rise: need_nonneg(f, "es")?,
         },
         _ => c::TapeRise::None,
@@ -567,13 +567,103 @@ const INTERNAL: T3 = [
     "Internal circumference (ft)",
     "Circunferência interna (ft)",
 ];
+const SHIFT: T3 = [
+    "Corrimiento de volumen (%)",
+    "Volume shift (%)",
+    "Deslocamento de volume (%)",
+];
 const FULL: T3 = [
     "Interior con el anillo lleno (ft)",
     "Internal, ring full (ft)",
     "Interna com o anel cheio (ft)",
 ];
 
+/// Datos que calculan pero no parecen de un tanque, por su rótulo.
+fn odd_data(f: &ModForm, lang: Lang) -> Vec<&'static str> {
+    let get = |k: &'static str| num(f, k, false).ok().flatten();
+    let label = |k: &str| SPEC.label(lang, k);
+    // Densidad relativa de crudos, productos o agua.
+    let gravity = |k: &'static str| get(k).is_some_and(|x| !(0.4..=1.3).contains(&x));
+    let mut out = Vec::new();
+    match f.get("modo") {
+        "circunferencia" => {
+            for (g, h) in [("g1", "h1"), ("g2", "h2")] {
+                if gravity(g) {
+                    out.push(label(g));
+                }
+                // Ninguna pared pasa de unos 100 ft.
+                if get(h).is_some_and(|x| x > 150.0) {
+                    out.push(label(h));
+                }
+            }
+        }
+        "anillos" => {
+            if gravity("g") {
+                out.push(label("g"));
+            }
+            // Los anillos de un tanque difieren en décimas de pie.
+            let c = lines(f.get("anillos")).unwrap_or_default();
+            let c = c.iter().filter_map(|x| x.first().copied());
+            let (lo, hi) = c.fold((f64::INFINITY, 0.0), |(a, b): (f64, f64), x| {
+                (a.min(x), b.max(x))
+            });
+            if hi > lo * 1.05 {
+                out.push(pick(
+                    lang,
+                    &[
+                        "Circunferencia de los anillos",
+                        "Ring circumferences",
+                        "Circunferência dos anéis",
+                    ],
+                ));
+            }
+        }
+        "cinta" => {
+            // La misma circunferencia con dos cintas: difieren en centésimas de pie.
+            if get("ct")
+                .zip(get("cm"))
+                .is_some_and(|(a, b)| (a / b - 1.0).abs() > 0.01)
+            {
+                out.push(label("cm"));
+            }
+            if get("cert").is_some_and(|x| (x - 100.0).abs() > 1.0) {
+                out.push(label("cert"));
+            }
+        }
+        "lamina" => {
+            for k in ["tl", "tt"] {
+                if get(k).is_some_and(odd_liquid) {
+                    out.push(label(k));
+                }
+            }
+            if f.get("aislado") != "si" && get("ta").is_some_and(odd_ambient) {
+                out.push(label("ta"));
+            }
+        }
+        "inclinacion" => {
+            if get("inc").is_some_and(|x| x > 10.0) {
+                out.push(label("inc"));
+            }
+        }
+        // La Tabla A.1 termina en 0,150 %: un 5 % ya no es un tanque que cambia.
+        _ => {
+            if recalibration(f, lang).is_ok_and(|x| x.shift.abs() > 5.0) {
+                out.push(pick(lang, &SHIFT));
+            }
+        }
+    }
+    out
+}
+
 fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
+    let mut out = results(f, lang)?;
+    out[0]
+        .notes
+        .splice(0..0, odd_data(f, lang).iter().map(|x| odd(lang, x)));
+    Ok(out)
+}
+
+fn results(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
     let r4 = |label: &str, x: f64| row(lang, label, c::round4(x), 4, x, 7);
     match f.get("modo") {
         "circunferencia" => {
@@ -864,9 +954,9 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
                     lang,
                     if c::tilt_applies(m) {
                         &[
-                            "Llega a 1 en 70: la tabla se corrige.",
-                            "It reaches 1 in 70: the table is corrected.",
-                            "Chega a 1 em 70: a tabela é corrigida.",
+                            "Llega a 1 en 70: la tabla se corrige, y la corrección se suma (§19.8).",
+                            "It reaches 1 in 70: the table is corrected, and the correction is added (§19.8).",
+                            "Chega a 1 em 70: a tabela é corrigida, e a correção se soma (§19.8).",
                         ]
                     } else {
                         &[
@@ -894,30 +984,16 @@ fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
                         pick(lang, &["Intervalo", "Interval", "Intervalo"]),
                         format!("{} {}", x.years, pick(lang, &["años", "years", "anos"])),
                     ),
-                    row(
-                        lang,
-                        pick(
-                            lang,
-                            &[
-                                "Corrimiento de volumen (%)",
-                                "Volume shift (%)",
-                                "Deslocamento de volume (%)",
-                            ],
-                        ),
-                        x.shift_reported,
-                        3,
-                        x.shift,
-                        6,
-                    ),
+                    row(lang, pick(lang, &SHIFT), x.shift_reported, 3, x.shift, 6),
                 ],
             );
             b.notes.push(
                 pick(
                     lang,
                     &[
-                        "Se calibra antes si el tanque se abre para inspección, reparación o cambios. Un tanque nuevo, además, entre 1 y 5 años después de entrar en servicio (A.2.2).",
-                        "Calibrate earlier if the tank is opened for inspection, repair or modification. A new tank, also between 1 and 5 years after going into service (A.2.2).",
-                        "Calibra-se antes se o tanque for aberto para inspeção, reparo ou mudanças. Um tanque novo, além disso, entre 1 e 5 anos depois de entrar em serviço (A.2.2).",
+                        "Se calibra antes si el tanque se abre para inspección, reparación o cambios. En servicio desde el 1 ene 2020, además entre 1 y 5 años después de empezar (A.2.2.1). En servicio desde antes, Clase A y sin aislar, la próxima es en la siguiente inspección API 653 o, si no hay una programada, al cumplirse este intervalo o el 1 ene 2035, lo más tarde (A.2.2.2).",
+                        "Calibrate earlier if the tank is opened for inspection, repair or modification. In service since Jan 1, 2020, also between 1 and 5 years after starting (A.2.2.1). In service before that, Class A and not insulated, the next one is at the next API 653 inspection or, if none is scheduled, at the end of this interval or Jan 1, 2035, whichever is later (A.2.2.2).",
+                        "Calibra-se antes se o tanque for aberto para inspeção, reparo ou mudanças. Em serviço desde 1 jan 2020, além disso entre 1 e 5 anos depois de começar (A.2.2.1). Em serviço desde antes, Classe A e sem isolamento, a próxima é na inspeção API 653 seguinte ou, se não há uma programada, ao fim deste intervalo ou em 1 jan 2035, o que for mais tarde (A.2.2.2).",
                     ],
                 )
                 .to_string(),
@@ -972,7 +1048,7 @@ fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
                             "Medida com a trena corrigida",
                         ],
                     ),
-                    &sec("MPMS 2.2A §19.3"),
+                    &sec("MPMS 2.2A §7.3 b) y Anexo B, Tabla B.2"),
                     format!(
                         "C = {}; {} {}",
                         txt("c"),
@@ -1628,5 +1704,56 @@ mod tests {
         assert_eq!(compute(&f, Lang::Es), Err(Problem::Missing("ta")));
         let (f, _) = SPEC.parse_query("?modo=intervalo&vl1=10&vh1=5&vl2=1&vh2=9");
         assert!(matches!(compute(&f, Lang::Es), Err(Problem::Bad(_))));
+    }
+
+    /// Un dato imposible calcula, pero se señala por su rótulo; los ejemplos de la norma, no.
+    #[test]
+    fn odd_data_is_named() {
+        let odd = |q: &str| {
+            run(q, Lang::Es)[0]
+                .notes
+                .iter()
+                .filter(|x| x.contains("parece un error"))
+                .count()
+        };
+        for q in [
+            A2,
+            B,
+            RINGS,
+            "?modo=cinta&ct=210.69&cm=210.68&cert=100.0026",
+            "?modo=lamina&v=100279.8&tl=200&ta=70&tt=300",
+            "?modo=inclinacion&inc=2.6",
+        ] {
+            assert_eq!(odd(q), 0, "{q}");
+        }
+        for q in [
+            "?modo=lamina&v=1000&tl=-400&ta=70",
+            "?modo=lamina&v=1000&tl=90&ta=5000",
+            "?modo=circunferencia&c=210&t=0.5&g1=45&h1=20",
+            "?modo=intervalo&vl1=0&vh1=1000&vl2=0&vh2=10000",
+            "?modo=cinta&ct=210&cm=2.10&cert=100",
+            "?modo=anillos&g=0.8&anillos=210%200.5%2095%0A500%200.5%2095",
+        ] {
+            assert_eq!(odd(q), 1, "{q}");
+        }
+        // Las platinas se cuentan enteras.
+        let (f, _) = SPEC.parse_query(&B.replace("ns=14", "ns=14.5"));
+        assert_eq!(compute(&f, Lang::Es), Err(Problem::NotWhole("ns", 0, 999)));
+    }
+
+    /// Lo que la norma pide y el número no dice: los tanques de antes de 2020 y el acero.
+    #[test]
+    fn notes_carry_the_limits_of_the_standard() {
+        for (lang, date) in [
+            (Lang::Es, "1 ene 2035"),
+            (Lang::En, "Jan 1, 2035"),
+            (Lang::Pt, "1 jan 2035"),
+        ] {
+            assert!(run(A2, lang)[0].notes[0].contains(date));
+        }
+        let b = run("?modo=lamina&v=1000&tl=90&ta=70", Lang::Es);
+        assert!(b[0].notes[0].contains("bajo carbono"));
+        let (f, _) = SPEC.parse_query(B);
+        assert!(steps(&f, Lang::Es).unwrap()[0].section.contains("§7.3"));
     }
 }

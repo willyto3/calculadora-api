@@ -296,6 +296,10 @@ jobs:
           URL="$pv" shot 412-probador 412 2600
           pb='?pantalla=probador&modo=bpv&tipo=bi&volumenes=21179.6724%2021207.2762%2021182.1331%2021208.6287%2021182.1628%2021207.7040'
           URL="$pb" LENG=en-US shot 1366x650-probador-bpv-ingles 1366 650 "$desk" --force-dark-mode
+          # Tanque abierto: corridas con escalas y BPV objetivo (ejemplo 4 de §13.4).
+          pt='?pantalla=probador&modo=bpv&tipo=tanque&objetivo=1000&corridas=231127.1048%201000.60%20-0.20%0A230921.0146%201000.60%200.60'
+          URL="$pt" shot 1366x650-probador-tanque 1366 650 "$desk"
+          URL="$pt" LENG=pt-BR shot 412-probador-tanque-portugues 412 2000
           # Estadística: Tipo A del ejemplo 1 (13.3 §5.5.5.4) y combinada del Anexo B.1.
           es='?pantalla=estadistica&modo=tipoa&valores=0.9745%200.9741%200.9746%200.9744%200.9746'
           URL="$es" shot 1366x650-estadistica 1366 650 "$desk"

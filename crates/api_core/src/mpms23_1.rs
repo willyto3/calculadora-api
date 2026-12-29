@@ -244,17 +244,46 @@ pub fn control_limits(y: &[f64]) -> Option<Limits> {
     })
 }
 
+/// Promedio de los rangos entre factores contiguos, sin redondear (Ra de A.1.2.1).
+fn mean_range(mf: &[f64]) -> f64 {
+    let ranges: Vec<f64> = mf.windows(2).map(|w| (w[1] - w[0]).abs()).collect();
+    mean(&ranges)
+}
+
+/// Media, rango promedio y desviación estimada sin redondear, para mostrarlos junto a los de
+/// [`moving_range_limits`]. `None` en los mismos casos.
+pub fn moving_range_unrounded(mf: &[f64]) -> Option<(f64, f64, f64)> {
+    moving_range_limits(mf)?;
+    let range = mean_range(mf);
+    Some((mean(mf), range, range / D2))
+}
+
+/// Límites de factores de medidor: con los rangos entre contiguos si hay menos de 24, y con la
+/// desviación estándar de los datos si hay 24 o más (A.1.2.1 y §4.6.3).
+pub fn meter_factor_limits(mf: &[f64]) -> Option<Limits> {
+    if mf.len() < PRACTICAL_POINTS {
+        moving_range_limits(mf)
+    } else if mf.iter().any(|x| *x <= 0.0) {
+        None
+    } else {
+        control_limits(mf)
+    }
+}
+
 /// Límites para menos de 24 factores de medidor, con los rangos entre contiguos (A.3 y A.4).
 /// Como en la Tabla A.2, la media, el rango promedio y la desviación se redondean a 0,00001
-/// antes de seguir. Pide al menos dos factores.
+/// antes de seguir. Si ese redondeo deja en cero un rango que no lo es, los límites quedarían
+/// pegados a la media y darían una falsa alarma: ahí la cadena sigue sin redondear (criterio
+/// nuestro). Pide al menos dos factores.
 pub fn moving_range_limits(mf: &[f64]) -> Option<Limits> {
     if mf.len() < 2 || !finite(mf) || mf.iter().any(|x| *x <= 0.0) {
         return None;
     }
-    let r5 = |x: f64| N.round(x, 1e-5);
-    let m = r5(mean(mf));
-    let ranges: Vec<f64> = mf.windows(2).map(|w| (w[1] - w[0]).abs()).collect();
-    let range = r5(mean(&ranges));
+    let (raw_mean, raw_range) = (mean(mf), mean_range(mf));
+    let tiny = raw_range > 1e-12 && N.round(raw_range, 1e-5) == 0.0;
+    let r5 = |x: f64| if tiny { x } else { N.round(x, 1e-5) };
+    let m = r5(raw_mean);
+    let range = r5(raw_range);
     let sigma = r5(range / D2);
     Some(Limits {
         mean: m,

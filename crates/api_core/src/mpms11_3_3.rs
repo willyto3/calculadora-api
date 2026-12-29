@@ -11,14 +11,14 @@
 //! - CTPL = CTL × CPL.
 //!
 //! Redondeo (§5): la cadena va sin redondear y el CTPL se redondea a 5 decimales (VCF en la
-//! Tabla 1 y §11.1.5.4 de MPMS 11.1). Los volúmenes y densidades se reportan con los
+//! Tabla 1), en un solo paso y con la mitad hacia arriba (§5.2). Los volúmenes y densidades se reportan con los
 //! decimales de la Tabla 1, que decide la interfaz según la unidad.
 
 use crate::calculator::TempUnit;
 use crate::mpms11_1::{self as m, Group, OutOfRange, PressureUnit, RangeError, Result};
 use crate::norm::Norm;
 
-/// Redondeo con la regla anotada para esta norma en [`Norm::rounding`] (la de 11.1).
+/// Redondeo con la regla anotada para esta norma en [`Norm::rounding`] (§5.2: la mitad sube).
 fn round_norm(x: f64, inc: f64) -> f64 {
     Norm::Mpms11_3_3.round(x, inc)
 }
@@ -175,7 +175,8 @@ pub struct Ethanol {
     pub density_tp: Option<f64>,
     /// Densidad a la base = densidad observada / CTPL.
     pub density_base: Option<f64>,
-    /// La temperatura o la presión quedan fuera del Anexo E (−40 a 60 °C, 0 a 15 MPa).
+    /// Con presión, la temperatura o la presión quedan fuera del Anexo E (−40 a 60 °C, 0 a
+    /// 15 MPa o 2200 psi). Sin presión el CPL es 1 y §1.2 admite cualquier temperatura.
     pub outside_annex_e: bool,
 }
 
@@ -215,7 +216,9 @@ pub fn ethanol(input: &EthanolInput) -> Result<Ethanol> {
     }
     let ctpl = round_norm(ctpl_raw, 1e-5);
     let t_c = input.t_unit.to_c(input.t);
-    let outside_annex_e = !(-40.0..=60.0).contains(&t_c) || p_psig * MPA_PER_PSI > 15.0;
+    // §1.2 da el tope en las dos unidades y no son iguales (15 MPa son 2176 psi): vale el mayor.
+    let over = p_psig > 2200.0 + 1e-9;
+    let outside_annex_e = p_psig > 0.0 && (!(-40.0..=60.0).contains(&t_c) || over);
     Ok(Ethanol {
         alpha60: match input.base {
             EthanolBase::F60 => input.grade.alpha60(),

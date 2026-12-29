@@ -185,3 +185,37 @@ fn frozen_second_implementation() {
     assert!((x[2].sum - -0.16138942).abs() < 1e-8);
     assert!((x[2].moving - -0.05595268).abs() < 1e-8);
 }
+
+/// Con factores casi iguales el rango promedio redondeado a 0,00001 da cero: los límites quedaban
+/// en 1,00010 y el cuarto factor salía «fuera».
+#[test]
+fn tiny_ranges_do_not_collapse_the_limits() {
+    let mf = [1.0001, 1.0001, 1.0001, 1.00011];
+    let x = moving_range_limits(&mf).unwrap();
+    assert!(x.range.unwrap() > 0.0);
+    assert!((x.upper - 1.0001114).abs() < 1e-7, "{}", x.upper);
+    assert!(x.signals(&mf).is_empty());
+    // Todos iguales: el rango sí es cero.
+    let x = moving_range_limits(&[1.0001; 4]).unwrap();
+    assert_eq!((x.range, x.upper), (Some(0.0), 1.0001));
+    // Con el ejemplo de la norma no cambia nada, y el rango sin redondear es 0,000425.
+    let (m, ra, s) = moving_range_unrounded(&[1.0005, 1.0011, 1.0009, 1.0006, 1.0012]).unwrap();
+    close(m, 1.00086);
+    close(ra, 0.000425);
+    close(s, 0.000425 / 1.128);
+}
+
+/// A.1.2.1: los rangos son para menos de 24 factores; con 24 o más, A.1 y A.2.
+#[test]
+fn meter_factors_switch_at_24() {
+    let mf: Vec<f64> = (0..24).map(|i| 1.0005 + f64::from(i % 4) * 2e-4).collect();
+    let few = meter_factor_limits(&mf[..23]).unwrap();
+    assert_eq!(Some(few), moving_range_limits(&mf[..23]));
+    let many = meter_factor_limits(&mf).unwrap();
+    assert_eq!(Some(many), control_limits(&mf));
+    assert_eq!(many.range, None);
+    // Media 1,0008; desviación de 0, 2, 4 y 6 diezmilésimas con n en el denominador.
+    close(many.mean, 1.0008);
+    close(many.sigma, 5f64.sqrt() * 1e-4);
+    assert_eq!(meter_factor_limits(&[0.0; 24]), None);
+}

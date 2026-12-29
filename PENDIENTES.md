@@ -19,6 +19,13 @@ conexión. La web tiene quince calculadoras; la app de Android, Gravedad API y V
       entera y 11.2.5 su Tabla 1 entera: no se publican hasta aclarar la licencia con API. 11.2.2 usa
       solo las constantes de sus ecuaciones.
 
+## Revisión de la 0.11.0: lo que quedó
+
+- [ ] Mezcla de etanol con gasolina base conocida: pide el % en volumen y lo usa como fracción ideal (11.3.4 §5.1.4);
+      la diferencia en el CTPL llega a 4,4×10⁻⁵ con mucho etanol. Falta también decir que en el escenario 4 solo el
+      volumen es resultado (§6.5.3). Se hace después de unir los escenarios 1 a 3.
+- [ ] Bordes de las zonas ampliadas de MPMS 11.1 (§11.1.2.3): son figuras; esta vez no se pudieron volver a cotejar.
+
 ## Revisión de la 0.10.0: puntos bajos
 
 Encontrados por la revisión del 24 de diciembre; ninguno cambia un resultado de la norma. Se

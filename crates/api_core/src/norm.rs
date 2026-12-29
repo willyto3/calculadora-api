@@ -3,12 +3,13 @@
 //!
 //! Reglas de redondeo:
 //! - API MPMS 11.1-2004 §11.1.5.4: la mitad exacta va al par (25,05 → 25,0).
-//! - API MPMS 11.4.1 (Tabla 2), 11.5 (§4), 12.1.1 (§6.2) y 12.2 (§6.2.2): la mitad sube
+//! - API MPMS 11.4.1 (Tabla 2), 11.5 (§5.2), 12.1.1 (§6.2) y 12.2 (§6.2.2): la mitad sube
 //!   («5 o más sube»), en un solo paso.
-//! - ASTM D1298-24 §11 y D4052 §14 reportan con MPMS 11.1, así que siguen su regla. D4052 cuenta
-//!   cifras significativas; eso lo hace la interfaz.
-//! - MPMS 11.3.3 y 11.3.4 dan los decimales del reporte (Tabla 1 de 11.3.3) sin decir cómo
-//!   redondear una mitad: se toma la de 11.1, de la que son aplicaciones especiales (supuesto).
+//! - ASTM D1298-24 §11 reporta con MPMS 11.1, así que sigue su regla. D4052 §14 cuenta cifras
+//!   significativas, con la mitad hacia arriba (decisión del 24 dic 2026); eso lo hace la
+//!   interfaz.
+//! - MPMS 11.3.3 §5.2: de cinco a nueve, sube, en un solo paso. MPMS 11.3.4 no lo dice para una
+//!   mitad: se toma la de 11.1, de la que es una aplicación especial (supuesto).
 //! - MPMS 2.2A da los decimales en sus ejemplos (Anexos A y B) sin decir cómo redondear una
 //!   mitad: sube (supuesto). MPMS 16.2, 18.2, 19.1 y 23.1
 //!   tampoco lo dicen: sube (supuesto).
@@ -115,6 +116,8 @@ impl Norm {
     pub fn rounding(self) -> Rounding {
         match self {
             Norm::Mpms2_2A
+            | Norm::D4052
+            | Norm::Mpms11_3_3
             | Norm::Mpms11_4_1
             | Norm::Mpms11_5
             | Norm::Mpms12_1_1
@@ -128,9 +131,7 @@ impl Norm {
             | Norm::Mpms18_2
             | Norm::Mpms19_1
             | Norm::Mpms23_1 => Rounding::HalfUp,
-            Norm::D1298 | Norm::D4052 | Norm::Mpms11_1 | Norm::Mpms11_3_3 | Norm::Mpms11_3_4 => {
-                Rounding::HalfEven
-            }
+            Norm::D1298 | Norm::Mpms11_1 | Norm::Mpms11_3_4 => Rounding::HalfEven,
         }
     }
 
@@ -205,6 +206,9 @@ mod tests {
         assert_eq!(Norm::Mpms12_2.round(25.05, 0.1), 25.1);
         assert_eq!(Norm::Mpms12_1_1.round(0.986595, 1e-5), 0.9866);
         assert_eq!(Norm::Mpms11_1.round(0.986585, 1e-5), 0.98658);
+        // 11.3.3 §5.2: de cinco a nueve, sube.
+        assert_eq!(Norm::Mpms11_3_3.round(0.986585, 1e-5), 0.98659);
+        assert_eq!(Norm::Mpms11_3_4.round(0.986585, 1e-5), 0.98658);
         for n in Norm::ALL {
             assert!(!n.name().is_empty());
             assert_eq!(n.round(1.0, 0.01), 1.0);
