@@ -70,11 +70,11 @@ export function goTo(key) {
   screenTop();
 }
 
-// Abre la pantalla de un enlace. La dirección queda sin los datos del enlace (solo ayuda=1 y
-// pasos=1): al recargar vuelve lo escrito después. En pantalla angosta queda encima del inicio.
+// Abre la pantalla de un enlace. La dirección queda sin los datos del enlace (solo ayuda=1,
+// pasos=1 y tabla=1): al recargar vuelve lo escrito después. En pantalla angosta queda encima del inicio.
 export function openLinked(key, narrowScreen) {
   const q = location.search.replace(/^\?/, '').split('&')
-    .filter((p) => p === 'ayuda=1' || p === 'pasos=1');
+    .filter((p) => p === 'ayuda=1' || p === 'pasos=1' || p === 'tabla=1');
   const u = location.pathname + (q.length ? '?' + q.join('&') : '') + location.hash;
   try {
     if (narrowScreen) {

@@ -228,6 +228,12 @@ jobs:
           z='?pantalla=vcf&api=70&t=175&ut=F&p=0&up=psig&grupo=crudo&base=60F'
           URL="$z" shot 1366x650-vcf-zona 1366 650 "$desk"
           URL="$z" shot 412-vcf-zona 412 1200
+          # Tabla corta de VCF abierta, y en el borde del rango (302 °F) con celdas vacías.
+          URL="$v&tabla=1" shot 1366x650-vcf-tabla 1366 900 "$desk"
+          URL="$v&tabla=1" shot 412-vcf-tabla 412 2100
+          URL="$v&tabla=1" shot 320-vcf-tabla 320 2500
+          URL='?pantalla=vcf&dr=0.8602&t=301.5&ut=F&grupo=producto&tabla=1' LENG=pt-BR shot 412-vcf-tabla-borde-portugues 412 2200 --force-dark-mode
+          URL="$z&tabla=1" LENG=en-US shot 1366x650-vcf-tabla-ingles 1366 900 "$desk" --force-dark-mode
           # Pasos del cálculo abiertos (§11.1.7.1 ej. 1 con volumen).
           URL="$v1&pasos=1" shot 1366x650-vcf-pasos 1366 650 "$desk"
           URL="$v1&pasos=1" shot 412-vcf-pasos 412 3200

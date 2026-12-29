@@ -12,6 +12,7 @@ mod i18n;
 mod marine;
 mod meter;
 mod modules;
+mod nearby;
 mod news;
 mod prover;
 mod puente;
@@ -311,8 +312,8 @@ pub fn App() -> Element {
     let mut lang = use_signal(|| Lang::Es);
     let mut help_open = use_signal(|| false);
     let mut theme = use_signal(|| "system".to_string());
-    // `?ayuda=1` abre la pantalla de ayuda y `?pasos=1`, los pasos del cálculo (para capturas
-    // y para enlazarlos).
+    // `?ayuda=1` abre la pantalla de ayuda; `?pasos=1`, los pasos del cálculo, y `?tabla=1`,
+    // la tabla corta de VCF (para capturas y para enlazarlos).
     use_future(move || async move {
         let q = puente::search().await;
         if q.trim_start_matches('?').split('&').any(|p| p == "ayuda=1") {
@@ -344,6 +345,9 @@ pub fn App() -> Element {
         }
         if q.trim_start_matches('?').split('&').any(|p| p == "pasos=1") {
             *OPEN_STEPS.write() = true;
+        }
+        if q.trim_start_matches('?').split('&').any(|p| p == "tabla=1") {
+            *nearby::OPEN_NEARBY.write() = true;
         }
     });
     // La barra fija aparece solo cuando la cifra del resultado no se ve en pantalla y no
@@ -589,7 +593,7 @@ async fn open_linked(mut screen: Signal<Screen>, to: Screen) {
         return;
     }
     screen.set(to);
-    // La dirección queda sin los datos del enlace (solo `ayuda=1` y `pasos=1`): así, al
+    // La dirección queda sin los datos del enlace (solo `ayuda=1`, `pasos=1` y `tabla=1`): así, al
     // recargar, vuelve lo que se escribió después y no el dato del enlace (decisión del 23 dic).
     puente::open_linked(to.key(), puente::narrow().await);
 }
@@ -3300,6 +3304,17 @@ fn VcfScreen(vcf: Signal<VcfForm>, from_result: Option<FromResult>, lang: Lang) 
                                     p { class: "warn", "{t.negative_pressure}" }
                                 }
                                 p { class: "cite", "{t.calc}: {cite}, {t.subgroup_word} {i18n::subgroup_label(lang, v.vcf.subgroup)}. {t.vcf_rounding}" }
+                                // Por ahora solo en la web (docs/decisiones.md, 27 dic).
+                                if !android() {
+                                    nearby::NearbyPanel {
+                                        lang,
+                                        form: f.clone(),
+                                        from: from_result.clone(),
+                                        kind: kind.clone(),
+                                        value: value.clone(),
+                                        result: v.clone(),
+                                    }
+                                }
                                 if android() {
                                     {
                                         let tu = if f.t_unit == "C" { "°C" } else { "°F" };
