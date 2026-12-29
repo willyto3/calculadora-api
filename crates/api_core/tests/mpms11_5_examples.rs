@@ -3,8 +3,8 @@
 
 use api_core::mpms11_1::Group;
 use api_core::mpms11_5::{
-    DensityBasis, QtyUnit, air_density, convert, densities, factors, round_half_up, significant,
-    vacuum_density,
+    Densities, DensityBasis, GAL_L, QtyUnit, air_density, convert, densities, factors,
+    round_half_up, significant, vacuum_density,
 };
 
 /// Posición de una unidad en el resultado de `convert`.
@@ -31,10 +31,17 @@ fn example_11_5_1_gasoline_58_61_api() {
     ] {
         assert_eq!(significant(x, 10), want, "{name}");
     }
-    // ST/1000 gal (§4.6), LT/1000 gal (§4.10), MT/1000 gal (§4.14) y bbl/ST (§4.9).
-    assert_eq!(significant(f.st_per_bbl * 1000.0 / 42.0, 10), "3.102710928");
-    assert_eq!(significant(f.lt_per_bbl * 1000.0 / 42.0, 10), "2.770277615");
-    assert_eq!(significant(f.mt_per_bbl * 1000.0 / 42.0, 10), "2.814732007");
+    // ST/1000 gal (§4.6) y LT/1000 gal (§4.10), por las libras de cada tonelada; MT/1000 gal
+    // (§4.14), con los litros de un galón, y bbl/ST (§4.9).
+    assert_eq!(
+        significant(f.lb_per_gal * 1000.0 / 2000.0, 10),
+        "3.102710928"
+    );
+    assert_eq!(
+        significant(f.lb_per_gal * 1000.0 / 2240.0, 10),
+        "2.770277615"
+    );
+    assert_eq!(significant(d.kgm3_60 / 1000.0 * GAL_L, 10), "2.814732007");
     assert_eq!(significant(1.0 / f.st_per_bbl, 10), "7.673780883");
     assert_eq!(significant(f.l15_per_bbl60 / 42.0, 10), "3.782839453");
     // §4.4: 24 386 gal = 151 325 lb; §4.8 y §4.15: 361 901 bbl = 47 160,7159 ST y
@@ -92,4 +99,134 @@ fn rounding_has_no_negative_zero() {
     let z = api_core::mpms11_5::round_half_up(-0.001, 0.01);
     assert_eq!(format!("{z:.2}"), "0.00");
     assert_eq!(api_core::mpms11_5::round_half_up(-2.675, 0.01), -2.68);
+}
+
+/// Los factores de §4 de cada parte que da la app, impresos en la norma: lb/gal, gal/lb, ST/bbl,
+/// LT/bbl, MT/bbl, bbl/MT y L15/bbl60. Con las constantes de 10 cifras de §5.1 salen todos hasta
+/// la última; con las unidades exactas bbl/MT daba 8,458895465.
+#[test]
+fn factors_match_every_printed_digit() {
+    let g = Group::Product;
+    let check = |d: &Densities, want: [&str; 7]| {
+        let f = factors(d, false);
+        let got = [
+            f.lb_per_gal,
+            f.gal_per_lb,
+            f.st_per_bbl,
+            f.lt_per_bbl,
+            f.mt_per_bbl,
+            f.bbl_per_mt,
+            f.l15_per_bbl60,
+        ];
+        for (x, w) in got.iter().zip(want) {
+            if !w.is_empty() {
+                assert_eq!(significant(*x, 10), w);
+            }
+        }
+    };
+    // 11.5.1, 58,61 °API.
+    let api = densities(58.61, DensityBasis::Api60, g).unwrap();
+    check(
+        &api,
+        [
+            "6.205421857",
+            "0.1611493986",
+            "0.1303138590",
+            "0.1163516598",
+            "0.1182187443",
+            "8.458895467",
+            "158.8792570",
+        ],
+    );
+    // 11.5.2, DR 0,74431.
+    let rd = densities(0.74431, DensityBasis::Rd60, g).unwrap();
+    check(
+        &rd,
+        [
+            "6.205455805",
+            "0.1611485170",
+            "0.1303145719",
+            "0.1163522964",
+            "0.1182193910",
+            "8.458849191",
+            "158.8792570",
+        ],
+    );
+    // 11.5.3, 743,57 kg/m³ a 15 °C (no imprime MT/bbl ni L/bbl).
+    let d15 = densities(743.57, DensityBasis::Kgm3At15, g).unwrap();
+    check(
+        &d15,
+        [
+            "6.201172722",
+            "0.1612598205",
+            "0.1302246272",
+            "0.1162719885",
+            "",
+            "8.464691627",
+            "",
+        ],
+    );
+    // Inversos que imprime la norma: bbl/ST (§4.9) y bbl/LT (§4.13).
+    let inv = |d: &Densities| {
+        let f = factors(d, false);
+        [f.st_per_bbl, f.lt_per_bbl].map(|x| significant(1.0 / x, 10))
+    };
+    assert_eq!(inv(&api), ["7.673780883", "8.594634588"]);
+    assert_eq!(inv(&rd), ["7.673738903", "8.594587570"]);
+    assert_eq!(inv(&d15), ["7.679039071", "8.600523759"]);
+}
+
+/// Cantidades impresas de 11.5.1, 11.5.2 y 11.5.3 que faltaban: LT, y m³ por ST y LT.
+#[test]
+fn printed_quantities_of_the_three_parts() {
+    let g = Group::Product;
+    let api = densities(58.61, DensityBasis::Api60, g).unwrap();
+    let rd = densities(0.74431, DensityBasis::Rd60, g).unwrap();
+    let d15 = densities(743.57, DensityBasis::Kgm3At15, g).unwrap();
+    use QtyUnit::*;
+    for (d, q, from, to, want) in [
+        // 11.5.1 §4.11, §4.12, §4.13, §4.17 y §4.18.
+        (&api, 361901.0, Bbl60, Lt, 42107.7820),
+        (&api, 42107.7821, Lt, Bbl60, 361901.0),
+        (&api, 47160.7159, St, M3At15, 57498.562),
+        (&api, 42107.7821, Lt, M3At15, 57498.562),
+        // 11.5.2.
+        (&rd, 361901.0, Bbl60, St, 47160.9739),
+        (&rd, 361901.0, Bbl60, Lt, 42108.0124),
+        (&rd, 361901.0, Bbl60, Mt, 42783.7158),
+        (&rd, 42783.7158, Mt, Bbl60, 361901.0),
+        (&rd, 47160.9739, St, M3At15, 57498.562),
+        (&rd, 42108.0124, Lt, M3At15, 57498.562),
+        // 11.5.3 §4.7, §4.8, §4.9 y los barriles y galones.
+        (&d15, 42783.4816, Mt, M3At15, 57537.934),
+        (&d15, 47160.7157, St, M3At15, 57537.934),
+        (&d15, 42107.7819, Lt, M3At15, 57537.934),
+        (&d15, 57537.934, M3At15, Lt, 42107.7818),
+        (&d15, 361902.72, Bbl60, St, 47128.6468),
+        (&d15, 42079.1489, Lt, Bbl60, 361902.72),
+        (&d15, 57498.808, M3At15, Bbl60, 361902.72),
+    ] {
+        let got = convert(d, q, from, false).unwrap()[at(to)];
+        assert_eq!(round_half_up(got, to.increment()), want, "{q} {from:?}");
+    }
+}
+
+/// En aire desde °API o DR, los m³ a 15 °C salen con las Ec. 31 y 33 de 11.5.1 y 11.5.2: la
+/// densidad en aire a 60 °F por el VCF. Antes se usaba la densidad en aire a 15 °C de 11.5.3
+/// (57 582,749 m³). La norma no trae ejemplo numérico en aire: el esperado es su ecuación.
+#[test]
+fn in_air_from_api_follows_eq_31() {
+    let d = densities(58.61, DensityBasis::Api60, Group::Product).unwrap();
+    let q = convert(&d, 47160.7159, QtyUnit::St, true).unwrap();
+    let per_st = (1.0 / 1.00068) / ((141.3819577 / (58.61 + 131.5) - 0.001199407795) * 1.102311311);
+    assert!((q[at(QtyUnit::M3At15)] - 47160.7159 * per_st).abs() < 1e-3);
+    assert_eq!(round_half_up(q[at(QtyUnit::M3At15)], 1e-3), 57582.812);
+    // Un volumen a 60 °F y su equivalente a 15 °C pesan ahora lo mismo en aire.
+    let q = convert(&d, 1000.0, QtyUnit::Bbl60, true).unwrap();
+    let back = convert(&d, q[at(QtyUnit::M3At15)], QtyUnit::M3At15, true).unwrap();
+    assert!((q[at(QtyUnit::Mt)] - back[at(QtyUnit::Mt)]).abs() < 1e-9);
+    assert!((factors(&d, true).mt_per_m3 * 1000.0 - d.air_15()).abs() < 1e-9);
+    // Desde kg/m³ a 15 °C (11.5.3) no cambia.
+    let d = densities(743.57, DensityBasis::Kgm3At15, Group::Product).unwrap();
+    assert_eq!(d.air_15(), air_density(743.57));
 }

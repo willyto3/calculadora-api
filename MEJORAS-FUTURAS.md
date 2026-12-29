@@ -38,9 +38,8 @@ implementación, congelar esos resultados como prueba y agregarlo a la app.
 
 ## Núcleo
 
-- **Error común con norma, sección y motivo.** Hoy `OutOfRange` y `RangeError` son de MPMS 11.1 y
-  ya dicen su sección (`norm.rs`, PR 32); los demás módulos tienen errores propios. Conviene
-  hacerlo cuando entren las calculadoras de 2.2A, 16.2, 18.2 y 23.1, que traen módulos nuevos.
+- **Error común en el capítulo 11, 12.1.1 y 12.2.** Los demás módulos ya dan `NormError` (PR 71); estos siguen con
+  `OutOfRange`, que se convierte con su cita. Falta pasarlos, junto con las calculadoras que entren después.
 - **Módulo de unidades** con tipos para densidad, temperatura, presión y volumen, para no mezclar
   °F con °C o bbl con m³.
 - **Cada resultado con su cita** desde el núcleo en los módulos que no son de MPMS 11.1 (los de

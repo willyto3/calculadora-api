@@ -2,6 +2,7 @@
 
 use api_core::mpms11_5::round_half_up as r;
 use api_core::mpms17_4::*;
+use api_core::norm::Reason;
 
 #[test]
 fn example_a3_1() {
@@ -50,4 +51,71 @@ fn no_wedge_when_past_the_tank() {
     })
     .unwrap();
     assert!(!w.is_wedge && w.volume.is_none());
+}
+
+const A31: WedgeInput = WedgeInput {
+    u: 4.90,
+    d: 20.18,
+    trim: 5.30,
+    lbp: 220.0,
+    s: 0.19,
+    l: 35.35,
+    table_volume: Some(100.0),
+    by_head: false,
+};
+
+/// Donde no hay cuña no sale un volumen: punto de sondeo fuera del tanque o nada contra el
+/// mamparo, por la popa y por la proa.
+#[test]
+fn no_wedge_is_an_error() {
+    for by_head in [false, true] {
+        let i = WedgeInput {
+            u: 50.0,
+            by_head,
+            ..A31
+        };
+        assert_eq!(wedge(&i).unwrap_err().reason, Reason::GaugePoint);
+    }
+    // A = −0,008 por la popa: daba −0,83 bbl.
+    let i = WedgeInput {
+        u: 0.5,
+        d: 25.0,
+        trim: 6.0,
+        lbp: 200.0,
+        s: 0.0,
+        l: 30.0,
+        ..A31
+    };
+    assert_eq!(wedge(&i).unwrap_err().reason, Reason::NoLiquid);
+    // Lo mismo por la proa, con el punto a 0,5 del mamparo de proa.
+    let i = WedgeInput {
+        u: 29.5,
+        by_head: true,
+        ..i
+    };
+    assert_eq!(wedge(&i).unwrap_err().reason, Reason::NoLiquid);
+    assert_eq!(
+        wedge(&WedgeInput { trim: 0.0, ..A31 }).unwrap_err().reason,
+        Reason::Invalid
+    );
+}
+
+/// C.1 c): con el sondeo en cero el punto está seco; se calcula, pero marcado.
+#[test]
+fn dry_gauge_point_is_flagged() {
+    assert!(!wedge(&A31).unwrap().dry);
+    let w = wedge(&WedgeInput { s: 0.0, ..A31 }).unwrap();
+    assert!(w.dry && w.volume.is_some());
+}
+
+/// Por la proa (C.2.2, nota) el punto a 4,90 del mamparo de proa da la misma cuña.
+#[test]
+fn reverse_wedge_mirrors() {
+    let head = wedge(&WedgeInput {
+        u: 35.35 - 4.90,
+        by_head: true,
+        ..A31
+    })
+    .unwrap();
+    assert_eq!(r(head.a, 1e-9), r(wedge(&A31).unwrap().a, 1e-9));
 }

@@ -321,3 +321,36 @@ fn example_a4_vessel() {
     shore.trim = 1.0;
     assert!(tank(&shore).is_err());
 }
+
+/// A.5 a A.7, hasta el GOV (el resto usa ASTM D1555 o la Tabla 54C). Volúmenes en litros, a 15 °C;
+/// la densidad no entra en esta parte.
+#[test]
+fn examples_a5_to_a7_shell_and_roof() {
+    let gov = |free_water: f64, liquid_t: f64, ambient: f64| {
+        let r = tank(&TankInput {
+            base: TankBase::C15,
+            tov: 1_289_561.0,
+            free_water,
+            density: 865.0,
+            density_kind: BaseKind::D15,
+            group: Group::Product,
+            liquid_t,
+            shell: Some(Shell {
+                ambient: Some(ambient),
+                reference: 15.0,
+                material: Material::CarbonSteel,
+            }),
+            roof: Roof::Adjustment(-3789.0),
+            ..a3(true)
+        })
+        .unwrap();
+        (r.shell_t, r.ctsh, r.gov)
+    };
+    let (t, ctsh, g) = gov(5437.0, 22.3, 18.0);
+    assert_eq!((t, ctsh), (Some(22.0), 1.00016));
+    assert!(close(g, 1_280_540.459_84, 1e-5));
+    // A.6 y A.7 tienen los mismos datos del tanque.
+    let (t, ctsh, g) = gov(0.0, 22.5, 12.0);
+    assert_eq!((t, ctsh), (Some(21.0), 1.00013));
+    assert!(close(g, 1_285_939.642_93, 1e-5));
+}
