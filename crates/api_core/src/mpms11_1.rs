@@ -10,6 +10,7 @@
 //! - §11.1.6.2 Tipo 2: densidad observada → densidad a 60 °F (iterativo)
 //! - §11.1.7.1 Tipo 1M: densidad a 15/20 °C → VCF a t y P
 //! - §11.1.7.2 Tipo 2M: densidad observada (°C) → densidad a 15/20 °C
+//! - §11.1.6.3 y §11.1.7.3, Tipos 3 y 3M: de la condición observada a otra
 //!
 //! Todo en doble precisión (f64) y sin redondear intermedios; solo el CTPL final se
 //! redondea a 5 decimales (§11.1.5.4). La iteración del Tipo 2 usa Newton con derivada
@@ -17,8 +18,7 @@
 //! máximo 15 iteraciones), igual que el script de Python.
 //!
 //! No incluye la corrección por dilatación del vidrio del hidrómetro (HYC): eso es
-//! ASTM D1298 §10 (módulo [`crate::d1298`]). Tampoco cubre GLP/LGN (MPMS 11.2.4) ni los
-//! tipos 3 y 3M.
+//! ASTM D1298 §10 (módulo [`crate::d1298`]). Tampoco cubre GLP/LGN (MPMS 11.2.4).
 
 use std::fmt;
 
@@ -159,7 +159,7 @@ impl Group {
     }
 
     /// Límites de densidad observada para el Tipo 2, kg/m³ (§11.1.6.2 paso 1).
-    fn observed_limits(self) -> (f64, f64) {
+    pub(crate) fn observed_limits(self) -> (f64, f64) {
         match self {
             Group::Crude => (470.5, 1201.8),
             Group::Product => (470.4, 1209.5),
@@ -170,6 +170,14 @@ impl Group {
     fn rho60_limits(self) -> (f64, f64) {
         let r = self.ranges();
         (r[0].0, r[r.len() - 1].1)
+    }
+
+    /// ¿Es `rho60` justo uno de los límites del grupo? Sirve para explicar un resultado con
+    /// `converged = false`: o ρ60 quedó recortado en el límite, o la iteración oscila junto a
+    /// una frontera entre subgrupos (§11.1.6.2 paso 6).
+    pub fn is_rho60_limit(self, rho60: f64) -> bool {
+        let (lo, hi) = self.rho60_limits();
+        rho60 == lo || rho60 == hi
     }
 }
 
@@ -316,14 +324,15 @@ pub fn round_increment(x: f64, inc: f64) -> f64 {
     let y = x.abs() / inc;
     let i = y.trunc();
     let frac = y - i;
-    let r = if (frac - 0.5).abs() < 1e-9 {
+    let r = if (frac - 0.5).abs() < (y * 1e-15).max(1e-9) {
         if i % 2.0 == 0.0 { i } else { i + 1.0 }
     } else {
         (y + 0.5).trunc()
     };
     let decimals = decimals_of(inc);
     let scale = 10f64.powi(decimals as i32);
-    ((r * inc * scale).round() / scale).copysign(x)
+    // `+ 0.0` quita el signo del cero: -0,001 a 2 decimales da 0,00 y no «-0,00».
+    ((r * inc * scale).round() / scale).copysign(x) + 0.0
 }
 
 /// Cantidad de decimales de un incremento como 0.05 o 0.00001.

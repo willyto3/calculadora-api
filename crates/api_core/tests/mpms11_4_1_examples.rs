@@ -1,7 +1,9 @@
 //! API MPMS 11.4.1 (2018): Tabla 1, ejemplos de §8 y algunas filas del Anexo A.
 
 use api_core::calculator::TempUnit;
-use api_core::mpms11_4_1::{WaterBase, WaterInput, WaterPressureUnit, ctdw, density, water};
+use api_core::mpms11_4_1::{
+    WaterBase, WaterInput, WaterPressureUnit, WaterWarning, ctdw, density, water,
+};
 use api_core::mpms11_5::round_half_up;
 
 fn r3(x: f64) -> f64 {
@@ -113,4 +115,42 @@ fn water_outside_0_to_100_c_is_an_error() {
     assert!(at(-5.0).is_err());
     assert!(at(120.0).is_err());
     assert!(at(45.0).is_ok());
+}
+
+/// El CTDW tiene el mismo límite que la densidad: 0 a 100 °C. Antes, −50 y 200 °C daban 1,281800.
+#[test]
+fn ctdw_outside_0_to_100_c_is_an_error() {
+    assert!(ctdw(-50.0, 200.0, TempUnit::C).is_err());
+    assert!(ctdw(200.0, 20.0, TempUnit::C).is_err());
+    assert!(ctdw(20.0, -0.5, TempUnit::C).is_err());
+    assert!(ctdw(31.0, 60.0, TempUnit::F).is_err());
+    // Entre 40 y 100 °C sigue el aviso de §5.
+    assert!(ctdw(45.0, 20.0, TempUnit::C).unwrap().out_of_range);
+    assert!(!ctdw(20.0, 21.0, TempUnit::C).unwrap().out_of_range);
+}
+
+/// El sesgo de §6.4 se mira en Δp: 1013,25 mbar escritos en kPa avisan. Más de diez veces los
+/// 10 000 kPa de §5 no dan un CPL sin sentido.
+#[test]
+fn water_pressure_warnings_and_limit() {
+    let at = |p_gauge: f64, p_baro: Option<f64>| {
+        water(&WaterInput {
+            t: 20.0,
+            t_unit: TempUnit::C,
+            p_gauge,
+            p_baro,
+            p_unit: WaterPressureUnit::Kpa,
+            base: WaterBase::C15,
+            volume: None,
+        })
+    };
+    let bias = [WaterWarning::PressureBias];
+    let r = at(0.0, Some(1013.25)).unwrap();
+    assert_eq!((r.dp_kpa, &r.warnings[..]), (912.0, &bias[..]));
+    assert!(at(800.0, None).unwrap().warnings.is_empty());
+    assert_eq!(at(1405.0, Some(96.325)).unwrap().warnings, bias);
+    assert_eq!(at(10_000.0, None).unwrap().warnings, bias);
+    let range = [WaterWarning::PressureRange];
+    assert_eq!(at(10_001.0, None).unwrap().warnings, range);
+    assert!(at(1e12, None).is_err());
 }

@@ -285,7 +285,7 @@ pub fn mv_density_rows(lang: Lang, d: &Densities, g: Group, rd: &str) -> Vec<Row
         row_11_5(
             lang,
             &format!("kg/m³ @ 15 °C, {}", c.mv_in_air),
-            q11_5::air_density(d.kgm3_15),
+            d.air_15(),
             0.01,
             6,
         ),
@@ -415,7 +415,7 @@ static ES: ConvTexts = ConvTexts {
     mv_factors_head: "Factores por unidad de volumen",
     mv_rounded: "Redondeado (tabla 1)",
     mv_sig: "10 cifras",
-    mv_air_note: "En aire, la masa de un volumen a 60 °F sale con la densidad en aire a 60 °F (11.5.1) y la de un volumen a 15 °C con la de 15 °C (11.5.3), así que pueden diferir muy poco, del orden de una parte por millón.",
+    mv_air_note: "En aire y desde kg/m³ a 15 °C, los barriles y galones usan la densidad en aire a 60 °F y los m³ y litros la de 15 °C: sus masas pueden diferir en una parte por millón (11.5.3).",
     mv_kg_note: "El kilogramo no está en la tabla 1: se redondea a 0,1 kg, como la libra.",
     mv_bad_qty: "Escribe una cantidad mayor o igual a cero.",
     mv_invalid: "La norma no define esa densidad para el grupo elegido (MPMS 11.1 §11.1.2.3).",
@@ -460,7 +460,7 @@ static EN: ConvTexts = ConvTexts {
     mv_factors_head: "Factors per unit volume",
     mv_rounded: "Rounded (Table 1)",
     mv_sig: "10 digits",
-    mv_air_note: "In air, the mass of a volume at 60 °F uses the in-air density at 60 °F (11.5.1) and the mass of a volume at 15 °C uses the one at 15 °C (11.5.3), so they can differ very slightly, on the order of one part per million.",
+    mv_air_note: "In air and from kg/m³ at 15 °C, barrels and gallons use the in-air density at 60 °F and m³ and liters the one at 15 °C: their masses can differ by one part per million (11.5.3).",
     mv_kg_note: "The kilogram is not in Table 1: it is rounded to 0.1 kg, like the pound.",
     mv_bad_qty: "Type a quantity of zero or more.",
     mv_invalid: "The standard does not define that density for the chosen group (MPMS 11.1 §11.1.2.3).",
@@ -505,7 +505,7 @@ static PT: ConvTexts = ConvTexts {
     mv_factors_head: "Fatores por unidade de volume",
     mv_rounded: "Arredondado (tabela 1)",
     mv_sig: "10 algarismos",
-    mv_air_note: "No ar, a massa de um volume a 60 °F usa a densidade no ar a 60 °F (11.5.1) e a de um volume a 15 °C usa a de 15 °C (11.5.3), por isso podem diferir muito pouco, na ordem de uma parte por milhão.",
+    mv_air_note: "No ar e a partir de kg/m³ a 15 °C, os barris e galões usam a densidade no ar a 60 °F e os m³ e litros a de 15 °C: as massas podem diferir em uma parte por milhão (11.5.3).",
     mv_kg_note: "O quilograma não está na tabela 1: é arredondado a 0,1 kg, como a libra.",
     mv_bad_qty: "Digite uma quantidade maior ou igual a zero.",
     mv_invalid: "A norma não define essa densidade para o grupo escolhido (MPMS 11.1 §11.1.2.3).",
@@ -697,6 +697,46 @@ mod tests {
         let r = alpha_rows(Lang::En, &a);
         assert_eq!(r[0].rounded, "500.0");
         assert_eq!(r[1].rounded, "900.0");
+    }
+
+    /// Valores apenas negativos: ni las unidades ni el paso a IPTS-68 dan «-0,00».
+    #[test]
+    fn small_negatives_have_no_minus_zero() {
+        let (f, p) = conv_from_query("?pantalla=conversiones&t=-0.01&ut=C&p=-0.01&up=bar");
+        assert!(p.is_empty(), "{p:?}");
+        let (Out::Ok(t), Out::Ok(p)) = (f.temperature(), f.pressure()) else {
+            panic!()
+        };
+        let mut rows = temperature_rows(Lang::Es, &t);
+        rows.extend(pressure_rows(Lang::Es, &p));
+        rows.extend(ipts68_rows(Lang::Es, &t));
+        for r in &rows {
+            for s in [&r.rounded, &r.raw] {
+                let zero = s.chars().all(|c| matches!(c, '-' | '0' | ','));
+                assert!(!(zero && s.starts_with('-')), "{}: {s}", r.unit);
+            }
+        }
+        assert_eq!(rows[0].rounded, "0,00");
+        assert_eq!(rows.last().unwrap().rounded, "0,0000");
+    }
+
+    /// 11.5 en aire desde °API: 57 582,812 m³ (Ec. 31 de 11.5.1), no 57 582,749.
+    #[test]
+    fn in_air_from_api_11_5() {
+        let (f, _) =
+            conv_from_query("?md=58.61&umd=api&grupo=producto&q=47160.7159&uq=st&masa=aire");
+        let Out::Ok(d) = f.densities_11_5() else {
+            panic!()
+        };
+        let Out::Ok(q) = f.quantity_11_5(&d) else {
+            panic!()
+        };
+        assert_eq!(qty_rows(Lang::Es, &q)[2].rounded, "57582,812");
+        let rows = factor_rows(Lang::En, &q11_5::factors(&d, false));
+        assert_eq!(
+            (rows[5].unit.as_str(), rows[5].rounded.as_str()),
+            ("bbl/MT", "8.458895467")
+        );
     }
 
     #[test]

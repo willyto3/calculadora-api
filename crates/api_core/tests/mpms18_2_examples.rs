@@ -160,3 +160,22 @@ fn bad_data() {
         assert!(delivery(&v(1.0, 2.0, 0.0), &bad).is_err());
     }
 }
+
+/// Un volumen que redondea a 0,00 bbl no es una entrega: antes daba NSV 0 y su ± relativo, NaN.
+#[test]
+fn rounded_to_zero_is_not_a_delivery() {
+    let u = Uncertain::new;
+    let v = |closing: f64| Volume::Dynamic {
+        opening: u(1.0, 0.01),
+        closing: u(closing, 0.01),
+        meter_factor: u(1.0013, 0.0015),
+    };
+    let c = Conditions {
+        api60: u(48.5, 0.1),
+        t_f: u(82.5, 0.5),
+        p_psig: u(44.2, 0.2),
+        sw: u(0.2, 0.02),
+    };
+    assert!(delivery(&v(1.004), &c).is_err());
+    assert!(delivery(&v(1.02), &c).unwrap().nsv.value > 0.0);
+}
