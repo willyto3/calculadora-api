@@ -8,10 +8,11 @@ request o en el commit. Fechas de los commits (UTC).
 
 ---
 
-## Del 17 al 26 de diciembre de 2026
+## Del 17 al 28 de diciembre de 2026
 
 | Fecha | Qué quedó | Versión | Referencia |
 |---|---|---|---|
+| 29 dic | Calculadora 16, Placa de orificio (MPMS 14.3, AGA 3): caudal másico y volumétrico de gas natural o de un líquido, en unidades de campo o SI, con presión aguas arriba o abajo, gas por densidad relativa, base del contrato e incertidumbre del caudal; pasan en la pantalla los ejemplos de 14.3.4 §5.3.7, 14.3.3 Anexo C y las Tablas 6 y 7 de 14.3.1 | 0.12.0 | PR 66 |
 | 29 dic | Mezclas de gasolina y etanol, escenarios 1 a 3 de MPMS 11.3.4 (§6.2 a §6.4), en Agua y etanol, con cuadrícula por corriente, pasos por vuelta y enlace; pasan el ejemplo de la norma en los tres (Tablas 3 a 7) y los 50 casos del Anexo C (Tablas C.1 a C.5), cuatro de ellos en las pruebas del repo | 0.11.3 | PR 65 |
 | 29 dic | Tabla corta en Volumen (VCF), solo en la web: CTPL en la temperatura y la densidad escritas y en sus vecinas (5 por 3), con paso normal o el de las tablas de MPMS 11.1 §11.1.8; pasan las 12 tablas de muestra de §11.1.8 (6, 24, 54 y 60, letras A, B y D), tres celdas de cada una en las pruebas del repo | 0.11.3 | PR 64 |
 | 28 dic | Error común del núcleo con motivo, norma y sección (`NormError`): lo dan los diez módulos que no son del capítulo 11 ni 12.1.1 y 12.2, y los mensajes de las ocho pantallas por datos dicen la sección en los tres idiomas | 0.11.2 | PR 71 |

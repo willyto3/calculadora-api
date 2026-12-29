@@ -7,7 +7,7 @@ que no urge están en [MEJORAS-FUTURAS.md](MEJORAS-FUTURAS.md); lo cerrado, en
 **Decisión pendiente** significa que no se toca hasta que Willy decida. Estado al 27 de diciembre
 de 2026, versión 0.10.6 publicada (PR 47 a 50 unidos): Compartir en Android, los puntos bajos de
 la revisión de la 0.10.0, pasos del cálculo en Probador, Estadística y Medición marina, y web sin
-conexión. La web tiene quince calculadoras; la app de Android, Gravedad API y VCF.
+conexión. La web tiene dieciséis calculadoras; la app de Android, Gravedad API y VCF.
 
 ---
 

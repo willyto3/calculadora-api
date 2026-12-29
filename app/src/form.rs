@@ -338,6 +338,8 @@ pub enum Screen {
     Truck,
     /// Pérdidas por evaporación en techo fijo (MPMS 19.1).
     Evap,
+    /// Caudal por una placa de orificio (MPMS 14.3, AGA 3).
+    Orifice,
 }
 
 /// Calculadoras activas en la app de Android. Para activar otra, basta con agregarla aquí; las
@@ -375,7 +377,7 @@ impl Screen {
     }
 
     /// Las calculadoras, en el orden de las pestañas y de las tarjetas del inicio.
-    pub const ALL: [Screen; 15] = [
+    pub const ALL: [Screen; 16] = [
         Screen::Api,
         Screen::Vcf,
         Screen::Line,
@@ -391,6 +393,7 @@ impl Screen {
         Screen::Htg,
         Screen::Truck,
         Screen::Evap,
+        Screen::Orifice,
     ];
 
     pub fn key(self) -> &'static str {
@@ -411,6 +414,7 @@ impl Screen {
             Screen::Htg => "masa-presion",
             Screen::Truck => "camion",
             Screen::Evap => "evaporacion",
+            Screen::Orifice => "orificio",
         }
     }
 

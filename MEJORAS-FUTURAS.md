@@ -28,6 +28,8 @@ Después, según el plan de una sola app, cálculos de cantidades y medición:
 - Hecho también: **MPMS 18.2** (Carga de crudo a camión), en 0.11.0.
 - Hecho también: **MPMS 19.1** (Pérdidas por evaporación), en 0.11.0, con las propiedades de 19.4
   escritas a mano. Siguen como idea los techos flotantes (**MPMS 19.2**).
+- Hecho también: **MPMS 14.3** (Placa de orificio, AGA 3), en 0.12.0. Queda como idea calcular las
+  compresibilidades con **MPMS 14.2** (AGA 8), que no está en la biblioteca.
 - **ASTM D3230 e ISO 13528** · **decisión pendiente**: no son normas API; decidir si entran.
 
 Cada módulo sigue los mismos pasos: portar, pasar los ejemplos de la norma, comparar con otra

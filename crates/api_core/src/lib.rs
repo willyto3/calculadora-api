@@ -13,6 +13,7 @@
 //! - API MPMS 12.2 (2021): tiquete de medidor y repetibilidad de pruebas ([`mpms12_2`]).
 //! - API MPMS 2.2A (2019): aforo de tanques verticales ([`mpms2_2a`]).
 //! - API MPMS 23.1 (2016): conciliación en oleoductos ([`mpms23_1`]).
+//! - API MPMS 14.3 (AGA 3): caudal por placa de orificio y su incertidumbre ([`mpms14_3`]).
 //! - API MPMS 16.2 (1994, R2012): masa por presión hidrostática ([`mpms16_2`]).
 //! - API MPMS 18.2 (2016): crudo de tanque a camión y su incertidumbre ([`mpms18_2`]).
 //! - API MPMS 19.1 (2017, R2022): pérdidas por evaporación en techo fijo ([`mpms19_1`]).
@@ -40,6 +41,7 @@ pub mod mpms12_2;
 pub mod mpms12_2_4;
 pub mod mpms13_2;
 pub mod mpms13_3;
+pub mod mpms14_3;
 pub mod mpms16_2;
 pub mod mpms17_4;
 pub mod mpms17_9;

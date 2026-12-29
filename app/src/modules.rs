@@ -1,6 +1,6 @@
 //! Calculadoras sencillas descritas por datos: cada una es una lista de campos (número, lista o
 //! elección) y una función que calcula bloques de renglones. Las usan las pantallas de MPMS
-//! 12.2.4, 13.2, 13.3, 17.9, 17.4, 2.2A, 23.1, 16.2, 18.2 y 19.1, que comparten la misma forma: un modo, unos datos y unas
+//! 12.2.4, 13.2, 13.3, 17.9, 17.4, 2.2A, 23.1, 16.2, 18.2, 19.1 y 14.3, que comparten la misma forma: un modo, unos datos y unas
 //! tablas de resultado. El cálculo está en `api_core`; aquí solo se leen los datos y se
 //! presentan los resultados redondeados como pide cada norma.
 
@@ -570,6 +570,7 @@ pub static SPECS: &[&Spec] = &[
     &crate::htg::SPEC,
     &crate::truck::SPEC,
     &crate::evap::SPEC,
+    &crate::orifice::SPEC,
 ];
 
 #[cfg(test)]
@@ -621,6 +622,10 @@ pub const EXAMPLES: &[(Screen, &str, Lang, &str)] = &[
     ),
     (Screen::Evap, crate::evap::EX5, Lang::Es, "1980"),
     (Screen::Evap, crate::evap::EX5, Lang::En, "21.04"),
+    (Screen::Orifice, crate::orifice::ANEXO_C, Lang::Es, "608528"),
+    (Screen::Orifice, crate::orifice::SI_EX1, Lang::En, "1899.78"),
+    (Screen::Orifice, crate::orifice::LIQUID, Lang::Pt, "821,368"),
+    (Screen::Orifice, crate::orifice::TABLE7, Lang::Es, "0,66"),
 ];
 
 /// Arma un formulario buscando cada campo por lo que dice su rótulo en español, no por su
@@ -749,6 +754,11 @@ mod tests {
                 Screen::Evap,
                 "?techo=domo&dv=100&hs=40&hlx=41&hln=1&tmax=70&tmin=50&sol=1000&abs=0.2&pv=valor&pva=0.1&mv=130&q=1000",
                 "MPMS 19.1 §4.2.2 y §4.2.3",
+            ),
+            (
+                Screen::Orifice,
+                "?modo=caudal&fluido=liq&d=9&dt=8&dp=50&p=370&t=65&rho=50&mu=1",
+                "MPMS 14.3.4 §5.2.2.3",
             ),
         ];
         let screens: std::collections::BTreeSet<&str> = cases.iter().map(|c| c.0.key()).collect();
