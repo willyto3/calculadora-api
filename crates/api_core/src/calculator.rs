@@ -74,7 +74,7 @@ impl ReadingKind {
 
 /// Entrada de la conversión de lectura observada a condiciones base.
 /// Diferencia máxima entre la temperatura inicial y la final antes de repetir la medición
-/// (ASTM D1298-24 §9, paso 8), en °C.
+/// (ASTM D1298-24 §9.2.13), en °C.
 pub const T_SPREAD_LIMIT_C: f64 = 0.05;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -83,12 +83,12 @@ pub struct ObservedInput {
     pub value: f64,
     /// Temperatura observada antes de leer el hidrómetro (o la única, si no hay final).
     pub t: f64,
-    /// Temperatura observada después de leer (D1298 §9, paso 8). Si existe, se usa el
+    /// Temperatura observada después de leer (D1298 §9.2.13). Si existe, se usa el
     /// promedio de las dos, ya corregidas por el termómetro (D1298 §10, paso 1).
     pub t_final: Option<f64>,
     pub t_unit: TempUnit,
     pub group: Group,
-    /// Corrección de menisco, en la unidad de la lectura (D1298 §9.7, Tabla 1).
+    /// Corrección de menisco, en la unidad de la lectura (D1298 §9.2.12.2, Tabla 1).
     pub meniscus: f64,
     /// Corrección del certificado del hidrómetro, en la unidad de la lectura.
     pub cert_correction: f64,

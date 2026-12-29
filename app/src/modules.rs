@@ -7,6 +7,7 @@
 use crate::conv::Row;
 use crate::form::{Screen, build_query, parse_num, url_decode};
 use crate::i18n::{Lang, n};
+use api_core::norm::{Cite, NormError};
 use std::collections::BTreeMap;
 
 /// Texto en español, inglés y portugués.
@@ -68,6 +69,8 @@ pub struct Field {
     pub signed: bool,
     /// Cantidad que se puede escribir con separador de miles: dice al lado cómo se leyó.
     pub qty: bool,
+    /// Ese aviso solo con estos valores de otro campo (la unidad en que tres decimales son raros).
+    pub qty_when: Option<(&'static str, &'static [&'static str])>,
 }
 
 impl Field {
@@ -89,6 +92,7 @@ impl Field {
             half,
             signed: false,
             qty: false,
+            qty_when: None,
         }
     }
 
@@ -152,6 +156,20 @@ impl Field {
     pub const fn qty(mut self) -> Field {
         self.qty = true;
         self
+    }
+
+    /// Cantidad solo con estos valores de otro campo.
+    pub const fn qty_when(mut self, key: &'static str, values: &'static [&'static str]) -> Field {
+        self.qty = true;
+        self.qty_when = Some((key, values));
+        self
+    }
+
+    /// Cómo se leyó lo escrito, si se puede confundir con miles.
+    pub fn qty_hint(&self, lang: Lang, f: &ModForm) -> Option<String> {
+        let on = self.qty && self.qty_when.is_none_or(|(k, v)| v.contains(&f.get(k)));
+        on.then(|| crate::i18n::qty_hint_any(lang, f.get(self.key)))
+            .flatten()
     }
 
     /// A lo ancho aunque sea un número.
@@ -475,6 +493,26 @@ pub fn problem_text(spec: &Spec, lang: Lang, p: &Problem) -> Option<String> {
     })
 }
 
+/// Aviso de un dato que calcula pero no parece una medida. Los topes de cada pantalla son criterio
+/// nuestro (la norma no los fija), así que no cita ninguna.
+pub fn odd(lang: Lang, what: &str) -> String {
+    match lang {
+        Lang::Es => format!("«{what}» parece un error: revisa el número y la unidad."),
+        Lang::En => format!("“{what}” looks like a mistake: check the number and the unit."),
+        Lang::Pt => format!("«{what}» parece um erro: confira o número e a unidade."),
+    }
+}
+
+/// Temperatura de líquido, °F, fuera de lo que cubre MPMS 11.1-2004 (§11.1.6.1 paso 1).
+pub fn odd_liquid(t_f: f64) -> bool {
+    !(-58.0..=302.0).contains(&t_f)
+}
+
+/// Temperatura ambiente, °F, que no se da en la Tierra (−76 a 140 °F, o sea −60 a 60 °C).
+pub fn odd_ambient(t_f: f64) -> bool {
+    !(-76.0..=140.0).contains(&t_f)
+}
+
 /// Un renglón con el valor redondeado a `dec` decimales (ya redondeado por la norma) y el valor
 /// sin redondear con `raw_dec`.
 pub fn row(lang: Lang, unit: &str, x: f64, dec: usize, raw: f64, raw_dec: usize) -> Row {
@@ -529,17 +567,35 @@ pub fn localize_cite(lang: Lang, s: &str) -> String {
             ("Tabla", "Table"),
             ("Ec.", "Eq."),
             (" a ", " to "),
+            ("paso", "step"),
         ],
         Lang::Pt => &[
             (" y ", " e "),
             ("Apéndice", "Apêndice"),
             ("Tabla", "Tabela"),
             ("Ec.", "Eq."),
+            ("paso", "passo"),
         ],
     };
     pairs
         .iter()
         .fold(s.to_string(), |acc, (a, b)| acc.replace(a, b))
+}
+
+/// Un error del núcleo como mensaje de la pantalla: el texto, en su idioma, y al final la norma y
+/// la sección, salvo que el texto ya traiga una.
+pub fn norm_problem(lang: Lang, e: &NormError, text: &str) -> Problem {
+    Problem::Bad(match e.cite {
+        Some(c) if !text.contains('§') => with_cite(lang, c, text),
+        _ => text.to_string(),
+    })
+}
+
+/// «Texto (MPMS 16.2 §6.1.1).»: la cita antes del punto final.
+pub fn with_cite(lang: Lang, c: Cite, text: &str) -> String {
+    let section = localize_cite(lang, c.section);
+    let text = text.strip_suffix('.').unwrap_or(text);
+    format!("{text} ({} {section}).", c.norm.short_name())
 }
 
 pub fn spec(s: Screen) -> Option<&'static Spec> {
@@ -569,6 +625,13 @@ pub const EXAMPLES: &[(Screen, &str, Lang, &str)] = &[
         crate::prover::EJ2_BPV,
         Lang::En,
         "42389.1924",
+    ),
+    (Screen::Prover, crate::prover::EJ4, Lang::Es, "231127,1048"),
+    (
+        Screen::Prover,
+        crate::prover::EJ4_BPV,
+        Lang::En,
+        "230931.6597",
     ),
     (Screen::Marine, crate::marine::ANEXO_A, Lang::Es, "0,9986"),
     (Screen::Marine, crate::marine::A31, Lang::Es, "132,12"),
@@ -683,5 +746,125 @@ mod tests {
         );
         assert!(named_lines("C1 83 x 1010").is_err());
         assert!(named_lines("metano").is_err());
+    }
+
+    /// Un caso por pantalla que el núcleo rechaza: el mensaje dice la sección en los tres idiomas,
+    /// y en inglés y portugués no queda nada de la cita en español.
+    #[test]
+    fn core_errors_cite_their_section() {
+        let cases = [
+            (
+                Screen::Prover,
+                "?modo=bpv&volumenes=20869.82",
+                "MPMS 12.2.4 §9.4",
+            ),
+            (
+                Screen::Prover,
+                "?modo=bpv&tipo=bi&volumenes=1%202%203",
+                "MPMS 12.2.4 §9.2",
+            ),
+            (
+                Screen::Marine,
+                "?modo=alterno&relaciones=1%200",
+                "MPMS 17.9 §F.3",
+            ),
+            (Screen::Marine, "?modo=primario&viajes=90%20100", "§3.18"),
+            (
+                Screen::Marine,
+                "?modo=cuna&u=50&d=20&trim=5&lbp=200&s=0.2&l=30",
+                "MPMS 17.4 §C.2.1",
+            ),
+            (
+                Screen::Stats,
+                "?modo=tipoa&valores=1",
+                "MPMS 13.3 §5.5.5, Ec. 4",
+            ),
+            (Screen::Stats, "?modo=xmr&mf=1", "MPMS 13.2 §C.1.3"),
+            (
+                Screen::Strapping,
+                "?modo=circunferencia&c=200&t=1000",
+                "MPMS 2.2A §19.3 a §19.6",
+            ),
+            (
+                Screen::Strapping,
+                "?modo=intervalo&vl1=10&vh1=5&vl2=1&vh2=5",
+                "MPMS 2.2A §A.2.5",
+            ),
+            (Screen::Recon, "?modo=limites&lg=0.1", "MPMS 23.1 §4.4.5"),
+            (
+                Screen::Recon,
+                "?modo=tendencia&xy=1%202%0A1%203",
+                "MPMS 23.1 §A.2",
+            ),
+            (
+                Screen::Htg,
+                "?dens=dato&d=850&techo=fijo&p1=80&p3=0.5&ht=5",
+                "MPMS 16.2 §6.1.1 y §A.4",
+            ),
+            (
+                Screen::Htg,
+                "?dens=dato&d=0.85&techo=flotante&p1=80",
+                "MPMS 16.2 §A.4",
+            ),
+            (
+                Screen::Truck,
+                "?modo=estatico&lo=10&lc=10&lt=20&api=40&t=60&sw=0",
+                "MPMS 18.2 §13.2 y Anexo B",
+            ),
+            (
+                Screen::Evap,
+                "?techo=domo&dv=100&hs=40&hlx=41&hln=1&tmax=70&tmin=50&sol=1000&abs=0.2&pv=valor&pva=0.1&mv=130&q=1000",
+                "MPMS 19.1 §4.2.2 y §4.2.3",
+            ),
+            (
+                Screen::Orifice,
+                "?modo=caudal&fluido=liq&d=9&dt=8&dp=50&p=370&t=65&rho=50&mu=1",
+                "MPMS 14.3.4 §5.2.2.3",
+            ),
+            (
+                Screen::Gas,
+                "?modo=gas&u=usc&comp=C1%20100%201010%200.5539%200.0116&agua=mol&mol=100",
+                "MPMS 14.5 §7.1",
+            ),
+        ];
+        let screens: std::collections::BTreeSet<&str> = cases.iter().map(|c| c.0.key()).collect();
+        assert_eq!(screens.len(), SPECS.len());
+        for (screen, query, cite) in cases {
+            let s = spec(screen).unwrap();
+            let (f, bad) = s.parse_query(query);
+            assert!(bad.is_empty(), "{query}: {bad:?}");
+            for lang in [Lang::Es, Lang::En, Lang::Pt] {
+                let m = match (s.compute)(&f, lang) {
+                    Err(Problem::Bad(m)) => m,
+                    x => panic!("{query}: {x:?}"),
+                };
+                let expected = localize_cite(lang, cite);
+                assert!(m.contains(&expected), "{query}: {m}");
+                assert_eq!(m.matches('§').count(), cite.matches('§').count(), "{m}");
+                assert!(m.ends_with('.') && !m.contains(".."), "{m}");
+                if lang != Lang::Es {
+                    assert!(!m.contains("Ec.") && !m.contains(" y "), "{m}");
+                    assert!(!m.contains("Tabla") && !m.contains("Apéndice"), "{m}");
+                }
+                if lang == Lang::En {
+                    assert!(!m.contains("Anexo") && !m.contains(" a §"), "{m}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_text_with_its_section_is_not_cited_twice() {
+        let e = api_core::norm::Norm::Mpms16_2
+            .at("§5.3 y §6.1.1")
+            .error(api_core::norm::Reason::P2Uncovered);
+        assert_eq!(
+            norm_problem(Lang::En, &e, "Type the last one (§5.3)."),
+            Problem::Bad("Type the last one (§5.3).".to_string())
+        );
+        assert_eq!(
+            norm_problem(Lang::En, &e, "Type the last one."),
+            Problem::Bad("Type the last one (MPMS 16.2 §5.3 and §6.1.1).".to_string())
+        );
     }
 }

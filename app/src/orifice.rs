@@ -6,11 +6,12 @@ use crate::form::Screen;
 use crate::i18n::{Lang, n};
 use crate::modules::{
     Block, Field, ModForm, Problem, Spec, T3, block, fx, need, need_nonneg, need_pos, num, opt_pos,
-    pick, row, step,
+    pick, row, step, with_cite,
 };
 use crate::steps::Step;
 use api_core::mpms11_5::round_half_up as r;
 use api_core::mpms14_3 as c;
+use api_core::norm::Norm;
 
 const FLOW: &[&str] = &["caudal"];
 const UNC: &[&str] = &["incertidumbre"];
@@ -438,26 +439,37 @@ fn material(k: &str) -> c::Material {
 }
 
 fn problem(lang: Lang, e: c::Problem) -> Problem {
-    bad(
-        lang,
-        match e {
-            c::Problem::Data => [
+    let (section, text): (&str, T3) = match e {
+        c::Problem::Data => (
+            "§5.2",
+            [
                 "Revisa los datos: todos deben ser mayores que cero y la temperatura, mayor que el cero absoluto.",
                 "Check the data: every value must be greater than zero and the temperature above absolute zero.",
                 "Confira os dados: todos devem ser maiores que zero e a temperatura, acima do zero absoluto.",
             ],
-            c::Problem::Bore => [
+        ),
+        c::Problem::Bore => (
+            "§5.2.2.3",
+            [
                 "El orificio debe ser menor que el tubo: revisa d y D.",
                 "The bore must be smaller than the tube: check d and D.",
                 "O orifício deve ser menor que o tubo: confira d e D.",
             ],
-            c::Problem::Expansion => [
+        ),
+        c::Problem::Expansion => (
+            "§5.2.2.7",
+            [
                 "La presión diferencial es muy alta para esa presión estática: revisa las unidades y que la estática sea absoluta.",
                 "The differential pressure is too high for that static pressure: check the units and that the static one is absolute.",
                 "A pressão diferencial é alta demais para essa pressão estática: confira as unidades e se a estática é absoluta.",
             ],
-        },
-    )
+        ),
+    };
+    Problem::Bad(with_cite(
+        lang,
+        Norm::Mpms14_3.at(section),
+        pick(lang, &text),
+    ))
 }
 
 /// Condiciones base del contrato: presión, temperatura y Z, en las unidades del núcleo.

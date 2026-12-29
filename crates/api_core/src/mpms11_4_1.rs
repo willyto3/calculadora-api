@@ -126,7 +126,8 @@ pub fn temperature_c(t: f64, unit: TempUnit) -> f64 {
 pub enum WaterWarning {
     /// Temperatura fuera de 1 a 40 °C (§5): la norma recomienda Wagner y Pruss (IAPWS-95).
     Temperature,
-    /// Presión manométrica mayor que unos 800 kPa: la Ec. 7 empieza a mostrar sesgo (§6.4).
+    /// Presión mayor que unos 800 kPa sobre la estándar (Δp, la que entra en la Ec. 7): empieza
+    /// a mostrar sesgo (§6.4).
     PressureBias,
     /// Presión manométrica mayor que 10 000 kPa, fuera del alcance de la Ec. 7 (§5).
     PressureRange,
@@ -184,16 +185,23 @@ fn finite(x: f64) -> Result<f64> {
     }
 }
 
+/// Temperatura del agua en °C (a 0,05), entre 0 y 100. Fuera de ahí el agua no es líquida a
+/// presión atmosférica y la Ec. 1 (pensada para 1 a 40 °C, §5) ya no describe nada: error, no
+/// solo el aviso de temperatura.
+fn liquid_t_c(t: f64, unit: TempUnit) -> Result<f64> {
+    let t_c = temperature_c(finite(t)?, unit);
+    if (0.0..=100.0).contains(&t_c) {
+        Ok(t_c)
+    } else {
+        Err(OutOfRange(RangeError::Temperature {
+            t_f: t_c * 1.8 + 32.0,
+        }))
+    }
+}
+
 /// Densidad, CTL, CPL y CTPL del agua (§6.2 a §6.6).
 pub fn water(input: &WaterInput) -> Result<Water> {
-    let t_c = temperature_c(finite(input.t)?, input.t_unit);
-    // Fuera de 0 a 100 °C el agua no es líquida a presión atmosférica y la Ec. 1 (pensada para
-    // 1 a 40 °C, §5) ya no describe nada: error, no solo el aviso de temperatura.
-    if !(0.0..=100.0).contains(&t_c) {
-        return Err(OutOfRange(RangeError::Temperature {
-            t_f: t_c * 1.8 + 32.0,
-        }));
-    }
+    let t_c = liquid_t_c(input.t, input.t_unit)?;
     let unit = input.p_unit;
     let gauge = finite(input.p_gauge)?;
     let baro = match input.p_baro {
@@ -205,6 +213,13 @@ pub fn water(input: &WaterInput) -> Result<Water> {
     }
     let p_abs_kpa = unit.to_kpa(gauge) + unit.to_kpa(baro);
     let dp_kpa = round_half_up(p_abs_kpa - P_STD_KPA, 1.0);
+    // Más de diez veces el alcance de §5 no es una presión de este cálculo (criterio nuestro):
+    // la recta de la Ec. 7 daría CPL sin sentido.
+    if dp_kpa > 10.0 * CPL_MAX_KPA {
+        return Err(OutOfRange(RangeError::Pressure {
+            p_psig: gauge / KPA_PER_PSI,
+        }));
+    }
     let rho_t_raw = density(t_c);
     let rho_t = round_half_up(rho_t_raw, 0.001);
     let rho_base = input.base.density();
@@ -222,10 +237,11 @@ pub fn water(input: &WaterInput) -> Result<Water> {
     if !(1.0..=40.0).contains(&t_c) {
         warnings.push(WaterWarning::Temperature);
     }
-    let gauge_kpa = unit.to_kpa(gauge);
-    if gauge_kpa > CPL_MAX_KPA {
+    // El alcance de §5 es de presión manométrica; el sesgo de §6.4 se mira en Δp, que incluye el
+    // barómetro (un barómetro en mbar escrito en kPa ya pasa de 800).
+    if unit.to_kpa(gauge) > CPL_MAX_KPA {
         warnings.push(WaterWarning::PressureRange);
-    } else if gauge_kpa > CPL_BIAS_KPA {
+    } else if dp_kpa > CPL_BIAS_KPA {
         warnings.push(WaterWarning::PressureBias);
     }
     Ok(Water {
@@ -263,10 +279,11 @@ pub struct Ctdw {
     pub out_of_range: bool,
 }
 
-/// CTDW = ρtm / ρp (Ec. 12): agua en la medida de prueba sobre agua en el probador.
+/// CTDW = ρtm / ρp (Ec. 12): agua en la medida de prueba sobre agua en el probador. Fuera de 0 a
+/// 100 °C es error, como en [`water`].
 pub fn ctdw(t_prover: f64, t_measure: f64, unit: TempUnit) -> Result<Ctdw> {
-    let tp = temperature_c(finite(t_prover)?, unit);
-    let tm = temperature_c(finite(t_measure)?, unit);
+    let tp = liquid_t_c(t_prover, unit)?;
+    let tm = liquid_t_c(t_measure, unit)?;
     let rho_prover = round_half_up(density(tp), 0.001);
     let rho_measure = round_half_up(density(tm), 0.001);
     let ctdw_raw = rho_measure / rho_prover;

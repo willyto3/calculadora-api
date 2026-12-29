@@ -163,10 +163,17 @@ jobs:
           (cd dist/web/public && python3 -m http.server 8080 > /dev/null 2>&1 &)
           sleep 2
           # URL y LENG cambian la dirección (con datos en el enlace) y el idioma.
+          # Chrome a veces se queda colgado: cada captura tiene 60 s y un segundo intento. Si
+          # tampoco sale, queda un aviso en la corrida y se sigue con las demás.
           shot() { # nombre ancho alto [banderas]
-            google-chrome --headless=new --no-sandbox --hide-scrollbars --lang="${LENG:-es-CO}" \
-              --accept-lang="${LENG:-es-CO}" --virtual-time-budget=8000 --window-size="$2,$3" \
-              --screenshot="$PWD/dist/web/capturas/$1.png" "${@:4}" "http://localhost:8080/${URL:-}" 2>/dev/null || true
+            local out="$PWD/dist/web/capturas/$1.png" try
+            for try in 1 2; do
+              timeout --kill-after=5 60 google-chrome --headless=new --no-sandbox --hide-scrollbars \
+                --lang="${LENG:-es-CO}" --accept-lang="${LENG:-es-CO}" --virtual-time-budget=8000 \
+                --window-size="$2,$3" --screenshot="$out" "${@:4}" "http://localhost:8080/${URL:-}" 2>/dev/null || true
+              if [ -s "$out" ]; then return 0; fi
+            done
+            echo "::warning::Captura $1: Chrome no respondió en dos intentos de 60 s"
           }
           # Sin datos en el enlace, el teléfono abre en el inicio (una tarjeta por calculadora).
           shot 320-claro 320 900
@@ -221,6 +228,12 @@ jobs:
           z='?pantalla=vcf&api=70&t=175&ut=F&p=0&up=psig&grupo=crudo&base=60F'
           URL="$z" shot 1366x650-vcf-zona 1366 650 "$desk"
           URL="$z" shot 412-vcf-zona 412 1200
+          # Tabla corta de VCF abierta, y en el borde del rango (302 °F) con celdas vacías.
+          URL="$v&tabla=1" shot 1366x650-vcf-tabla 1366 900 "$desk"
+          URL="$v&tabla=1" shot 412-vcf-tabla 412 2100
+          URL="$v&tabla=1" shot 320-vcf-tabla 320 2500
+          URL='?pantalla=vcf&dr=0.8602&t=301.5&ut=F&grupo=producto&tabla=1' LENG=pt-BR shot 412-vcf-tabla-borde-portugues 412 2200 --force-dark-mode
+          URL="$z&tabla=1" LENG=en-US shot 1366x650-vcf-tabla-ingles 1366 900 "$desk" --force-dark-mode
           # Pasos del cálculo abiertos (§11.1.7.1 ej. 1 con volumen).
           URL="$v1&pasos=1" shot 1366x650-vcf-pasos 1366 650 "$desk"
           URL="$v1&pasos=1" shot 412-vcf-pasos 412 3200
@@ -289,6 +302,10 @@ jobs:
           URL="$pv" shot 412-probador 412 2600
           pb='?pantalla=probador&modo=bpv&tipo=bi&volumenes=21179.6724%2021207.2762%2021182.1331%2021208.6287%2021182.1628%2021207.7040'
           URL="$pb" LENG=en-US shot 1366x650-probador-bpv-ingles 1366 650 "$desk" --force-dark-mode
+          # Tanque abierto: corridas con escalas y BPV objetivo (ejemplo 4 de §13.4).
+          pt='?pantalla=probador&modo=bpv&tipo=tanque&objetivo=1000&corridas=231127.1048%201000.60%20-0.20%0A230921.0146%201000.60%200.60'
+          URL="$pt" shot 1366x650-probador-tanque 1366 650 "$desk"
+          URL="$pt" LENG=pt-BR shot 412-probador-tanque-portugues 412 2000
           # Estadística: Tipo A del ejemplo 1 (13.3 §5.5.5.4) y combinada del Anexo B.1.
           es='?pantalla=estadistica&modo=tipoa&valores=0.9745%200.9741%200.9746%200.9744%200.9746'
           URL="$es" shot 1366x650-estadistica 1366 650 "$desk"
@@ -389,6 +406,16 @@ jobs:
           URL="$mz" shot 412-mezcla 412 2600
           URL="$mz" LENG=pt-BR shot 412-mezcla-portugues 412 2600 --force-dark-mode
           URL="$mz&pasos=1" shot 412-mezcla-pasos 412 5200
+          # Escenarios 1 a 3 de 11.3.4: ejemplo de la Tabla 2 (§6.2 a §6.4) y el escenario 3 sin resultado.
+          e0='?pantalla=agua-etanol&modo=mezcla&ut=F&up=psi&ve=49.644&te=76&pe=54&de=788&tb=53&pb=36&t=57&p=30'
+          URL="$e0&conocida=esc1&vb=50.603&db=781" shot 1366x650-mezcla-esc1 1366 650 "$desk"
+          URL="$e0&conocida=esc1&vb=50.603&db=781" shot 412-mezcla-esc1 412 3000
+          URL="$e0&conocida=esc1&vb=50.603&db=781" shot 320-mezcla-esc1 320 3400
+          URL="$e0&conocida=esc2&db=781&v=99.926" LENG=en-US shot 1366x650-mezcla-esc2-ingles 1366 1100 "$desk" --force-dark-mode
+          URL="$e0&conocida=esc2&db=781&v=99.926&pasos=1" shot 412-mezcla-esc2-pasos 412 6400
+          URL="$e0&conocida=esc3&v=99.926&dobs=785.023" LENG=pt-BR shot 412-mezcla-esc3-portugues 412 3000 --force-dark-mode
+          URL="$e0&conocida=esc3&v=99.926&dobs=740" shot 412-mezcla-esc3-sin-resultado 412 1500
+          URL='?pantalla=agua-etanol&modo=mezcla&conocida=esc2' shot 1366x650-mezcla-esc2-vacia 1366 650 "$desk"
           URL='?ayuda=1' shot 1366x650-ayuda 1366 650 "$desk"
           URL='?ayuda=1' shot 412-ayuda 412 1800
           URL='?ayuda=1' LENG=en-US shot 412-ayuda-ingles 412 1800

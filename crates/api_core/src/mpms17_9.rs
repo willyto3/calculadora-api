@@ -1,15 +1,19 @@
 //! API MPMS 17.9 (2019): factor de experiencia del buque (VEF).
 //!
-//! Método primario (§6 y Anexo A): relación buque / tierra de cada viaje a 5 decimales, media
-//! de las cantidades no rechazadas a 5 decimales, banda de ±0,30 % de la media con sus límites a
+//! La cantidad del buque va menos el OBQ (cargue) o el ROB (descargue) (§3.14 a §3.16).
+//!
+//! Método primario (§6 y Anexo A): relación buque / tierra de cada viaje a 5 decimales; los de
+//! error grueso, fuera de 0,98000 a 1,02000, se rechazan antes de la media (§3.18, §5.2 a y
+//! §6.3); media de las cantidades no rechazadas a 5 decimales, banda de ±0,30 % de la media con sus límites a
 //! 5 decimales y VEF = Σ buque / Σ tierra de los viajes que califican, a 4 decimales. Hacen
-//! falta al menos 5 viajes que califiquen (§6.5) y se usan como máximo 20 (§5.1).
+//! falta al menos 5 viajes que califiquen (§6.5) y se usan como máximo 20 (§5.1). El método alterno
+//! no rechaza por error grueso (F.4).
 //!
 //! Método alterno (Anexo F, normativo): prueba de Dixon al 90 % sobre las relaciones, repetida
 //! hasta que no salga ninguna; VEF = promedio de las que quedan, a 5 y luego a 4 decimales.
 //! Redondeo de la mitad hacia arriba (§6.2, nota).
 
-use crate::norm::{Cite, Cited, Norm};
+use crate::norm::{Cite, Cited, Norm, NormError, Reason};
 
 const N: Norm = Norm::Mpms17_9;
 
@@ -17,7 +21,10 @@ fn r(x: f64, inc: f64) -> f64 {
     N.round(x, inc)
 }
 
-/// Un viaje: TCV del buque y de tierra, en las mismas unidades.
+/// Relaciones límite de un viaje sin error grueso, las dos incluidas (§3.18).
+pub const GROSS_ERROR: (f64, f64) = (0.98000, 1.02000);
+
+/// Un viaje: TCV del buque, ya menos el OBQ o el ROB, y TCV de tierra, en las mismas unidades.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Voyage {
     pub vessel: f64,
@@ -27,53 +34,71 @@ pub struct Voyage {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Primary {
     pub ratios: Vec<f64>,
+    /// Cuáles se rechazan por error grueso (§5.2 a): no entran a la media ni al VEF.
+    pub rejected: Vec<bool>,
     pub mean: f64,
+    /// La media sin redondear.
+    pub mean_raw: f64,
     pub low: f64,
     pub high: f64,
     /// Cuáles califican, en el orden de los viajes.
     pub qualifies: Vec<bool>,
     /// `None` con menos de 5 viajes que califican.
     pub vef: Option<f64>,
+    /// El VEF sin redondear, con las mismas condiciones.
+    pub vef_raw: Option<f64>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum VefError {
-    /// Sin viajes, o con más de 20.
-    Count,
-    /// Una cantidad no es positiva.
-    Value,
+/// Suma del buque y suma de tierra de los viajes marcados.
+fn sums(voyages: &[Voyage], used: impl Fn(usize) -> bool) -> (f64, f64) {
+    voyages
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| used(*i))
+        .fold((0.0, 0.0), |(a, b), (_, v)| (a + v.vessel, b + v.shore))
 }
 
-/// Método primario con los viajes no rechazados (§5.2), sin el viaje actual.
-pub fn primary(voyages: &[Voyage]) -> Result<Primary, VefError> {
+/// Método primario. Rechaza los viajes de error grueso (§5.2 a); los demás rechazos de §5.2 y el
+/// viaje actual los deja fuera quien arma la lista.
+pub fn primary(voyages: &[Voyage]) -> Result<Primary, NormError> {
     if voyages.is_empty() || voyages.len() > 20 {
-        return Err(VefError::Count);
+        return Err(N.at("§5.1").error(Reason::between(voyages.len(), 1, 20)));
     }
     if voyages.iter().any(|v| !(v.vessel > 0.0 && v.shore > 0.0)) {
-        return Err(VefError::Value);
+        return Err(N.at("§6.2").error(Reason::Invalid));
     }
     let ratios: Vec<f64> = voyages
         .iter()
         .map(|v| r(v.vessel / v.shore, 1e-5))
         .collect();
-    let sv: f64 = voyages.iter().map(|v| v.vessel).sum();
-    let ss: f64 = voyages.iter().map(|v| v.shore).sum();
-    let mean = r(sv / ss, 1e-5);
-    let (low, high) = (r(mean * 0.997, 1e-5), r(mean * 1.003, 1e-5));
-    let qualifies: Vec<bool> = ratios.iter().map(|x| (low..=high).contains(x)).collect();
-    let (qv, qs) = voyages
+    let rejected: Vec<bool> = ratios
         .iter()
-        .zip(&qualifies)
-        .filter(|(_, q)| **q)
-        .fold((0.0, 0.0), |(a, b), (v, _)| (a + v.vessel, b + v.shore));
-    let vef = (qualifies.iter().filter(|q| **q).count() >= 5).then(|| r(qv / qs, 1e-4));
+        .map(|x| !(GROSS_ERROR.0..=GROSS_ERROR.1).contains(x))
+        .collect();
+    if rejected.iter().all(|x| *x) {
+        return Err(N.at("§3.18 y §5.2").error(Reason::AllGross));
+    }
+    let (sv, ss) = sums(voyages, |i| !rejected[i]);
+    let mean_raw = sv / ss;
+    let mean = r(mean_raw, 1e-5);
+    let (low, high) = (r(mean * 0.997, 1e-5), r(mean * 1.003, 1e-5));
+    let qualifies: Vec<bool> = ratios
+        .iter()
+        .zip(&rejected)
+        .map(|(x, out)| !out && (low..=high).contains(x))
+        .collect();
+    let (qv, qs) = sums(voyages, |i| qualifies[i]);
+    let vef_raw = (qualifies.iter().filter(|q| **q).count() >= 5).then_some(qv / qs);
     Ok(Primary {
         ratios,
+        rejected,
         mean,
+        mean_raw,
         low,
         high,
         qualifies,
-        vef,
+        vef: vef_raw.map(|x| r(x, 1e-4)),
+        vef_raw,
     })
 }
 
@@ -130,12 +155,12 @@ pub struct Alternate {
 }
 
 /// Método alterno (Anexo F) con las relaciones buque / tierra de los viajes admisibles.
-pub fn alternate(ratios: &[f64]) -> Result<Alternate, VefError> {
+pub fn alternate(ratios: &[f64]) -> Result<Alternate, NormError> {
     if ratios.is_empty() || ratios.len() > 20 {
-        return Err(VefError::Count);
+        return Err(N.at("§F.3").error(Reason::between(ratios.len(), 1, 20)));
     }
     if ratios.iter().any(|x| !x.is_finite() || *x <= 0.0) {
-        return Err(VefError::Value);
+        return Err(N.at("§F.3").error(Reason::Invalid));
     }
     let mut s: Vec<f64> = ratios.iter().map(|x| r(*x, 1e-5)).collect();
     s.sort_by(f64::total_cmp);

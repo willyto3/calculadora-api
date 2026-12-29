@@ -7,6 +7,7 @@
 
 use api_core::mpms11_5::round_half_up as r;
 use api_core::mpms19_1::*;
+use api_core::norm::Reason;
 
 fn close(a: f64, b: f64) {
     assert!((a - b).abs() <= 1e-9 * b.abs(), "{a} != {b}");
@@ -133,7 +134,7 @@ fn rules_and_bad_data() {
         average: 0.2,
         extremes: None,
     });
-    assert_eq!(loss(&base), Err(Problem::NeedsExtremes));
+    assert_eq!(loss(&base).unwrap_err().reason, Reason::NeedsExtremes);
     let boiling = Input {
         pressure: VaporPressure::Values {
             average: 14.0,
@@ -141,7 +142,7 @@ fn rules_and_bad_data() {
         },
         ..base
     };
-    assert_eq!(loss(&boiling), Err(Problem::Boiling));
+    assert_eq!(loss(&boiling).unwrap_err().reason, Reason::Boiling);
     // Aislado y sin ciclos: solo pérdida de trabajo.
     let insulated = Input {
         climate: Climate::Insulated { bulk: 120.0 },
@@ -161,8 +162,14 @@ fn rules_and_bad_data() {
         },
         ..base
     };
-    assert_eq!(loss(&level(41.0, 1.0)), Err(Problem::Tank));
-    assert_eq!(loss(&level(1.0, 1.0)), Err(Problem::Tank));
+    assert_eq!(
+        loss(&level(41.0, 1.0)).unwrap_err().reason,
+        Reason::Dimensions
+    );
+    assert_eq!(
+        loss(&level(1.0, 1.0)).unwrap_err().reason,
+        Reason::Dimensions
+    );
     let average = |h| Input {
         tank: Tank::Vertical {
             diameter: 100.0,
@@ -174,8 +181,8 @@ fn rules_and_bad_data() {
         },
         ..base
     };
-    assert_eq!(loss(&average(39.0)), Err(Problem::Tank));
-    assert_eq!(loss(&average(10.0)), Err(Problem::Tank));
+    assert_eq!(loss(&average(39.0)).unwrap_err().reason, Reason::Dimensions);
+    assert_eq!(loss(&average(10.0)).unwrap_err().reason, Reason::Dimensions);
     let vacuum = Input {
         vents: Vents {
             min: -40.0,
@@ -183,7 +190,7 @@ fn rules_and_bad_data() {
         },
         ..base
     };
-    assert_eq!(loss(&vacuum), Err(Problem::Data));
+    assert_eq!(loss(&vacuum).unwrap_err().reason, Reason::Invalid);
     let cold = Input {
         climate: Climate::Ambient {
             max: 40.0,
@@ -194,7 +201,7 @@ fn rules_and_bad_data() {
         },
         ..base
     };
-    assert_eq!(loss(&cold), Err(Problem::Climate));
+    assert_eq!(loss(&cold).unwrap_err().reason, Reason::Invalid);
 }
 
 /// Congelados: crudo volátil con techo domo y venteo amplio.
