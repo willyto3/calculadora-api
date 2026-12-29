@@ -10,6 +10,13 @@ decisión cambia, se agrega la nueva y en la anterior se escribe «reemplazada p
 motivo se anota solo si consta; si no, se deja «no consta». «Willy» en Referencia quiere decir que
 la decidió él en la conversación.
 
+## Trabajo en el repo
+
+| Fecha | Decisión | Motivo | Referencia |
+|---|---|---|---|
+| 2026-12-28 | Ni los commits, ni las ramas, ni el código, ni los documentos nombran al asistente que ayuda a escribirlos, y los commits van sin líneas de atribución (`Co-Authored-By`); el historial anterior no se reescribe. Los commits siguen en inglés y la documentación, en español | Reglas comunes de las dos cuentas; estaba por decidir | Willy, PR 74 |
+| 2026-12-28 | La cuenta `[team]` lleva este repo y la `[personal]` no lo toca. Cada punto va en un issue con `[team]` al inicio del título | No repetir trabajo entre las dos cuentas | Willy, PR 74 |
+
 ## Producto y plataforma
 
 | Fecha | Decisión | Motivo | Referencia |
@@ -123,8 +130,6 @@ la decidió él en la conversación.
 - **Licencia de las normas antes de publicar en Play:** ninguna norma revisada trae excepción para
   uso educativo o gratuito, y API pide permiso escrito para incorporar su material. Falta preguntarle
   a API si una app propia que implementa los procedimientos, sin su texto ni sus tablas, lo necesita.
-- **Trailers de atribución en los commits:** en este repo los commits llevan una línea
-  `Co-Authored-By`; en PortfolioV2 se decidió no usarlas. Falta definirlo aquí.
 | 2026-12-22 | Aviso de zona ampliada (§11.1.2.3) sin bloquear, con los límites leídos de las figuras que mandó Willy; donde un borde es dudoso, se toma el lado que avisa. La franja de 50 a 100 °API (productos, 85) entre 150 y 200 °F es extensión de 1980. CPL con los números del apéndice B | La norma pide usar con precaución lo calculado en las zonas ampliadas, sin datos para su incertidumbre; las figuras no traen cotas | Willy (figuras), Claude (lectura) |
 | 2026-12-22 | App educativa: «Pasos del cálculo» completos en las tres pantallas, empezando por VCF, con botón para copiarlos con tabuladores | Que cualquiera pueda comprobar el cálculo paso a paso contra una hoja de cálculo. Texto propio: sección, datos y resultado sin redondear; sin ecuaciones ni coeficientes K hasta revisar la licencia de API | Willy |
 | 2026-12-23 | Logo con solo la gota, sin el texto «API Gravity ASTM D 1298», en la web, el ícono de Android y las imágenes de Play. El gráfico de Play dice «Medición de hidrocarburos líquidos», como el inicio | La app ya cubre más que ASTM D1298 y no solo crudo | Willy |
