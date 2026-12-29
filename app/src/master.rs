@@ -8,13 +8,14 @@ use crate::form::{FormError, Screen};
 use crate::i18n::{Lang, error_text, n};
 use crate::modules::{
     Block, Field, ModForm, Problem, Spec, T3, block, fx, lines, localize_cite, need, need_pos,
-    pick, plain, row, step,
+    pick, plain, row, step, with_cite,
 };
 use crate::steps::Step;
 use api_core::Group;
 use api_core::calculator::{BaseKind, rho60_from_base};
 use api_core::mpms11_5::round_half_up as r;
 use api_core::mpms12_2_5 as c;
+use api_core::norm::Norm;
 
 const MMF: &[&str] = &["mmf"];
 const FIELD: &[&str] = &["corridas"];
@@ -556,14 +557,18 @@ fn campaign(f: &ModForm, lang: Lang) -> Result<Campaign, Problem> {
     let bidirectional = f.get("tipo") == "bi";
     let rows = table(f, if bidirectional { "rbi" } else { "runi" }, 5, lang)?;
     if bidirectional && rows.len() % 2 != 0 {
-        return Err(bad(
+        return Err(Problem::Bad(with_cite(
             lang,
-            [
-                "Falta una pasada: cada ida lleva su vuelta en el renglón siguiente.",
-                "A pass is missing: each out pass takes its back pass on the next line.",
-                "Falta uma passagem: cada ida leva a sua volta na linha seguinte.",
-            ],
-        ));
+            Norm::Mpms12_2_5.at("§12.1.4"),
+            pick(
+                lang,
+                &[
+                    "Falta una pasada: cada ida lleva su vuelta en el renglón siguiente.",
+                    "A pass is missing: each out pass takes its back pass on the next line.",
+                    "Falta uma passagem: cada ida leva a sua volta na linha seguinte.",
+                ],
+            ),
+        )));
     }
     let passes = rows
         .iter()

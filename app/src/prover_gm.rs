@@ -5,13 +5,14 @@ use crate::conv::Row;
 use crate::i18n::Lang;
 use crate::modules::{
     Block, Field, ModForm, Problem, T3, block, fx, lines, localize_cite, need, need_nonneg,
-    need_pos, opt_pos, pick, plain, row, step,
+    need_pos, opt_pos, pick, plain, row, step, with_cite,
 };
 use crate::steps::Step;
 use api_core::mpms4_9_4 as g;
 use api_core::mpms11_5::round_half_up as r;
-use api_core::mpms12_2_4::range_percent;
+use api_core::mpms12_2_4::{bbl_decimals, gal_decimals, range_percent};
 use api_core::mpms12_2_5::{Expansion, Steel, Wall, within};
+use api_core::norm::Norm;
 
 pub const MODE: &str = "gravimetrico";
 const GM: &[&str] = &[MODE];
@@ -287,8 +288,8 @@ impl Job {
     }
 }
 
-fn bad(lang: Lang, t: T3) -> Problem {
-    Problem::Bad(pick(lang, &t).to_string())
+fn bad(lang: Lang, section: &'static str, t: T3) -> Problem {
+    Problem::Bad(with_cite(lang, Norm::Mpms4_9_4.at(section), pick(lang, &t)))
 }
 
 fn job(f: &ModForm, lang: Lang) -> Result<Job, Problem> {
@@ -349,6 +350,7 @@ fn job(f: &ModForm, lang: Lang) -> Result<Job, Problem> {
     if bidirectional && l.len() % 2 != 0 {
         return Err(bad(
             lang,
+            "§A.11.2",
             [
                 "En un bidireccional las pasadas van en pares: una ida y su vuelta.",
                 "In a bidirectional prover the passes go in pairs: an out pass and its back pass.",
@@ -386,10 +388,7 @@ fn job(f: &ModForm, lang: Lang) -> Result<Job, Problem> {
             _ => return Err(Problem::Missing(key)),
         };
         let y = g::pass(&setup, &p).map_err(|_| {
-            bad(
-                lang,
-                [
-                    "Con estos datos no sale un volumen: revisa la masa, las densidades de las pesas y la conductividad.",
+            bad(lang, "Anexo A", ["Con estos datos no sale un volumen: revisa la masa, las densidades de las pesas y la conductividad.",
                     "These data do not give a volume: check the mass, the densities of the weights and the conductivity.",
                     "Com estes dados não sai um volume: confira a massa, as massas específicas dos pesos e a condutividade.",
                 ],
@@ -438,7 +437,7 @@ fn verdict(x: &Job, lang: Lang) -> Vec<Row> {
     let mut rows = Vec::new();
     let mut inside = true;
     for (t, v) in ranges {
-        if let Some(y) = range_percent(v) {
+        if let Ok(y) = range_percent(v) {
             inside &= within(y);
             rows.push(row(lang, pick(lang, &t), r(y, 0.001), 3, y, 5));
         }
@@ -488,8 +487,13 @@ pub fn compute(f: &ModForm, lang: Lang) -> Result<Vec<Block>, Problem> {
         rows.push(row(lang, "BPV (L)", r(litres, 0.001), 3, litres, 6));
         rows.push(row(lang, "BPV (m³)", r(b / 1e6, 1e-6), 6, b / 1e6, 9));
     } else {
-        rows.push(row(lang, "BPV (gal)", r(gallons, 1e-4), 4, gallons, 6));
-        rows.push(row(lang, "BPV (bbl)", r(barrels, 1e-6), 6, barrels, 8));
+        // Decimales según el tamaño: 12.2.4, Tabla 8, como pide §A.13.
+        for (unit, v, d) in [
+            ("BPV (gal)", gallons, gal_decimals(gallons)),
+            ("BPV (bbl)", barrels, bbl_decimals(barrels)),
+        ] {
+            rows.push(row(lang, unit, r(v, 10f64.powi(-(d as i32))), d, v, d + 2));
+        }
     }
     rows.extend(verdict(&x, lang));
     if let Some(q) = previous {
@@ -778,7 +782,7 @@ pub fn steps(f: &ModForm, lang: Lang) -> Option<Vec<Step>> {
         x.volumes.len(),
         p(["volúmenes", "volumes", "volumes"])
     );
-    if let Some(v) = range_percent(&x.volumes) {
+    if let Ok(v) = range_percent(&x.volumes) {
         out.push(step(
             p([
                 "Rango de repetibilidad",

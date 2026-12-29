@@ -70,11 +70,11 @@ export function goTo(key) {
   screenTop();
 }
 
-// Abre la pantalla de un enlace. La dirección queda sin los datos del enlace (solo ayuda=1 y
-// pasos=1): al recargar vuelve lo escrito después. En pantalla angosta queda encima del inicio.
+// Abre la pantalla de un enlace. La dirección queda sin los datos del enlace (solo ayuda=1,
+// pasos=1 y tabla=1): al recargar vuelve lo escrito después. En pantalla angosta queda encima del inicio.
 export function openLinked(key, narrowScreen) {
   const q = location.search.replace(/^\?/, '').split('&')
-    .filter((p) => p === 'ayuda=1' || p === 'pasos=1');
+    .filter((p) => p === 'ayuda=1' || p === 'pasos=1' || p === 'tabla=1');
   const u = location.pathname + (q.length ? '?' + q.join('&') : '') + location.hash;
   try {
     if (narrowScreen) {
@@ -122,7 +122,13 @@ export function liveSummary() {
   const box = document.getElementById('resumen-vivo');
   if (!box) return;
   let tm = null, prev = '';
-  const txt = (e) => (e && e.textContent || '').replace(/\s+/g, ' ').trim();
+  // Sin lo que el lector no lee (aria-hidden): «@» va con un «a» solo para él.
+  const txt = (e) => {
+    if (!e) return '';
+    const c = e.cloneNode(true);
+    c.querySelectorAll('[aria-hidden="true"]').forEach((x) => x.remove());
+    return c.textContent.replace(/\s+/g, ' ').trim();
+  };
   const update = () => {
     tm = null;
     let out = '';
@@ -142,7 +148,8 @@ export function liveSummary() {
     clearTimeout(tm);
     tm = setTimeout(update, 800);
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
-  update();
+  // Al abrir se espera igual: antes de leer el enlace y el idioma se ve un instante el ejemplo inicial.
+  tm = setTimeout(update, 800);
 }
 
 // Lleva al resultado completo y le pasa el foco (lector de pantalla).

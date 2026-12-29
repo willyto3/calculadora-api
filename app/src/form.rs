@@ -6,6 +6,7 @@ use api_core::calculator::{
     ReadingKind, TempUnit, Vcf, VcfInput, report,
 };
 use api_core::d1298::{Base, ReadingUnit};
+use api_core::mpms11_1::f_to_c;
 use api_core::{Group, OutOfRange, PressureUnit};
 
 /// Error del formulario. El texto lo arma `i18n` en el idioma elegido.
@@ -39,13 +40,20 @@ impl From<OutOfRange> for FormError {
     }
 }
 
-/// Lee un número escrito por el usuario. Acepta coma o punto decimal ("33,2" o "33.2").
+/// Tope de lo que se acepta como dato. Ninguna medida de estas normas pasa de ahí (el módulo del
+/// acero en Pa es 2×10¹¹), y con números como 1e300 las cuentas darían infinito.
+const MAX_INPUT: f64 = 1e13;
+
+/// Lee un número escrito por el usuario. Acepta coma o punto decimal ("33,2" o "33.2"). Lo que
+/// pasa de 10¹³, o es menor que 10⁻¹³ sin ser cero, no es una medida: cuenta como ilegible.
 pub fn parse_num(s: &str) -> Option<f64> {
     let t = s.trim().replace(',', ".");
     if t.is_empty() {
         return None;
     }
-    t.parse::<f64>().ok().filter(|x| x.is_finite())
+    t.parse::<f64>()
+        .ok()
+        .filter(|x| *x == 0.0 || (x.abs() <= MAX_INPUT && x.abs() >= 1.0 / MAX_INPUT))
 }
 
 /// ¿Se puede leer como separador de miles? Un solo separador (coma o punto) seguido de
@@ -228,6 +236,28 @@ impl ObservedForm {
     /// La lectura es de densidad en kg/m³ (escala de 15 o 20 °C): admite la Ec. 10.
     pub fn takes_scale(&self) -> bool {
         matches!(self.kind.as_str(), "d15" | "d20")
+    }
+
+    /// Referencia de escala que se sale de lo usual: a más de 1 °C de 15 °C, 60 °F y 20 °C, casi
+    /// siempre es una temperatura en °F. El margen es criterio nuestro (D1298 no fija uno).
+    pub fn unusual_scale(&self) -> Option<f64> {
+        let x = parse_num(&self.scale).filter(|_| self.takes_scale())?;
+        [15.0, f_to_c(60.0), 20.0]
+            .iter()
+            .all(|r| (x - r).abs() > 1.0)
+            .then_some(x)
+    }
+
+    /// Menisco con el signo contrario al de la Tabla 1 de D1298 o de más de cinco veces su mayor
+    /// valor. El margen es criterio nuestro: §9.2.12.2 deja determinar otro en el laboratorio.
+    pub fn unusual_meniscus(&self) -> bool {
+        // Mayor corrección de la Tabla 1, en la unidad de la lectura.
+        let table = match kind_from_key(&self.kind) {
+            ReadingKind::Api => -0.1,
+            ReadingKind::RelativeDensity => 0.0014,
+            ReadingKind::Density15 | ReadingKind::Density20 => 1.4,
+        };
+        parse_num(&self.meniscus).is_some_and(|x| x * table < 0.0 || x / table > 5.0 + 1e-9)
     }
 
     /// `true` mientras falte la lectura o la temperatura: no es un error, solo faltan datos.
@@ -2757,6 +2787,12 @@ mod tests {
         assert_eq!(parse_num(" 33.2 "), Some(33.2));
         assert_eq!(parse_num(""), None);
         assert_eq!(parse_num("abc"), None);
+        // Números que no son una medida: darían infinito o NaN en las cuentas.
+        for huge in ["1e300", "-1e14", "1e-300", "inf", "NaN"] {
+            assert_eq!(parse_num(huge), None, "{huge}");
+        }
+        assert_eq!(parse_num("206800000000"), Some(2.068e11));
+        assert_eq!(parse_num("0"), Some(0.0));
         // Cantidades: «435,218» o «10.000» pueden ser miles; se leen como decimal y la
         // pantalla dice al lado cómo se leyeron.
         for amb in ["435,218", "10.000", "1,234", "-10,000"] {
@@ -2776,6 +2812,12 @@ mod tests {
         }
         assert_eq!(
             crate::i18n::qty_hint(crate::i18n::Lang::Es, "435218,32"),
+            None
+        );
+        let many = crate::i18n::qty_hint_any(crate::i18n::Lang::Es, "100 0,1\n100.000 0,15");
+        assert!(many.unwrap().starts_with("«100.000»: Se lee como 100"));
+        assert_eq!(
+            crate::i18n::qty_hint_any(crate::i18n::Lang::Es, "100 0,1; 120 0,15"),
             None
         );
         assert_eq!(

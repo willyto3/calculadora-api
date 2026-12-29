@@ -33,9 +33,9 @@ fn interval_limits() {
     assert_eq!(years(0.149).unwrap().years, 5);
     assert_eq!(years(0.150).unwrap().years, 5);
     assert_eq!(years(-0.100).unwrap().years, 13);
-    assert_eq!(recalibration(10.0, 10.0, 0.0, 5.0), None);
-    assert_eq!(recalibration(-1.0, 10.0, 0.0, 5.0), None);
-    assert_eq!(recalibration(f64::NAN, 10.0, 0.0, 5.0), None);
+    assert!(recalibration(10.0, 10.0, 0.0, 5.0).is_err());
+    assert!(recalibration(-1.0, 10.0, 0.0, 5.0).is_err());
+    assert!(recalibration(f64::NAN, 10.0, 0.0, 5.0).is_err());
 }
 
 /// B.1.1 y B.1.2: la cinta de trabajo lee 0,0154 ft de más.
@@ -46,6 +46,17 @@ fn annex_b_working_tape() {
     assert_eq!(r(x.factor, 1e-7), 0.9999484);
     assert_eq!(r(x.master_60, 1e-4), 210.6746);
     assert_eq!(x.correction, 0.0154);
+}
+
+/// §7.3 c), ejemplos 1 y 2: las dos cintas a la misma temperatura y la maestra sin error.
+#[test]
+fn section_7_3_working_tape() {
+    let c = |working: f64| {
+        tape_correction(working, 314.515, 100.0, 60.0)
+            .unwrap()
+            .correction
+    };
+    assert_eq!((c(314.475), c(314.590)), (-0.040, 0.075));
 }
 
 const BUTT_1: TapeRise = TapeRise::ButtStrap {
@@ -246,11 +257,19 @@ fn annex_d_shell_temperature() {
 /// §19.8: tres renglones de la tabla de inclinación y el límite de 1 en 70.
 #[test]
 fn tilt_table() {
-    for (m, pct) in [(1.4, 0.0098), (2.0, 0.0200), (2.6, 0.0338)] {
+    for (m, pct) in [
+        (1.4, 0.0098),
+        (1.6, 0.0128),
+        (1.8, 0.0162),
+        (2.0, 0.0200),
+        (2.2, 0.0242),
+        (2.4, 0.0288),
+        (2.6, 0.0338),
+    ] {
         assert_eq!(r(tilt_percent(m).unwrap(), 1e-4), pct);
     }
     assert!(!tilt_applies(1.4) && tilt_applies(1.43));
-    assert_eq!(tilt_percent(-1.0), None);
+    assert!(tilt_percent(-1.0).is_err());
 }
 
 /// Datos que no sirven: sin diámetro para el salto de cinta, espesor cero, medida menor que las
@@ -266,7 +285,7 @@ fn bad_data() {
         thickness: 0.3,
         service: None,
     };
-    assert!(correct_circumference(&good).is_some());
+    assert!(correct_circumference(&good).is_ok());
     for bad in [
         Strapped {
             diameter: None,
@@ -289,10 +308,10 @@ fn bad_data() {
             ..good
         },
     ] {
-        assert_eq!(correct_circumference(&bad), None);
+        assert!(correct_circumference(&bad).is_err());
     }
-    assert_eq!(shell(&[], 1.0), None);
-    assert_eq!(shell(&[ring(210.0, 0.0, 95.0)], 1.0), None);
+    assert!(shell(&[], 1.0).is_err());
+    assert!(shell(&[ring(210.0, 0.0, 95.0)], 1.0).is_err());
 }
 
 /// Congelado de la segunda implementación (Python, todo en pulgadas): el tanque del Anexo B

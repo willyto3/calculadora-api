@@ -8,11 +8,12 @@ use crate::form::Screen;
 use crate::i18n::{Lang, n};
 use crate::modules::{
     Block, Field, ModForm, Problem, Spec, T3, block, fx, localize_cite, named_lines, need,
-    need_nonneg, need_pos, opt_pos, pick, row, step,
+    need_nonneg, need_pos, opt_pos, pick, row, step, with_cite,
 };
 use crate::steps::Step;
 use api_core::mpms11_5::round_half_up as r;
 use api_core::mpms14_5 as c;
+use api_core::norm::Norm;
 
 const GAS: &[&str] = &["gas"];
 const TABLE: &[&str] = &["gas", "c6"];
@@ -211,10 +212,6 @@ static FIELDS: [Field; 13] = [
     .when("agua2", &["lb"]),
 ];
 
-fn bad(lang: Lang, t: T3) -> Problem {
-    Problem::Bad(pick(lang, &t).to_string())
-}
-
 fn units(f: &ModForm) -> c::Units {
     if f.get("u") == "si" {
         c::Units::Si
@@ -224,36 +221,53 @@ fn units(f: &ModForm) -> c::Units {
 }
 
 fn problem(lang: Lang, e: c::Problem) -> Problem {
-    bad(
-        lang,
-        match e {
-            c::Problem::Data => [
+    let (section, text): (&str, T3) = match e {
+        c::Problem::Data => (
+            "§7",
+            [
                 "Revisa los datos: ninguno puede ser negativo y la composición debe sumar más de cero.",
                 "Check the data: none can be negative and the composition must add up to more than zero.",
                 "Confira os dados: nenhum pode ser negativo e a composição deve somar mais que zero.",
             ],
-            c::Problem::Water => [
+        ),
+        c::Problem::Water => (
+            "§7.1",
+            [
                 "Con esa agua no queda gas: revisa la cantidad y la presión.",
                 "That much water leaves no gas: check the amount and the pressure.",
                 "Com essa água não sobra gás: confira a quantidade e a pressão.",
             ],
-            c::Problem::Temperature => [
+        ),
+        c::Problem::Temperature => (
+            "Anexo C",
+            [
                 "La temperatura de flujo debe estar entre -40 y 340 °F, donde vale la correlación del agua.",
                 "The flowing temperature must be between -40 and 340 °F, where the water correlation holds.",
                 "A temperatura de escoamento deve estar entre -40 e 340 °F, onde vale a correlação da água.",
             ],
-            c::Problem::Units => [
+        ),
+        c::Problem::Units => (
+            "Anexo C",
+            [
                 "El agua al fluir y en lb/MMft³ va solo en Btu/ft³ y psia. En SI, escribe el agua en % mol o elige saturado a la base.",
                 "Water at flowing conditions or in lb/MMft³ works only in Btu/ft³ and psia. In SI, type the water in mol % or choose saturated at base.",
                 "A água ao escoar e em lb/MMft³ vale só em Btu/ft³ e psia. Em SI, digite a água em % mol ou escolha saturado na base.",
             ],
-            c::Problem::Compressibility => [
+        ),
+        c::Problem::Compressibility => (
+            "§7.3",
+            [
                 "La compresibilidad sale cero o negativa: revisa el factor b y la presión base.",
                 "The compressibility comes out zero or negative: check factor b and the base pressure.",
                 "A compressibilidade sai zero ou negativa: confira o fator b e a pressão base.",
             ],
-        },
-    )
+        ),
+    };
+    Problem::Bad(with_cite(
+        lang,
+        Norm::Mpms14_5.at(section),
+        pick(lang, &text),
+    ))
 }
 
 struct Line {

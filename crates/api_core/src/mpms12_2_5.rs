@@ -282,7 +282,7 @@ pub fn average_run(runs: &[MasterRun]) -> Option<MasterRun> {
 
 /// Rango en % (§9.4), sin redondear, y promedio a 6 decimales.
 pub fn range_percent(values: &[f64]) -> Option<f64> {
-    mpms12_2_4::range_percent(values)
+    mpms12_2_4::range_percent(values).ok()
 }
 
 /// ¿Está dentro de 0,020 %? Se compara con tres decimales, como lo informa la norma.
