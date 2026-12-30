@@ -14,6 +14,7 @@ la decidió él en la conversación.
 
 | Fecha | Decisión | Motivo | Referencia |
 |---|---|---|---|
+| 2026-12-29 | Dependabot revisa los lunes a las 7:00 de Bogotá, como en PortfolioV2. Las menores y los parches van agrupados, también los de las acciones; Dioxus, `wasm-bindgen`, `jni` y `ndk-context` van juntos en otro pull request. Ninguno se une sin el visto bueno de Willy | Enterarse de las versiones nuevas sin buscarlas a mano. Dioxus va aparte porque `dx` tiene que ser de su misma versión y hay que probar Android | Pedido de Willy; los grupos son decisión mía, se pueden cambiar |
 | 2026-12-28 | Ni los commits, ni las ramas, ni el código, ni los documentos nombran al asistente que ayuda a escribirlos, y los commits van sin líneas de atribución (`Co-Authored-By`); el historial anterior no se reescribe. Los commits siguen en inglés y la documentación, en español | Reglas comunes de las dos cuentas; estaba por decidir | Willy, PR 74 |
 | 2026-12-28 | La cuenta `[team]` lleva este repo y la `[personal]` no lo toca. Cada punto va en un issue con `[team]` al inicio del título | No repetir trabajo entre las dos cuentas | Willy, PR 74 |
 
