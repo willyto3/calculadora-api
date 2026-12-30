@@ -12,6 +12,7 @@ request o en el commit. Fechas de los commits (UTC).
 
 | Fecha | Qué quedó | Versión | Referencia |
 |---|---|---|---|
+| 30 dic | Dependabot: cada lunes revisa las librerías de Rust y las acciones de CI y abre pull requests, con las menores y los parches agrupados y Dioxus aparte | sin versión | PR 76 |
 | 29 dic | Guía de estudio (`docs/guia-de-estudio/`): ejemplos explicados con datos propios y su enlace; diecinueve, uno por calculadora y otro para el probador pesando el agua. `app/src/guide_tests.rs` abre cada enlace y revisa que los números de la guía sean los de la pantalla | sin versión | PR 72 |
 | 29 dic | Probador, volumen base pesando el agua (método gravimétrico, MPMS 4.9.4, 2010, R2021): USC o SI, detectores internos o externos, doble pared y tanque, agua destilada o corregida por su conductividad; salen todos los valores impresos de los Anexos B y C | 0.12.0 | PR 69 |
 | 29 dic | Calculadora 18, Medidor maestro (MPMS 12.2.5, 2001, R2016): factor del medidor maestro contra un probador de desplazamiento, de volumen pequeño o un tanque, corridas de un probador unidireccional o bidireccional y volumen base con tres o más juegos, con las reglas de repetibilidad; pasan los cuatro ejemplos de §13 | 0.12.0 | PR 68 |

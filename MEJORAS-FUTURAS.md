@@ -66,7 +66,7 @@ Para crudo, la diferencia con el grupo queda dentro de la precisión de la norma
 
 ## De la revisión de la 0.10.0
 
-- Revisión automática de dependencias (Dependabot y cargo-deny); Dependabot también propondría las versiones nuevas de las acciones fijadas.
+- Revisión de licencias y avisos de seguridad de las librerías con cargo-deny. Dependabot ya propone las versiones nuevas.
 - Teléfonos de 32 bits en el paquete de Play.
 - Inglés para equipos en un idioma que la app no tiene.
 - Emulador de CI con Android 16.

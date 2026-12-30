@@ -33,7 +33,6 @@ cerraron en el PR 48; quedan estos.
 
 - [ ] Política de privacidad para la ficha de Play: borrador en `docs/politica-privacidad-borrador.md`;
       falta que Willy lo lea, decida el contacto y se publique como página corta en la web.
-- [ ] Actualizar a mano el identificador de las acciones del CI cuando salga una versión nueva.
 
 ## Antes de publicar en Google Play
 

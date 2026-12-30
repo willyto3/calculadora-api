@@ -109,13 +109,27 @@ Los APK de prueba se firman con la llave de subida si están sus secretos. Sin e
 crea una llave que no se guarda: ese APK no se instala encima del anterior, hay que desinstalar
 primero. Con la llave de subida cargada, todos llevan la misma firma y se instalan encima.
 
-Cada acción de `ci.yml` va fijada a su identificador exacto, con la versión en un comentario. Para
-actualizar una, se busca el identificador de la etiqueta nueva (`git ls-remote` del repositorio de
-la acción) y se cambia en todos los lugares donde aparece. Solo los trabajos que publican en ramas
+Cada acción de `ci.yml` va fijada a su identificador exacto, con la versión en un comentario. Las
+versiones nuevas las propone Dependabot (ver abajo). Para actualizar una a mano, se busca el
+identificador de la etiqueta nueva (`git ls-remote` del repositorio de la acción) y se cambia en
+todos los lugares donde aparece. Solo los trabajos que publican en ramas
 o en Pages tienen permiso de escritura, y no compilan nada.
 
 Además de Pages, hay una copia privada de la web en una página de la cuenta `[team]`. No se
 actualiza sola: se rehace desde la rama `web-build` cuando Willy lo pide.
+
+## Librerías y acciones al día
+
+Dependabot (`.github/dependabot.yml`) revisa cada lunes a las 7:00, hora de Bogotá, las librerías de
+Rust y las acciones de `ci.yml`, y abre pull requests. Se unen como cualquier otro: con las pruebas en
+verde y el visto bueno de Willy.
+
+- Las versiones menores y los parches llegan agrupados. Cada versión mayor llega en su propio pull
+  request.
+- **Dioxus** y lo que va atado a su versión llegan juntos y aparte. En esa misma rama se cambia
+  `DIOXUS_CLI_VERSION` en `ci.yml`, porque `dx` tiene que ser de la misma versión que el crate.
+- Las pruebas de un pull request no arman Android. Si cambia una librería que usa la app de Android, se
+  corre el flujo a mano en esa rama antes de unir.
 
 ## Cómo sumar una calculadora
 

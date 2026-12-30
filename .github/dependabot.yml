@@ -1,0 +1,43 @@
+# Dependabot revisa cada lunes si hay versiones nuevas y abre pull requests.
+# Las menores y los parches van agrupados en uno solo para no llenar el repo.
+# Ninguno se une solo: cada uno espera las pruebas y el visto bueno de Willy.
+# Las correcciones de seguridad llegan aparte en cuanto salen, si en
+# Settings están activas las alertas y las actualizaciones de seguridad.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: America/Bogota
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+      prefix-development: "chore(deps-dev)"
+    groups:
+      # Dioxus y lo que va atado a su versión, en su propio pull request: hay que
+      # cambiar a mano DIOXUS_CLI_VERSION en ci.yml y probar también Android.
+      dioxus:
+        patterns:
+          - "dioxus*"
+          - "wasm-bindgen*"
+          - "jni"
+          - "ndk-context"
+      menores-y-parches:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: America/Bogota
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      acciones-menores-y-parches:
+        update-types: [minor, patch]
