@@ -3782,6 +3782,9 @@ fn HelpScreen(lang: Signal<Lang>, theme: Signal<String>) -> Element {
 }
 
 #[cfg(test)]
+mod guide_tests;
+
+#[cfg(test)]
 mod tests {
 
     use super::*;

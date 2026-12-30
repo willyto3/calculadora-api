@@ -142,3 +142,5 @@ Una pantalla por calculadora, con su pestaña arriba (ver el orden en `docs/deci
 4. Capturas en CI (`.github/workflows/ci.yml`) y el toque en `scripts/emulator-smoke.sh`.
 5. Comprobar que cabe sin desplazamiento a 1366 × 650 en computador y que en el teléfono la pestaña
    activa queda a la vista.
+6. Su ejemplo en la guía de estudio (`docs/guia-de-estudio/`), con datos propios. Lo revisa
+   `app/src/guide_tests.rs`.

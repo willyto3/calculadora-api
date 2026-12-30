@@ -22,6 +22,7 @@ la decidió él en la conversación.
 
 | Fecha | Decisión | Motivo | Referencia |
 |---|---|---|---|
+| 2026-12-28 | La guía de estudio vive en el repo, con datos propios y sin ecuaciones, coeficientes ni texto de las normas. Una prueba compara sus números con lo que dibuja cada pantalla | Que la guía no se quede atrás cuando cambie un cálculo; el repo es público y las normas tienen licencia | Pedido de Willy; la forma es decisión mía, se puede cambiar |
 | 2026-12-22 | Versiones antes de la 1.0: el segundo número sube solo con una calculadora nueva (0.7.0 GLP y LGN, 0.8.0 agua y etanol); lo demás sube el tercero, que puede pasar de 9; los cambios publicados juntos comparten versión; la 1.0.0 es la salida en Google Play. Lo publicado no se renumera y el `versionCode` sigue subiendo | Las versiones subían tan rápido que se acababan los números antes de la 1.0 | Willy (pidió que suban más despacio) |
 | 2026-12-21 | Una sola app que crece por módulos con los cálculos de las normas API, gratuita y de estudio, para publicar en Google Play | Que haga «todos los cálculos de API» que presentan las normas | Willy |
 | 2026-12-21 | Se sigue con Rust. La comparación de VCF con Rattle y Python dio el mismo CTPL a 5 decimales; Rattle se vuelve a probar cuando esté más avanzado | Rattle aún no demostraba nada propio | Willy |
